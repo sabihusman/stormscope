@@ -1,8 +1,8 @@
 import { AQI_ATTRIBUTION, AQI_CATEGORIES } from '../lib/aqi'
 import { CLOUD_STOPS, FLOOD_STOPS, RAIN_STOPS } from '../lib/colors'
 import { U } from '../lib/units'
-import { useApp, type AnimLayer } from '../state/store'
-import { RISK_COLORS } from '../map/RiversLayer'
+import { setGaugeKeyOpen, useApp, type AnimLayer } from '../state/store'
+import { RISK_COLORS, RISK_LABELS, RISK_ORDER } from '../map/RiversLayer'
 import { HelpLink } from './Help'
 
 function Ramp({ stops, title }: { stops: { color: string; label: string }[]; title: string }) {
@@ -78,10 +78,10 @@ export function LegendRows() {
             <HelpLink topic="gauges" />
           </div>
           <div className="legend-ramp dots">
-            {(Object.keys(RISK_COLORS) as (keyof typeof RISK_COLORS)[]).map((k) => (
+            {RISK_ORDER.map((k) => (
               <div key={k} className="legend-swatch">
                 <i className="dot" style={{ background: RISK_COLORS[k] }} />
-                <small>{k}</small>
+                <small>{RISK_LABELS[k]}</small>
               </div>
             ))}
           </div>
@@ -119,6 +119,43 @@ export function LegendRows() {
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * The key for the river-gauge dots, on the map itself while the dots show: what each colour means, without opening
+ * the layers panel. One tap folds it to a small "Key" chip and one more opens it again; the choice is kept.
+ */
+export function GaugeKey() {
+  const on = useApp((s) => s.layers.rivers)
+  const open = useApp((s) => s.gaugeKeyOpen)
+  if (!on) return null
+  if (!open)
+    return (
+      <button type="button" className="map-key folded" aria-expanded={false} aria-label="Show the key for the river gauge dots" onClick={() => setGaugeKeyOpen(true)}>
+        <span className="map-key-dots" aria-hidden="true">
+          {RISK_ORDER.slice(0, 4).map((k) => (
+            <i key={k} className="dot" style={{ background: RISK_COLORS[k] }} />
+          ))}
+        </span>
+        Key
+      </button>
+    )
+  return (
+    <button type="button" className="map-key" aria-expanded={true} aria-label={`River gauge dots: ${RISK_ORDER.map((k) => RISK_LABELS[k]).join(', ')}. Tap to fold this key away`} onClick={() => setGaugeKeyOpen(false)}>
+      <span className="map-key-head">
+        <strong>River gauges</strong>
+        <span className="map-key-x" aria-hidden="true">×</span>
+      </span>
+      <span className="map-key-items" aria-hidden="true">
+        {RISK_ORDER.map((k) => (
+          <span key={k} className="map-key-item" data-risk={k}>
+            <i className="dot" style={{ background: RISK_COLORS[k] }} />
+            {RISK_LABELS[k]}
+          </span>
+        ))}
+      </span>
+    </button>
   )
 }
 

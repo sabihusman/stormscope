@@ -17,6 +17,9 @@ export const RISK_COLORS: Record<RiverGauge['riskLevel'], string> = {
   flooding: '#ef4444',
   unknown: '#94a3b8',
 }
+/** The word shown beside each dot colour in the map key and the layers panel. */
+export const RISK_LABELS: Record<RiverGauge['riskLevel'], string> = { normal: 'normal', elevated: 'elevated', high: 'high', flooding: 'flooding', unknown: 'no data' }
+export const RISK_ORDER = Object.keys(RISK_COLORS) as RiverGauge['riskLevel'][]
 
 /** A gauge's selection: it carries the gauge id, so the chip and the sheet redraw from the current list (one source). */
 export function gaugeSelection(g: RiverGauge, units: Units, fetchedAt?: number) {

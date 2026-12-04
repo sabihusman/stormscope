@@ -980,20 +980,70 @@ small {
   border-radius: 0 0 6px 6px;
   font-size: 10px !important;
 }
-.legend-chip {
+/* The key for the gauge dots, on the map under the search bar while the dots show. One button: tap to fold / open. */
+.map-key {
   position: absolute;
   z-index: 15;
   left: calc(var(--sal) + 10px);
   top: calc(var(--sat) + 64px);
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 16px;
+  max-width: calc(100vw - var(--sal) - var(--sar) - 84px);
+  min-height: 44px;
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  color: var(--text);
+  border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--panel);
   backdrop-filter: blur(10px);
   box-shadow: var(--shadow);
   font-size: 12px;
+  cursor: pointer;
+}
+.map-key-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.map-key-x {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+.map-key-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.map-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.map-key .dot {
+  width: 10px;
+  height: 10px;
+  margin: 0;
+  border: 1px solid #0b1220;
+}
+.map-key.folded {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 22px;
   font-weight: 600;
+}
+.map-key-dots {
+  display: inline-flex;
+  gap: 2px;
+}
+.app.sheet-full .map-key {
+  display: none;
 }
 .precip-row {
   display: flex;
@@ -1062,7 +1112,7 @@ small {
 }
 /* Keep the legend / map controls out from under the button. */
 .app.fab-tl .legend,
-.app.fab-tl .legend-chip {
+.app.fab-tl .map-key {
   top: calc(var(--sat) + 132px);
 }
 .app.fab-tr .maplibregl-ctrl-top-right {
@@ -2274,11 +2324,11 @@ small {
   left: calc(var(--rail-w) + 10px);
 }
 .app.wide .legend,
-.app.wide .legend-chip {
+.app.wide .map-key {
   left: calc(var(--rail-w) + var(--col-w) + 10px);
 }
 .app.wide.screen-map .legend,
-.app.wide.screen-map .legend-chip {
+.app.wide.screen-map .map-key {
   left: calc(var(--rail-w) + 10px);
 }
 .app.wide .sheet {
@@ -3143,12 +3193,12 @@ h3.strip-title {
 .app.desk.screen-map .playbar,
 .app.desk.screen-map .sheet,
 .app.desk.screen-map .legend,
-.app.desk.screen-map .legend-chip {
+.app.desk.screen-map .map-key {
   left: calc(var(--rail-w) + var(--col-w));
 }
 .app.desk.screen-map .topbar,
 .app.desk.screen-map .legend,
-.app.desk.screen-map .legend-chip {
+.app.desk.screen-map .map-key {
   left: calc(var(--rail-w) + var(--col-w) + 10px);
 }
 .app.desk.screen-map .sheet {
