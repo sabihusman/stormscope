@@ -405,7 +405,7 @@ export function DailyCard() {
   const traceMm = 0.1
   return (
     <div className={`card now-card daily ${r.stale ? 'stale' : ''}`} aria-busy={loading}>
-      <h4>Next 7 days</h4>
+      <h2 className="card-label">Next 7 days</h2>
       {loading ? (
         <>
           <small className="muted loading-label">Loading the 7-day forecast…</small>
@@ -502,7 +502,7 @@ export function HourlyCard({ fixedSpan }: Readonly<{ fixedSpan?: HourlySpan }> =
   return (
     <div className="card now-card hourly" aria-busy={!cards.length} data-span={span}>
       <div className="card-head">
-        <h4>Next {span} hours</h4>
+        <h2 className="card-label">Next {span} hours</h2>
         {!fixedSpan && (
           <div className="segmented small span-switch" role="radiogroup" aria-label="Hours ahead">
             {SPANS.map((n) => (
@@ -764,7 +764,7 @@ export function AirNowCard() {
   const notSet = isServiceNotConfigured(r.error)
   return (
     <div className={`card now-card airnow ${r.stale ? 'stale' : ''}`} aria-busy={r.state === 'loading' && !r.data}>
-      <h4>Air quality · measured (EPA AirNow)</h4>
+      <h2 className="card-label">Air quality · measured (EPA AirNow)</h2>
       {!r.data && (r.state === 'loading' || r.state === 'idle') ? (
         <>
           <small className="muted loading-label">Loading air quality…</small>

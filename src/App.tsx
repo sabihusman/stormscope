@@ -263,6 +263,8 @@ export default function App() {
 
   return (
     <div className={appClassName({ lite: !full, toast: !!t, screen, sheet: hasSelection && screen === 'map' ? sheet : 'none', fabCorner, fabCornerWide, wide, desk, dockOpen, pickMode, playbarExpanded, collapsed: wide && columnCollapsed && (desk || screen !== 'map') })}>
+      {/* The page's one top-level heading (read by screen readers and outlines; the screens' own titles are h2). */}
+      <h1 className="sr-only">StormScope</h1>
       {full && <FullMap />}
       <DataController />
 

@@ -64,7 +64,7 @@ function RainCard() {
   const total = r.data.hourly.slice(0, 24).reduce((a, x) => a + (x.precipMm ?? 0), 0)
   return (
     <div className="card now-card lite-rain">
-      <h4>Rain next 24 h</h4>
+      <h2 className="card-label">Rain next 24 h</h2>
       <span>
         Total expected <strong>{U.precip(total, units)}</strong>
       </span>
@@ -195,7 +195,7 @@ function LoadedBlock({ id, title }: Readonly<{ id: LiteBlock; title: string }>) 
   if (id === 'air') return <AirNowCard />
   return (
     <section className="card now-card lite-block" aria-label={title} data-block={id}>
-      <h4>{title}</h4>
+      <h2 className="card-label">{title}</h2>
       {id === 'rivers' && <RiversPanel />}
       {id === 'flood' && <FloodPanel />}
       {id === 'trip' && (

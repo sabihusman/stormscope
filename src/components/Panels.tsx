@@ -84,7 +84,7 @@ function PrivacyCard() {
       <ForgetControl />
       {recent.length > 0 && (
         <>
-          <h4 className="strip-title">Recent places</h4>
+          <h3 className="strip-title">Recent places</h3>
           <ul className="recent-settings">
             {recent.map((r) => (
               <li key={r.name}>
@@ -282,7 +282,7 @@ export function RiversPanel() {
           {gaugeRows(current)}
           {stale.length > 0 && (
             <>
-              <h4 className="strip-title gauge-stale-title">Stale or out of service ({stale.length})</h4>
+              <h3 className="strip-title gauge-stale-title">Stale or out of service ({stale.length})</h3>
               <small className="muted">No reading in the last 24 hours, or marked out of service — not in the count above.</small>
               {gaugeRows(stale)}
             </>
@@ -401,7 +401,7 @@ export function FloodPanel() {
               </button>
             ))}
           </div>
-          <h4 className="strip-title">Around {name} (≈{U.distance(55_000, units)} box)</h4>
+          <h3 className="strip-title">Around {name} (≈{U.distance(55_000, units)} box)</h3>
           <div className="stat-grid three">
             {counts.map((c) => (
               <div className="stat" key={c.label}>

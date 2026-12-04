@@ -1490,7 +1490,8 @@ small {
   margin: 0 0 6px;
   font-size: 18px;
 }
-.now-card h4 {
+/* Card labels are the screen's section headings (h2 under the page's h1), styled as small caps labels. */
+.now-card .card-label {
   margin: 0 0 8px;
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -1813,7 +1814,7 @@ small {
   gap: 8px;
   margin-bottom: 6px;
 }
-.now-card.hourly .card-head h4 {
+.now-card.hourly .card-head .card-label {
   margin: 0;
 }
 .span-switch button {
@@ -2431,6 +2432,22 @@ small {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+/* List sub-headings on the More pages are h3 under the page's h2; they keep the size and spacing they had as h4. */
+h3.strip-title {
+  font-size: 1em;
+  margin: 1.33em 0;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 .point-details .strip-title {
   margin: 10px 0 6px;
@@ -3546,7 +3563,7 @@ small {
   justify-content: space-between;
   gap: 8px;
 }
-.lite-rain h4 {
+.lite-rain .card-label {
   margin: 0;
 }
 .lite-map-open {
@@ -3643,7 +3660,7 @@ small {
 .lite-block {
   flex: none;
 }
-.lite-block > h4 {
+.lite-block > .card-label {
   margin: 0 0 6px;
 }
 .lite-foot {
