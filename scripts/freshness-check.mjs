@@ -104,16 +104,16 @@ const rowWithin = (text) => { const m = text.match(/Everything on Now checked (j
   const src = await page.evaluate(() => ({ title: document.querySelector('.screen.more h2')?.textContent ?? '', text: document.querySelector('.page-body')?.innerText ?? '' }))
   const named = ['NWS alerts', 'Forecast for the place (Now)', 'Station', 'Air monitors near the place', 'River gauges'].filter((n) => !src.text.includes(n))
   const srcAges = src.text.split('\n').filter((l, i, all) => /^(NWS alerts|Forecast for the place|Station|Air monitors near|River gauges)/.test(all[i - 1] ?? '')).flatMap(checkAges)
-  check('Tapping the row opens Sources & freshness, which lists NWS alerts, the place\'s forecast, the station, the air monitors and the gauges', /Sources, freshness/.test(src.title) && named.length === 0, { title: src.title, missing: named })
+  check('Tapping the row opens Data sources & freshness, which lists NWS alerts, the place\'s forecast, the station, the air monitors and the gauges', /Data sources & freshness/.test(src.title) && named.length === 0, { title: src.title, missing: named })
   check('On that page, none of those rows was fetched longer ago than the row says', srcAges.length >= 3 && srcAges.every((a) => a <= rowNow), { srcAges, row: rowNow })
   await page.screenshot({ path: `${OUT}/sources.png` })
 
   // 6. More's row shows the same line.
   await openMore(page)
-  const more = oneLine(await page.locator('.more-row', { hasText: 'Sources, freshness' }).innerText())
+  const more = oneLine(await page.locator('.more-row', { hasText: 'Data sources' }).innerText())
   await openNow(page)
   const nowLine = (await page.locator('.status-row .status-checked').innerText()).trim()
-  check('More → "Sources, freshness & settings" shows the same "Everything on Now checked …" line as the row', more.includes(nowLine), { more, now: nowLine })
+  check('More → "Data sources & freshness" shows the same "Everything on Now checked …" line as the row', more.includes(nowLine), { more, now: nowLine })
   done()
   await ctx.close()
 }

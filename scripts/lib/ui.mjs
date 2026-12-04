@@ -7,7 +7,7 @@ export const allowLocation = (page, timeout = 4000) => page.getByRole('dialog').
 export const openNow = async (page) => { await page.getByRole('button', { name: /^Now/ }).click(); await settle(page) }
 export const openMap = async (page) => { await page.getByRole('button', { name: 'Map', exact: true }).click(); await settle(page, 600) }
 export const openTrip = async (page) => { await page.getByRole('button', { name: 'Trip', exact: true }).click(); await settle(page) }
-/** More → a page: 'Flood risk' | 'Rivers & gauges' | 'Station observations' | 'Sources, freshness & settings'. */
+/** More → a page: 'Flood risk' | 'Rivers & gauges' | 'Station observations' | 'Settings' | 'Data sources & freshness'. */
 export const openMore = async (page, title) => {
   await page.getByRole('button', { name: 'More', exact: true }).click()
   await settle(page, 250)
@@ -43,7 +43,7 @@ export const sheetText = (page) => page.locator('.sheet-body').innerText()
 export const setSheet = async (page, mode) => { await page.evaluate((m) => window.__store.set({ sheet: m }), mode); await settle(page, 450) }
 export const setLayers = async (page, patch) => { await page.evaluate((p) => window.__store.set((s) => ({ layers: { ...s.layers, ...p } })), patch); await settle(page, 300) }
 /** Units via More → Settings. */
-export const setUnits = async (page, which) => { await openMore(page, 'Sources, freshness & settings'); await page.getByRole('radio', { name: new RegExp(which) }).click(); await settle(page, 200) }
+export const setUnits = async (page, which) => { await openMore(page, 'Settings'); await page.getByRole('radio', { name: new RegExp(which) }).click(); await settle(page, 200) }
 /** Open the place picker from whatever screen shows a place row / chip, then search. */
 export const searchPlace = async (page, query) => {
   await page.getByRole('button', { name: 'Change place' }).first().click()

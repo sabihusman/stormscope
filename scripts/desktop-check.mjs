@@ -132,7 +132,7 @@ for (const width of [1280, 1600]) {
   await page.waitForTimeout(400)
   check(`[${width}] Escape closes the Trip dock back to Now and the map widens again`, (await page.locator('.screen.trip').count()) === 0 && (await box(page, '.map-root')).width > mapMid.width)
   await page.getByRole('button', { name: 'More', exact: true }).click()
-  await openMore(page, 'Sources, freshness & settings')
+  await openMore(page, 'Settings')
   check(`[${width}] Settings carries the forget control and the units toggle`, (await page.getByRole('button', { name: 'Forget my location and recent places' }).count()) === 1 && (await page.getByRole('radiogroup', { name: 'Units', exact: true }).count()) === 1)
   const of = await overflow(page)
   check(`[${width}] no horizontal overflow`, of.page <= 1 && of.controls.length === 0, JSON.stringify(of))

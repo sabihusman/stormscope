@@ -161,7 +161,7 @@ let liteOpen, fullOpen
   await settle(page, 500)
 
   // ---------- 5. Settings > Mode ----------
-  await openMore(page, 'Sources, freshness & settings')
+  await openMore(page, 'Settings')
   const radios = await page.locator('.mode-option').evaluateAll((bs) => bs.map((b) => ({ id: b.dataset.mode, checked: b.getAttribute('aria-checked'), text: b.innerText, h: Math.round(b.getBoundingClientRect().height) })))
   check('Settings > Mode: two options, "Lite (default)" checked, "Full" not, each ≥ 44 px', radios.length === 2 && radios[0].checked === 'true' && /Lite \(default\)/.test(radios[0].text) && radios[1].checked === 'false' && radios[1].text.startsWith('Full') && radios.every((r) => r.h >= 44), radios)
   await page.screenshot({ path: `${OUT}/lite-settings.png` })
@@ -173,7 +173,7 @@ let liteOpen, fullOpen
   await page.reload({ waitUntil: 'load' })
   const keptFull = await until(page, () => window.__store?.get().mode === 'full' && !!window.__map, 15000)
   check('Full survives a reload', keptFull)
-  await openMore(page, 'Sources, freshness & settings')
+  await openMore(page, 'Settings')
   await page.getByRole('radio', { name: /^Lite/ }).click()
   const liteAgain = await until(page, () => localStorage.getItem('stormscope.mode') === 'lite' && !window.__map && !document.querySelector('.map-root') && window.__store.get().screen === 'now' && !!document.querySelector('.lite-home'), 8000)
   check('Choosing Lite saves it at once, unloads the map and returns to the Lite home', liteAgain, await page.evaluate(() => ({ saved: localStorage.getItem('stormscope.mode'), map: !!window.__map, screen: window.__store.get().screen })))

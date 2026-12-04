@@ -368,7 +368,7 @@ const nowLines = (page) => page.evaluate(() => [...document.querySelectorAll('.n
   await page.evaluate(() => { const s = window.__store.get().monitors.data.sites.find((x) => x.id === 'mock-stale'); window.__map.jumpTo({ center: [s.lngLat.lng, s.lngLat.lat], zoom: 12 }) })
   await until(() => !window.__map.isMoving() && window.__store.get().monitors.state === 'ready', 15000)
   await page.waitForTimeout(3500)
-  await openMore(page, 'Sources, freshness & settings')
+  await openMore(page, 'Data sources & freshness')
   await page.getByRole('button', { name: 'Refresh all now' }).tap()
   await openMap(page)
   await page.waitForTimeout(400)

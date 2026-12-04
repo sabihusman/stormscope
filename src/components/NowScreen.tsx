@@ -69,7 +69,7 @@ export function NowScreen({ onLocate, locating, promptOpen = false }: Props) {
   )
 }
 
-/** One-tap °C / °F on the Now screen — the same setting as Sources & settings (client-side conversion only). */
+/** One-tap °C / °F on the Now screen — the same setting as More → Settings (client-side conversion only). */
 /** ", wind NW 10 mph" for the measured line (empty when the station sent no wind). */
 function measuredWind(o: { windSpeedMs?: number | null; windDirDeg?: number | null }, units: Units): string {
   if (o.windSpeedMs == null) return ''
@@ -137,7 +137,7 @@ function StatusRow({ icon, title, tone, busy = false }: { icon: string; title: s
   const now = useNow()
   const line = nowCheckedLine(useNowSources(), now)
   return (
-    <button type="button" className={`card now-card alerts status-row ${tone}`} onClick={() => go('more', 'settings')} aria-busy={busy || undefined} aria-label={`${title}${line ? `. ${line}` : ''}. Open sources and freshness`}>
+    <button type="button" className={`card now-card alerts status-row ${tone}`} onClick={() => go('more', 'sources')} aria-busy={busy || undefined} aria-label={`${title}${line ? `. ${line}` : ''}. Open sources and freshness`}>
       <span className="status-icon" aria-hidden="true">
         {icon}
       </span>

@@ -261,7 +261,7 @@ for (const [locale, want] of [['en-US', { sym: '°F', units: 'imperial' }], ['en
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.waitForTimeout(300)
-  await page.getByRole('button', { name: /^Sources, freshness & settings/ }).click()
+  await page.getByRole('button', { name: /^Settings/ }).click()
   await page.waitForTimeout(400)
   const settingsBtn = page.getByRole('button', { name: 'Forget my location and recent places' })
   check('[privacy] Settings offers "Forget my location and recent places"', (await settingsBtn.count()) === 1)
