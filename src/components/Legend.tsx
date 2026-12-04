@@ -138,7 +138,7 @@ export function GaugeKey() {
             <i key={k} className="dot" style={{ background: RISK_COLORS[k] }} />
           ))}
         </span>
-        Key
+        <span>Key</span>
       </button>
     )
   return (

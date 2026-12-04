@@ -6,23 +6,12 @@
 //    probe labels in the style's own font: one at the place (must not be drawn) and one well away (must be drawn).
 //   node scripts/mapkey-check.mjs [base-url] [shots-dir] [--mock]
 import { chromium } from 'playwright'
-import { mkdirSync } from 'node:fs'
-import { assertBudget, trackTraffic } from './lib/qa-budget.mjs'
+import { trackTraffic } from './lib/qa-budget.mjs'
+import { suite } from './lib/suite.mjs'
 import { installMocks } from './lib/mock-server.mjs'
 import { allowLocation, openMap, setLayers } from './lib/ui.mjs'
 
-const argv = process.argv.slice(2)
-const MOCK = argv.includes('--mock')
-assertBudget('mapkey-check.mjs')
-const positional = argv.filter((a) => !a.startsWith('--'))
-const BASE = positional[0] || 'http://localhost:4173/'
-const OUT = positional[1] || 'e2e-shots/mapkey'
-mkdirSync(OUT, { recursive: true })
-const results = []
-const check = (name, ok, ev = '') => {
-  results.push(ok)
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ev ? '  — ' + ev : ''}`)
-}
+const { MOCK, BASE, OUT, check, finish } = suite('mapkey-check.mjs', 'e2e-shots/mapkey')
 const FOCUS = { lat: 41.673, lng: -93.698 }
 const WORDS = ['normal', 'elevated', 'high', 'flooding', 'no data']
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -62,7 +51,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }, { wi
   const items = await page.locator('.map-key .map-key-item').evaluateAll((els) => els.map((el) => ({ word: el.textContent.trim(), colour: getComputedStyle(el.querySelector('.dot')).backgroundColor })))
   const layerColours = await page.evaluate(() => [...new Set(window.__map.querySourceFeatures('river-gauges').map((f) => f.properties.color))])
   check(`${tag}: gauge layer on — the key names the five dot colours (${WORDS.join(', ')}), each with its own colour`, items.length === 5 && WORDS.every((w, i) => items[i]?.word === w) && new Set(items.map((i) => i.colour)).size === 5, JSON.stringify(items))
-  const toRgb = (hex) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`
+  const toRgb = (hex) => `rgb(${Number.parseInt(hex.slice(1, 3), 16)}, ${Number.parseInt(hex.slice(3, 5), 16)}, ${Number.parseInt(hex.slice(5, 7), 16)})`
   check(`${tag}: every colour a gauge dot is drawn in on the map is in the key`, layerColours.length > 0 && layerColours.every((c) => items.some((i) => i.colour === toRgb(c))), `dot colours on the map: ${layerColours.join(', ')}`)
   const R = await rects(page)
   check(`${tag}: the key sits under the search bar on the left, on screen, at least 44 px tall`, R.key && R.search && R.key.y >= R.search.b - 1 && R.key.x >= 0 && R.key.r <= R.vw && R.key.h >= 44 && R.key.y < 220, JSON.stringify(R.key))
@@ -118,6 +107,4 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }, { wi
   await ctx.close()
 }
 await browser.close()
-const failed = results.filter((r) => !r).length
-console.log(`\n${results.length - failed}/${results.length} checks passed`)
-process.exit(failed ? 1 : 0)
+finish()
