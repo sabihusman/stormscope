@@ -1375,7 +1375,7 @@ small {
   font-weight: 700;
 }
 .nav-icon {
-  font-size: 20px;
+  display: flex;
   line-height: 1;
 }
 .nav-badge {
