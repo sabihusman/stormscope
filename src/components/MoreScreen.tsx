@@ -107,12 +107,12 @@ function ForgetRow() {
   const hasAny = useApp((s) => !!s.place || s.recentPlaces.length > 0)
   if (!hasAny) return null
   return (
-    <div className="card forget-row" role="group" aria-label="Forget my location and recent places">
+    <div className={`forget-row ${confirming ? 'card' : ''}`} role="group" aria-label="Forget my location and recent places">
       {confirming ? (
         <>
           <p className="muted">Forget the saved place and the recent places on this device? Units, layers and other settings stay. Your browser's own location permission is not changed.</p>
           <div className="prompt-actions row">
-            <button className="btn primary" onClick={forgetPlaces}>
+            <button className="btn danger" onClick={forgetPlaces}>
               Forget
             </button>
             <button className="btn" onClick={() => setConfirming(false)}>
@@ -121,7 +121,9 @@ function ForgetRow() {
           </div>
         </>
       ) : (
-        <button className="btn ghost" onClick={() => setConfirming(true)}>
+        // A quiet link at the foot of the list, in a warning colour: it clears data, so it must not look like the
+        // rows above it or be the most prominent thing on the page. It still asks before clearing anything.
+        <button className="forget-link" onClick={() => setConfirming(true)}>
           Forget my location and recent places
         </button>
       )}

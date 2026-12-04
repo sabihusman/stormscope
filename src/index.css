@@ -2715,8 +2715,25 @@ small {
 
 /* More: the forget-my-location card at the foot of the list */
 .forget-row {
-  margin: 12px 0 0;
+  margin: 20px 0 0;
+}
+.forget-row.card {
   padding: 12px;
+}
+.forget-link {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #fca5a5;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn.danger {
+  background: #b91c1c;
+  border-color: transparent;
+  color: #fff;
 }
 .forget-row .prompt-actions.row {
   flex-direction: row;
