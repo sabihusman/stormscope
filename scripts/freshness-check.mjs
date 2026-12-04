@@ -110,7 +110,7 @@ const rowWithin = (text) => { const m = text.match(/Everything on Now checked (j
 
   // 6. More's row shows the same line.
   await openMore(page)
-  const more = oneLine(await page.locator('.more-row', { hasText: 'Data sources' }).innerText())
+  const more = oneLine(await page.locator('.more-row', { hasText: 'Data sources & freshness' }).innerText())
   await openNow(page)
   const nowLine = (await page.locator('.status-row .status-checked').innerText()).trim()
   check('More → "Data sources & freshness" shows the same "Everything on Now checked …" line as the row', more.includes(nowLine), { more, now: nowLine })
