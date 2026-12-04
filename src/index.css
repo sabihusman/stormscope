@@ -1801,7 +1801,13 @@ small {
    conditions 154 (Nov 6: the measured line holds to one line; Oct 31: the stamp and the 56 px temperature), the summary line 41, next hours 208 (with the span switch; the same for 12 / 24 / 48 h), 7 days 293, air quality 247 (Oct 30: the fetched / observed footer wraps to three lines), tiles 167), so nothing below them moves when
    the data lands. min-height only: a taller card still grows. */
 .app.narrow .now-card.conditions[aria-busy='true'] {
-  min-height: 154px;
+  min-height: 178px;
+}
+/* Narrower phones: the sunrise / sunset / UV line wraps to two lines. */
+@media (max-width: 380px) {
+  .app.narrow .now-card.conditions[aria-busy='true'] {
+    min-height: 195px;
+  }
 }
 /* The summary line keeps a two-line slot on phones, loading or loaded (its sentence wraps to one or two lines),
    so the cards below never move when it appears or changes. */
@@ -1811,7 +1817,7 @@ small {
 }
 /* 230 since Nov 6: the 44 px span pills and rain row (was 208 with 30 / 36 px ones). */
 .app.narrow .now-card.hourly[aria-busy='true'] {
-  min-height: 230px;
+  min-height: 247px;
 }
 .app.narrow .now-card.daily[aria-busy='true'] {
   min-height: 293px;
