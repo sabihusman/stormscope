@@ -521,7 +521,11 @@ export function HourlyCard({ fixedSpan }: Readonly<{ fixedSpan?: HourlySpan }> =
       ) : (
         <ol ref={stripRef} className="hour-strip" aria-label={`Forecast for the next ${span} hours`}>
           {cards.map((x, i) => {
-            const w = wmo(x.code, x.isDay)
+            // The "Now" card is the headline's own reading (the model's current value), not the value at the top of
+            // the hour: the two could differ by a degree and the screen showed both.
+            const cur = i === 0 ? r.data?.current : undefined
+            const tempC = cur?.tempC ?? x.tempC
+            const w = cur?.code != null ? wmo(cur.code, cur.isDay) : wmo(x.code, x.isDay)
             const crossed = localDate(x.time, tz) !== firstDay
             return (
               <li key={x.time} data-time={x.time} data-day={crossed ? weekdayOf(x.time) : undefined} data-tz={tz}>
@@ -529,7 +533,7 @@ export function HourlyCard({ fixedSpan }: Readonly<{ fixedSpan?: HourlySpan }> =
                 <span className="hour-i" aria-hidden="true">
                   {w.icon}
                 </span>
-                <span className="hour-temp">{U.temp(x.tempC, units)}</span>
+                <span className="hour-temp">{U.temp(tempC, units)}</span>
                 <span className="hour-p muted">{x.precipMm && x.precipMm >= 0.1 ? U.precip(x.precipMm, units, 1) : x.precipProb != null && x.precipProb >= 20 ? `${Math.round(x.precipProb)} %` : ''}</span>
               </li>
             )
