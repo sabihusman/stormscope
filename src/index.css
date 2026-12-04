@@ -127,6 +127,24 @@ small {
   border: 3px solid #fff;
   box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.3);
 }
+/* The place's own name under its dot: the basemap's label for the same town sits right under the dot, so the map
+   hides that one (MapView's place-clear layer) and the marker says the name itself. */
+.place-marker-label {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #0b1220;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff;
+  pointer-events: none;
+}
 .wind-canvas {
   position: absolute;
   inset: 0;
