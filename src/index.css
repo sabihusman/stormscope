@@ -1983,8 +1983,16 @@ small {
   font-weight: 600;
 }
 .hour-p {
+  font-size: 11px;
+  min-height: 14px;
+  color: var(--accent);
+  font-weight: 600;
+}
+/* Always present (empty without rain), so the strip's height never changes from hour to hour. */
+.hour-amt {
   font-size: 10px;
   min-height: 12px;
+  white-space: nowrap;
 }
 .link-row {
   display: block;

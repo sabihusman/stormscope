@@ -534,7 +534,9 @@ export function HourlyCard({ fixedSpan }: Readonly<{ fixedSpan?: HourlySpan }> =
                   {w.icon}
                 </span>
                 <span className="hour-temp">{U.temp(tempC, units)}</span>
-                <span className="hour-p muted">{x.precipMm && x.precipMm >= 0.1 ? U.precip(x.precipMm, units, 1) : x.precipProb != null && x.precipProb >= 20 ? `${Math.round(x.precipProb)} %` : ''}</span>
+                {/* The chance of rain on every card (it used to show only from 20 %), and the amount under it from a trace up. */}
+                <span className="hour-p" title="Chance of rain">{x.precipProb != null ? `${Math.round(x.precipProb)} %` : ''}</span>
+                <span className="hour-amt muted">{x.precipMm && x.precipMm >= 0.1 ? U.precip(x.precipMm, units, units === 'imperial' ? 2 : 1) : ''}</span>
               </li>
             )
           })}
