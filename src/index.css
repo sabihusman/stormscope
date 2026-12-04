@@ -1580,6 +1580,13 @@ small {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.cond-sun {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-size: 13px;
+}
 .cond-foot {
   display: block;
   margin-top: 6px;

@@ -133,6 +133,9 @@ interface OmPlaceResponse {
     temperature_2m_min?: (number | null)[]
     precipitation_sum?: (number | null)[]
     precipitation_probability_max?: (number | null)[]
+    sunrise?: (number | null)[]
+    sunset?: (number | null)[]
+    uv_index_max?: (number | null)[]
   }
   current: {
     time: number
@@ -175,7 +178,7 @@ export async function fetchPlaceForecast(p: LngLat, signal?: AbortSignal): Promi
     `${OPEN_METEO_URL}?latitude=${p.lat.toFixed(4)}&longitude=${p.lng.toFixed(4)}` +
     `&current=temperature_2m,apparent_temperature,weather_code,precipitation,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,is_day` +
     `&hourly=temperature_2m,apparent_temperature,weather_code,precipitation,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,is_day` +
-    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&forecast_days=7` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7` +
     `&forecast_hours=48&past_hours=1&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&models=best_match`
   const j = await budgeted(1, () => fetchJSON<OmPlaceResponse>(url, { signal, timeoutMs: 20_000 }))
   const h = j.hourly
@@ -192,6 +195,10 @@ export async function fetchPlaceForecast(p: LngLat, signal?: AbortSignal): Promi
         minC: d.temperature_2m_min?.[i] ?? null,
         precipMm: d.precipitation_sum?.[i] ?? null,
         precipProb: d.precipitation_probability_max?.[i] ?? null,
+        // Unix seconds like every other timestamp here (timeformat=unixtime); 0 is Open-Meteo's "no sunrise" (polar day / night).
+        sunrise: d.sunrise?.[i] ? d.sunrise[i]! * 1000 : null,
+        sunset: d.sunset?.[i] ? d.sunset[i]! * 1000 : null,
+        uvMax: d.uv_index_max?.[i] ?? null,
       }))
     : []
   const hourly = h.time

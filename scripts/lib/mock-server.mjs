@@ -230,6 +230,10 @@ function openMeteo(url) {
           if (f === 'temperature_2m_min') return Math.min(...d(hoursAll.temperature_2m))
           if (f === 'precipitation_sum') return Math.round(d(hoursAll.precipitation).reduce((a, b) => a + (b ?? 0), 0) * 10) / 10
           if (f === 'precipitation_probability_max') return Math.max(...d(hoursAll.precipitation_probability).map((v) => v ?? 0))
+          // Fixed local clock times, so a suite can assert them: sunrise 07:26, sunset 16:45, UV 1.4 + 0.5 a day.
+          if (f === 'sunrise') return days[k] + 7 * 3600 + 26 * 60
+          if (f === 'sunset') return days[k] + 16 * 3600 + 45 * 60
+          if (f === 'uv_index_max') return 1.4 + k * 0.5
           return null
         })
       }

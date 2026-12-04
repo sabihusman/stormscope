@@ -248,6 +248,16 @@ export function ConditionsCard() {
   } catch {
     stamp = new Date(now).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
   }
+  // Today's sun times and highest UV index, from the same forecast response (the daily block), in the place's zone.
+  const today = r.data!.daily.find((d) => d.date === localDate(now, r.data!.timezone))
+  const sunClock = (ms: number) => {
+    try {
+      return new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit', timeZone: r.data!.timezone }).format(new Date(ms))
+    } catch {
+      return clock(ms)
+    }
+  }
+  const sun = today && (today.sunrise != null || today.sunset != null || today.uvMax != null) ? today : null
   return (
     <div className={`card now-card conditions ${r.stale ? 'stale' : ''}`}>
       <small className="muted cond-stamp">Now · {stamp}</small>
@@ -273,6 +283,17 @@ export function ConditionsCard() {
           {measuredWind(observed, units)} · {timeAgo(observed.observedAt, now)} at {observed.name}
         </div>
       )}
+      {sun && (
+        <div className="cond-sun muted">
+          {sun.sunrise != null && <span>Sunrise {sunClock(sun.sunrise)}</span>}
+          {sun.sunset != null && <span>Sunset {sunClock(sun.sunset)}</span>}
+          {sun.uvMax != null && (
+            <span>
+              UV today {Math.round(sun.uvMax)} · {uvLabel(sun.uvMax)}
+            </span>
+          )}
+        </div>
+      )}
       <small className="muted cond-foot">
         Headline: forecast model (Open-Meteo) · updated {timeAgo(r.freshness?.fetchedAt, now)}
         {r.stale ? ' · stale' : ''}
@@ -280,6 +301,16 @@ export function ConditionsCard() {
       </small>
     </div>
   )
+}
+
+/** The WHO / EPA UV index bands, by the rounded index. */
+export function uvLabel(uv: number): string {
+  const v = Math.round(uv)
+  if (v <= 2) return 'low'
+  if (v <= 5) return 'moderate'
+  if (v <= 7) return 'high'
+  if (v <= 10) return 'very high'
+  return 'extreme'
 }
 
 /**
