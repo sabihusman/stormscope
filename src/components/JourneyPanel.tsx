@@ -8,6 +8,7 @@ import { summarize, type HazardHit, type HazardReport, type SourceStatus } from 
 import { condText, effectiveCondition, type RoadReport, type RoadSample } from '../lib/roadIce'
 import { PlaceSearch } from './PlaceSearch'
 import { startPickOnMap } from '../state/store'
+import { SaveTripButton, TripShortcuts } from './TripShortcuts'
 
 /** A clear sky at night is a moon, not a sun (M2); every other condition keeps its icon. */
 const iconFor = (c: { code: string }, s: { isDay?: boolean }) => (c.code === 'clear' && s.isDay === false ? '🌙' : ICON[c.code])
@@ -85,15 +86,19 @@ export function JourneyPanel() {
           <button className="btn small" onClick={startPickOnMap}>
             🗺 Pick the destination on the map
           </button>
+          <TripShortcuts />
         </div>
       ) : (
         <div className="journey-dest">
           <span>
             <small className="muted">To</small> <strong>{j.to.name}</strong>
           </span>
-          <button className="btn small" onClick={clearJourney}>
-            Change
-          </button>
+          <span className="journey-dest-actions">
+            <SaveTripButton />
+            <button className="btn small" onClick={clearJourney}>
+              Change
+            </button>
+          </span>
         </div>
       )}
 
