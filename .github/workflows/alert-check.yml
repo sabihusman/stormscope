@@ -28,4 +28,5 @@ jobs:
           ALERT_CHECK_URL: ${{ vars.ALERT_CHECK_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         # Prints the job's counts ({ alerts, sent, failed, removed }); fails the run on any error answer.
-        run: curl --fail-with-body --silent --show-error --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$ALERT_CHECK_URL"
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$ALERT_CHECK_URL"
