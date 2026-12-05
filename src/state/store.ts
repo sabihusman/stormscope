@@ -42,7 +42,7 @@ export type FabCorner = 'br' | 'bl' | 'tl' | 'tr'
 export type SheetMode = 'peek' | 'half' | 'full'
 /** Top-level destinations (bottom nav on a phone, rail on wider screens). */
 export type Screen = 'now' | 'map' | 'trip' | 'more'
-export type MorePage = 'flood' | 'rivers' | 'station' | 'settings' | 'help' | 'about'
+export type MorePage = 'flood' | 'rivers' | 'station' | 'settings' | 'sources' | 'help' | 'about'
 /** A section of the "What am I looking at?" help, or all of it. */
 export type HelpTopic = 'gauges' | 'wind' | 'aqi' | 'all'
 export interface RecentPlace {

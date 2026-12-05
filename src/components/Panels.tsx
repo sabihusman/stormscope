@@ -84,7 +84,7 @@ function PrivacyCard() {
       <ForgetControl />
       {recent.length > 0 && (
         <>
-          <h4 className="strip-title">Recent places</h4>
+          <h3 className="strip-title">Recent places</h3>
           <ul className="recent-settings">
             {recent.map((r) => (
               <li key={r.name}>
@@ -282,7 +282,7 @@ export function RiversPanel() {
           {gaugeRows(current)}
           {stale.length > 0 && (
             <>
-              <h4 className="strip-title gauge-stale-title">Stale or out of service ({stale.length})</h4>
+              <h3 className="strip-title gauge-stale-title">Stale or out of service ({stale.length})</h3>
               <small className="muted">No reading in the last 24 hours, or marked out of service — not in the count above.</small>
               {gaugeRows(stale)}
             </>
@@ -401,7 +401,7 @@ export function FloodPanel() {
               </button>
             ))}
           </div>
-          <h4 className="strip-title">Around {name} (≈{U.distance(55_000, units)} box)</h4>
+          <h3 className="strip-title">Around {name} (≈{U.distance(55_000, units)} box)</h3>
           <div className="stat-grid three">
             {counts.map((c) => (
               <div className="stat" key={c.label}>
@@ -437,6 +437,28 @@ export function FloodPanel() {
   )
 }
 
+/** More → Settings: the mode, units, motion and the saved place. The data sources have their own page. */
+export function SettingsPanel() {
+  const reduced = useReducedMotion()
+  return (
+    <div className="panel">
+      <div className="panel-title">
+        <strong>Settings</strong>
+      </div>
+      <ModeToggle />
+      <UnitsToggle />
+      <small className="muted">Motion: {reduced ? 'reduced (from your system setting) — animations are simplified' : 'full — set “reduce motion” in your OS to simplify animations'}</small>
+
+      <PrivacyCard />
+
+      <button type="button" className="link-row" onClick={() => store.set({ morePage: 'sources' })}>
+        Data sources &amp; freshness ›
+      </button>
+    </div>
+  )
+}
+
+/** More → Data sources & freshness: when each source was last fetched, with Refresh all. */
 export function SourcesPanel() {
   const radar = useApp((s) => s.radar)
   const satellite = useApp((s) => s.satellite)
@@ -446,7 +468,6 @@ export function SourcesPanel() {
   const alerts = useApp((s) => s.alerts)
   const conditions = useApp((s) => s.conditions)
   const monitorsNear = useApp((s) => s.monitorsNear)
-  const reduced = useReducedMotion()
   const now = useNow()
   // Block products are rolled up into one synthetic resource each.
   const roll = (pick: (b: Block) => Resource<unknown>, source: string, url: string): Resource<unknown> => {
@@ -478,15 +499,6 @@ export function SourcesPanel() {
   return (
     <div className="panel">
       <div className="panel-title">
-        <strong>Settings</strong>
-      </div>
-      <ModeToggle />
-      <UnitsToggle />
-      <small className="muted">Motion: {reduced ? 'reduced (from your system setting) — animations are simplified' : 'full — set “reduce motion” in your OS to simplify animations'}</small>
-
-      <PrivacyCard />
-
-      <div className="panel-title" style={{ marginTop: 8 }}>
         <strong>Data sources &amp; freshness</strong>
         <button className="btn small" onClick={() => store.set((x) => ({ refreshNonce: x.refreshNonce + 1 }))}>
           Refresh all now

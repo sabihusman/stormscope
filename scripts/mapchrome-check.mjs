@@ -116,7 +116,7 @@ for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
   check('× closes it', (await page.locator('.credits-panel').count()) === 0)
   const scaleImperial = await page.locator('.maplibregl-ctrl-scale').textContent().catch(() => '')
   check('Imperial (default): the scale bar is in miles or feet', /\b(mi|ft)\b/.test(scaleImperial), scaleImperial)
-  await openMore(page, 'Sources, freshness & settings')
+  await openMore(page, 'Settings')
   await page.getByRole('radio', { name: /Metric/ }).click()
   await page.waitForTimeout(500)
   const scaleMetric = await page.locator('.maplibregl-ctrl-scale').textContent().catch(() => '')

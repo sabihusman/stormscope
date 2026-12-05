@@ -105,7 +105,7 @@ check('Close zoom uses the finest block level', st4.level === 0 && st4.loaded >=
 await page.screenshot({ path: `${OUT}/blocks-zoomed.png` })
 
 // ---- Budget-limiter regressions ----
-await openMore(page, 'Sources, freshness & settings')
+await openMore(page, 'Data sources & freshness')
 await page.waitForTimeout(500)
 const src = await pageText(page)
 await openMap(page)

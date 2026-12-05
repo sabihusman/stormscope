@@ -69,7 +69,7 @@ export function NowScreen({ onLocate, locating, promptOpen = false }: Props) {
   )
 }
 
-/** One-tap °C / °F on the Now screen — the same setting as Sources & settings (client-side conversion only). */
+/** One-tap °C / °F on the Now screen — the same setting as More → Settings (client-side conversion only). */
 /** ", wind NW 10 mph" for the measured line (empty when the station sent no wind). */
 function measuredWind(o: { windSpeedMs?: number | null; windDirDeg?: number | null }, units: Units): string {
   if (o.windSpeedMs == null) return ''
@@ -137,7 +137,7 @@ function StatusRow({ icon, title, tone, busy = false }: { icon: string; title: s
   const now = useNow()
   const line = nowCheckedLine(useNowSources(), now)
   return (
-    <button type="button" className={`card now-card alerts status-row ${tone}`} onClick={() => go('more', 'settings')} aria-busy={busy || undefined} aria-label={`${title}${line ? `. ${line}` : ''}. Open sources and freshness`}>
+    <button type="button" className={`card now-card alerts status-row ${tone}`} onClick={() => go('more', 'sources')} aria-busy={busy || undefined} aria-label={`${title}${line ? `. ${line}` : ''}. Open sources and freshness`}>
       <span className="status-icon" aria-hidden="true">
         {icon}
       </span>
@@ -405,7 +405,7 @@ export function DailyCard() {
   const traceMm = 0.1
   return (
     <div className={`card now-card daily ${r.stale ? 'stale' : ''}`} aria-busy={loading}>
-      <h4>Next 7 days</h4>
+      <h2 className="card-label">Next 7 days</h2>
       {loading ? (
         <>
           <small className="muted loading-label">Loading the 7-day forecast…</small>
@@ -502,7 +502,7 @@ export function HourlyCard({ fixedSpan }: Readonly<{ fixedSpan?: HourlySpan }> =
   return (
     <div className="card now-card hourly" aria-busy={!cards.length} data-span={span}>
       <div className="card-head">
-        <h4>Next {span} hours</h4>
+        <h2 className="card-label">Next {span} hours</h2>
         {!fixedSpan && (
           <div className="segmented small span-switch" role="radiogroup" aria-label="Hours ahead">
             {SPANS.map((n) => (
@@ -764,7 +764,7 @@ export function AirNowCard() {
   const notSet = isServiceNotConfigured(r.error)
   return (
     <div className={`card now-card airnow ${r.stale ? 'stale' : ''}`} aria-busy={r.state === 'loading' && !r.data}>
-      <h4>Air quality · measured (EPA AirNow)</h4>
+      <h2 className="card-label">Air quality · measured (EPA AirNow)</h2>
       {!r.data && (r.state === 'loading' || r.state === 'idle') ? (
         <>
           <small className="muted loading-label">Loading air quality…</small>

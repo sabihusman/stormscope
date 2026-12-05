@@ -5,7 +5,7 @@ import { timeAgo } from '../lib/time'
 import { currentUsgsOnly, reportingNoaa } from '../lib/rivers'
 import { forgetPlaces, store, useApp, type MorePage } from '../state/store'
 import { ErrorBoundary } from './ErrorBoundary'
-import { FloodPanel, RiversPanel, SourcesPanel, StationPanel } from './Panels'
+import { FloodPanel, RiversPanel, SettingsPanel, SourcesPanel, StationPanel } from './Panels'
 import { HelpContent } from './Help'
 import { useNowSources } from '../hooks/useFreshness'
 import { nowCheckedLine } from '../lib/freshness'
@@ -15,7 +15,8 @@ const PAGES: { id: MorePage; icon: string; title: string }[] = [
   { id: 'flood', icon: '🌊', title: 'Flood risk' },
   { id: 'rivers', icon: '📈', title: 'Rivers & gauges' },
   { id: 'station', icon: '🌡', title: 'Station observations' },
-  { id: 'settings', icon: 'ℹ', title: 'Sources, freshness & settings' },
+  { id: 'settings', icon: '⚙', title: 'Settings' },
+  { id: 'sources', icon: 'ℹ', title: 'Data sources & freshness' },
   { id: 'help', icon: '?', title: 'What am I looking at?' },
   { id: 'about', icon: '©', title: 'About / Credits' },
 ]
@@ -33,13 +34,14 @@ export function MoreScreen() {
         </button>
         <h2>{meta.title}</h2>
       </div>
-      {page !== 'settings' && page !== 'help' && page !== 'about' && <PlaceRow />}
+      {page !== 'settings' && page !== 'sources' && page !== 'help' && page !== 'about' && <PlaceRow />}
       <ErrorBoundary key={page} kind="panel" name={meta.title}>
         <div className="page-body">
           {page === 'flood' && <FloodPanel />}
           {page === 'rivers' && <RiversPanel />}
           {page === 'station' && <StationPanel />}
-          {page === 'settings' && <SourcesPanel />}
+          {page === 'settings' && <SettingsPanel />}
+          {page === 'sources' && <SourcesPanel />}
           {page === 'help' && <HelpContent />}
           {page === 'about' && <AboutPanel />}
         </div>
@@ -52,6 +54,7 @@ function MoreList() {
   const rivers = useApp((s) => s.rivers)
   const station = useApp((s) => s.station)
   const units = useApp((s) => s.units)
+  const mode = useApp((s) => s.mode)
   const now = useNow()
   // The same NOAA count as the Now tile (the page itself lists the USGS-only sites as well).
   const tier = useApp((s) => s.riversTier)
@@ -65,7 +68,8 @@ function MoreList() {
     flood: 'Screening for a place: rain + terrain + drainage',
     rivers: noaa ? (high ? `${high} of ${noaa.length} reporting NOAA gauges high${usgsNote}` : `${noaa.length} NOAA gauges reporting${usgsNote}`) : rivers.state === 'loading' ? 'Loading gauges…' : 'Gauges and flood stages nearby',
     station: station.data ? `${station.data.name} · ${timeAgo(station.data.observedAt, now)}` : station.state === 'loading' ? 'Loading station…' : 'not loaded',
-    settings: `${checked ? `${checked} · ` : ''}${units === 'imperial' ? 'Imperial' : 'Metric'} · motion · data budget`,
+    settings: `Mode: ${mode === 'lite' ? 'Lite' : 'Full'} · ${units === 'imperial' ? 'Imperial' : 'Metric'} · saved place`,
+    sources: `${checked ? `${checked} · ` : ''}when each source was last fetched`,
     help: 'River gauge colours, wind streaks, air-quality discs',
     about: 'Map and data sources, with credits',
   }
@@ -103,12 +107,12 @@ function ForgetRow() {
   const hasAny = useApp((s) => !!s.place || s.recentPlaces.length > 0)
   if (!hasAny) return null
   return (
-    <div className="card forget-row" role="group" aria-label="Forget my location and recent places">
+    <div className={`forget-row ${confirming ? 'card' : ''}`} role="group" aria-label="Forget my location and recent places">
       {confirming ? (
         <>
           <p className="muted">Forget the saved place and the recent places on this device? Units, layers and other settings stay. Your browser's own location permission is not changed.</p>
           <div className="prompt-actions row">
-            <button className="btn primary" onClick={forgetPlaces}>
+            <button className="btn danger" onClick={forgetPlaces}>
               Forget
             </button>
             <button className="btn" onClick={() => setConfirming(false)}>
@@ -117,7 +121,9 @@ function ForgetRow() {
           </div>
         </>
       ) : (
-        <button className="btn ghost" onClick={() => setConfirming(true)}>
+        // A quiet link at the foot of the list, in a warning colour: it clears data, so it must not look like the
+        // rows above it or be the most prominent thing on the page. It still asks before clearing anything.
+        <button className="forget-link" onClick={() => setConfirming(true)}>
           Forget my location and recent places
         </button>
       )}

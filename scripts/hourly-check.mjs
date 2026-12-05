@@ -49,7 +49,7 @@ const read = (page) => page.evaluate(() => {
   const cards = [...card.querySelectorAll('.hour-strip li')]
   const h = window.__store.get().conditions.data.hourly
   return {
-    header: card.querySelector('h4')?.textContent ?? '',
+    header: card.querySelector('.card-label')?.textContent ?? '',
     checked: card.querySelector('.span-switch [aria-checked="true"]')?.dataset.span ?? null,
     n: cards.length,
     times: cards.map((li) => Number(li.dataset.time)),
