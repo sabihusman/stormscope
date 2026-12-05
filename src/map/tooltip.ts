@@ -1,4 +1,4 @@
-import * as maplibregl from 'maplibre-gl'
+import { maplibregl } from './maplibre'
 import type { Map as MlMap, MapLayerMouseEvent } from 'maplibre-gl'
 
 /**

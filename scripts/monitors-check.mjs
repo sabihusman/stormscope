@@ -70,9 +70,11 @@ const pixel = (page, lng, lat) =>
  */
 const FINGER = { dx: 9, dy: 8 }
 const tap = async (page, id) => {
+  // The site's position comes from the map's sites or the Now card's (the map holds only the sites in view, and
+  // after zooming in on one dot the next one is out of view).
   // Zoom in on the dot first, as a user does before tapping one dot among neighbours (the fixture's
   // Public Works and Carpenter are 1 km apart: 3 px at the city zoom, 60 px at zoom 13).
-  await page.evaluate((id) => { const s = window.__store.get().monitors.data?.sites.find((x) => x.id === id); if (s) window.__map.jumpTo({ center: [s.lngLat.lng, s.lngLat.lat], zoom: 13 }) }, id)
+  await page.evaluate((id) => { const st = window.__store.get(); const s = [...(st.monitors.data?.sites ?? []), ...(st.monitorsNear.data?.sites ?? [])].find((x) => x.id === id); if (s) window.__map.jumpTo({ center: [s.lngLat.lng, s.lngLat.lat], zoom: 13 }) }, id)
   await page.waitForTimeout(800)
   // The dot's screen position once the view has settled (the jump re-centres the place and reloads the sites in view).
   let pt = null

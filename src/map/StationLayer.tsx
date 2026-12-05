@@ -1,25 +1,13 @@
 import { useEffect } from 'react'
 import type { MapLayerMouseEvent } from 'maplibre-gl'
-import { U, type Units } from '../lib/units'
+import { U } from '../lib/units'
 import { timeAgo } from '../lib/time'
 import { store, useApp } from '../state/store'
 import { labelLayer, useMap } from './MapView'
 import { attachTooltip } from './tooltip'
-import type { StationObs } from '../types'
+import { windLabel } from '../lib/wind'
 
 const SRC = 'station-marker'
-
-export function windLabel(o: StationObs, units: Units): string {
-  if (o.windSpeedMs == null) return '—'
-  if (o.windSpeedMs < 0.3 && !(o.windGustMs && o.windGustMs > 1)) return 'Calm'
-  const dir = o.windDirDeg == null ? '' : ` from ${compass(o.windDirDeg)}`
-  const gust = o.windGustMs != null && o.windGustMs > (o.windSpeedMs ?? 0) ? `, gusts ${U.speedNumber(o.windGustMs, units).toFixed(0)}` : ''
-  return `${U.speedNumber(o.windSpeedMs, units).toFixed(0)}${gust} ${U.speedUnit(units)}${dir}`
-}
-export function compass(deg: number): string {
-  const d = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW']
-  return d[Math.round(deg / 22.5) % 16]
-}
 
 export function StationLayer() {
   const map = useMap()

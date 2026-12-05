@@ -191,13 +191,31 @@ export function LayerFab() {
   // as --map-ctrl-h on .app (the CSS default is a fallback), like --topbar-h and --playbar-h.
   useEffect(() => {
     const app = document.querySelector<HTMLElement>('.app')
-    const col = document.querySelector<HTMLElement>('.maplibregl-ctrl-top-right')
-    if (!app || !col) return
-    const apply = () => app.style.setProperty('--map-ctrl-h', `${col.offsetHeight}px`)
-    apply()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null
-    ro?.observe(col)
+    if (!app) return
+    let ro: ResizeObserver | null = null
+    // The column exists once the map does, and the map's code now loads after this button is on screen: watch for it.
+    const attach = () => {
+      const col = document.querySelector<HTMLElement>('.maplibregl-ctrl-top-right')
+      if (!col) return false
+      const apply = () => {
+        app.style.setProperty('--map-ctrl-h', `${col.offsetHeight}px`)
+        // The button has just moved under the column: an open panel measures its room again.
+        window.dispatchEvent(new Event('resize'))
+      }
+      apply()
+      ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null
+      ro?.observe(col)
+      return true
+    }
+    let mo: MutationObserver | null = null
+    if (!attach()) {
+      mo = new MutationObserver(() => {
+        if (attach()) mo?.disconnect()
+      })
+      mo.observe(app, { childList: true, subtree: true })
+    }
     return () => {
+      mo?.disconnect()
       ro?.disconnect()
       app.style.removeProperty('--map-ctrl-h')
     }

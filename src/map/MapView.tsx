@@ -1,11 +1,7 @@
-import * as maplibregl from 'maplibre-gl'
 import type { Map as MlMap, MapMouseEvent } from 'maplibre-gl'
-import 'maplibre-gl/dist/maplibre-gl.css'
-// MapLibre 6 resolves its worker relative to import.meta.url, which breaks once
-// Vite pre-bundles/chunks the library. Hand it a Vite-bundled worker URL instead.
-import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-
-maplibregl.setWorkerUrl(maplibreWorkerUrl)
+import { maplibregl } from './maplibre'
+import { BASEMAP_STYLE, TERRAIN_TILES } from './basemap'
+import { MapLoading } from '../components/MapLoading'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { store, useApp } from '../state/store'
 import { useReducedMotion } from '../hooks/useMisc'
@@ -16,8 +12,7 @@ import { blockKey, blocksForView, levelForZoom, MIN_BLOCK_ZOOM } from '../lib/bl
 const FOLLOW_DISTANCE_M = 25_000
 const FOLLOW_MIN_ZOOM = 6.5
 
-export const BASEMAP_STYLE = 'https://tiles.openfreemap.org/styles/positron'
-export const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+export { BASEMAP_STYLE, TERRAIN_TILES }
 
 const MapCtx = createContext<MlMap | null>(null)
 /** The MapLibre instance, or null until the style has loaded. */
@@ -340,24 +335,6 @@ export function MapView({ children }: { children: ReactNode }) {
       <div ref={container} className="map-container" role="application" aria-label="Weather map" />
       {!map && <MapLoading />}
       <MapCtx.Provider value={map}>{map ? children : null}</MapCtx.Provider>
-    </div>
-  )
-}
-
-/**
- * Until the basemap's first full render (MapLibre's load event): a neutral land-coloured placeholder that says
- * what it is waiting for, instead of a blank white screen (Nov 6 audit: ~15 s of white on the first map), and
- * after 5 s which server is slow.
- */
-function MapLoading() {
-  const [slow, setSlow] = useState(false)
-  useEffect(() => {
-    const t = window.setTimeout(() => setSlow(true), 5000)
-    return () => window.clearTimeout(t)
-  }, [])
-  return (
-    <div className="map-loading" role="status" aria-live="polite">
-      <span>{slow ? `Still loading the map — the map tile server (${new URL(BASEMAP_STYLE).host}) is slow right now…` : 'Loading the map…'}</span>
     </div>
   )
 }
