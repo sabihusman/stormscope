@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { GeoState } from '../hooks/useGeolocation'
 import { forgetPlaces, removeRecent, setPlace, startPickOnMap, store, useApp } from '../state/store'
 import { PlaceSearch } from './PlaceSearch'
+import { CurrentPlaceActions, SavedRow } from './SavedPlaces'
 
 interface Props {
   onLocate: () => void
@@ -90,6 +91,8 @@ export function PlacePicker({ onLocate, locating, geo }: Props) {
             </button>
           </div>
         )}
+        {!searching && <CurrentPlaceActions />}
+        {!searching && <SavedRow />}
         {!searching && <Recents />}
         {!searching && <ForgetButton />}
       </div>
@@ -121,12 +124,12 @@ function Recents() {
 
 /** Privacy control in the picker itself: forget the saved place and the recents, back to the first-run choice. */
 function ForgetButton() {
-  const hasAny = useApp((s) => !!s.place || s.recentPlaces.length > 0)
+  const hasAny = useApp((s) => !!s.place || s.recentPlaces.length > 0 || s.savedPlaces.length > 0 || s.savedTrips.length > 0 || s.recentDests.length > 0)
   const [confirming, setConfirming] = useState(false)
   if (!hasAny) return null
   return confirming ? (
     <div className="forget-inline">
-      <small className="muted">Forget the saved place and the recent places on this device?</small>
+      <small className="muted">Forget the saved place, the saved places and trips and the recent places on this device?</small>
       <div className="prompt-actions row">
         <button className="btn small primary" onClick={forgetPlaces}>
           Forget

@@ -21,6 +21,7 @@ import { closeAllPanels, endPickOnMap, go, installOnePanelRule, isFull, loadPlac
 import { useGeolocation } from './hooks/useGeolocation'
 import { useDesktop, useWide } from './hooks/useMisc'
 import { haversine } from './lib/geo'
+import { readPlaceLink, withoutPlaceLink } from './lib/placeLink'
 import { WARM_CACHE_NO_REFETCH } from './lib/perfFlags'
 import { LocationPrompt } from './components/LocationPrompt'
 import { SearchBar } from './components/SearchBar'
@@ -227,6 +228,13 @@ export default function App() {
 
   // Returning users land where they left off; persist any new place.
   useEffect(() => {
+    // A shared link (?place=lat,lng&name=…) opens at its place, like a search pick; the link's parameters then leave
+    // the address bar, so a reload does not undo a later change of place.
+    const linked = new URLSearchParams(location.search).has('replay') ? null : readPlaceLink(location.search)
+    if (linked) {
+      setPlace({ name: linked.name, lngLat: linked.lngLat, source: 'search' }, linked.name)
+      history.replaceState(history.state, '', withoutPlaceLink(location.href))
+    }
     const saved = loadPlace()
     // Restored as a "search" place with its saved label so no reverse-geocode request is needed.
     if (saved && !store.get().place) store.set({ place: { ...saved.place, name: saved.label ?? saved.place.name }, placeLabel: saved.label ?? saved.place.name })

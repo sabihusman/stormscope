@@ -98,6 +98,7 @@ const SUITES = [
   { name: 'polish', script: 'polish-check.mjs' },
   { name: 'mapchrome', script: 'mapchrome-check.mjs' },
   { name: 'mapkey', script: 'mapkey-check.mjs' },
+  { name: 'places', script: 'places-check.mjs' },
   { name: 'trip', script: 'trip-check.mjs' },
   { name: 'playback', script: 'playback-loop-diag.mjs', args: ['--headless', '--assert'] },
   { name: 'qa', script: 'qa.mjs' },
