@@ -1,4 +1,5 @@
 import { placeLink, shortName } from '../lib/placeLink'
+import { AlertPlaceButton } from './AlertNotify'
 import { MAX_SAVED_PLACES, setPlace, toast, toggleSavedPlace, useApp, type RecentPlace } from '../state/store'
 
 /** The current place as a list entry (its resolved label is its name), or null before a place is known by name. */
@@ -63,6 +64,7 @@ export function CurrentPlaceActions() {
       <button type="button" className="btn small" data-action="share-place" onClick={() => void sharePlace(current)}>
         Share link
       </button>
+      <AlertPlaceButton place={current} />
       {full && <small className="muted">Eight places are saved; remove one to save another.</small>}
     </div>
   )

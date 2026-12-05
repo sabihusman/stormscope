@@ -304,7 +304,7 @@ function gibsCapabilities() {
 // ---------- NWS station observations ----------
 function nws(url, focus, alerts = []) {
   const u = new URL(url)
-  if (u.pathname.startsWith('/points/')) return { properties: { observationStations: 'https://api.weather.gov/gridpoints/DMX/73,52/stations', gridId: 'DMX', gridX: 73, gridY: 52 } }
+  if (u.pathname.startsWith('/points/')) return { properties: { observationStations: 'https://api.weather.gov/gridpoints/DMX/73,52/stations', county: 'https://api.weather.gov/zones/county/IAC153', forecastZone: 'https://api.weather.gov/zones/forecast/IAZ060', gridId: 'DMX', gridX: 73, gridY: 52 } }
   if (/\/stations$/.test(u.pathname)) return { features: [{ properties: { stationIdentifier: 'KDSM', name: 'Des Moines International Airport' }, geometry: { coordinates: [focus.lng - 0.08, focus.lat - 0.1] } }, { properties: { stationIdentifier: 'KIKV', name: 'Ankeny Regional Airport' }, geometry: { coordinates: [focus.lng + 0.1, focus.lat + 0.06] } }] }
   if (/\/observations\/latest$/.test(u.pathname)) {
     const qv = (value, unitCode) => ({ value, unitCode })
@@ -605,6 +605,8 @@ export async function installMocks(context, { mode = 'full', har = null, record 
   // by the same fixture as the mocked external service: locally there is no function (vite preview answers
   // 404), and on a deployed preview with AIRNOW_API_KEY set the real function would call AirNow — a mocked
   // run must make zero live calls. Suites that set `stormscope.monitorService` still exercise the external path.
+  // The alert service's config on the app's own origin: "not set up" unless a test routes its own answer afterwards.
+  await context.route('**/api/push/config', (route) => route.fulfill(json({ key: null })))
   await context.route('**/api/sites*', (route, req) => { globalThis.__qaMockedRequest?.(req.url()); return route.fulfill(json(monitorSites(req.url(), focus))) })
   // failHosts: hosts that answer 429 (to exercise the app's rate-limit / unavailable wording). Registered
   // last so Playwright runs it first.

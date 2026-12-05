@@ -8,6 +8,7 @@ import { U, type Units } from '../lib/units'
 import { useNow, useReducedMotion, useWide } from '../hooks/useMisc'
 import { compass, windLabel } from '../lib/wind'
 import { describeGauge, openGauge, RISK_COLORS } from '../lib/gauges'
+import { AlertSettingsCard } from './AlertNotify'
 import { aggregate, forgetPlaces, go, isFull, removeRecent, setLayer, setMode, setSavePlacePref, setUnits, store, useApp, useVisibleBlocks, wantFlood, type Block, type Mode } from '../state/store'
 import { REFRESH } from '../state/DataController'
 import { splitGauges } from '../lib/rivers'
@@ -448,6 +449,8 @@ export function SettingsPanel() {
       <ModeToggle />
       <UnitsToggle />
       <small className="muted">Motion: {reduced ? 'reduced (from your system setting) — animations are simplified' : 'full — set “reduce motion” in your OS to simplify animations'}</small>
+
+      <AlertSettingsCard />
 
       <PrivacyCard />
 

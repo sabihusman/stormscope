@@ -13,6 +13,7 @@ import type { JourneyWeather } from '../lib/journey'
 import type { HazardReport } from '../lib/hazardEngine'
 import type { RoadReport } from '../lib/roadIce'
 import type { ReplayScenario } from '../api/hazards'
+import { syncAlerts, type AlertPlace } from '../lib/push'
 
 /** Minimal external store (zustand-style) so map layers can subscribe to slices. */
 function createStore<T extends object>(initial: T) {
@@ -65,7 +66,7 @@ function readList<T>(key: string): T[] {
     return []
   }
 }
-function writeList(key: string, list: unknown[]) {
+export function writeList(key: string, list: unknown[]) {
   try {
     localStorage.setItem(key, JSON.stringify(list))
   } catch {
@@ -266,6 +267,10 @@ export interface AppState {
   recentPlaces: RecentPlace[]
   /** Places the user chose to keep (a star in the picker): one tap switches to any of them. On this device only. */
   savedPlaces: RecentPlace[]
+  /** Places this device gets alert notifications for (each with its NWS zone codes). */
+  alertPlaces: AlertPlace[]
+  /** Also notify for watches and the wider set of warnings. */
+  alertMore: boolean
   /** The last five trip destinations. */
   recentDests: RecentPlace[]
   /** Trips the user chose to keep (from and to). */
@@ -426,6 +431,14 @@ export const store = createStore<AppState>({
     }
   })(),
   savedPlaces: readList<RecentPlace>('stormscope.saved'),
+  alertPlaces: readList<AlertPlace>('stormscope.alertPlaces'),
+  alertMore: ((): boolean => {
+    try {
+      return localStorage.getItem('stormscope.alertMore') === '1'
+    } catch {
+      return false
+    }
+  })(),
   recentDests: readList<RecentPlace>('stormscope.dests'),
   savedTrips: readList<SavedTrip>('stormscope.trips'),
   floodFor: null,
@@ -760,14 +773,16 @@ export function setUnits(units: Units) {
  * first visit (the first-run choice screen, not a silently chosen default).
  */
 export function forgetPlaces() {
-  for (const k of ['stormscope.place', 'stormscope.recent', 'stormscope.geo.asked', 'stormscope.saved', 'stormscope.dests', 'stormscope.trips']) {
+  // Notifications follow places, so they stop too: the server forgets this device.
+  if (store.get().alertPlaces.length) void syncAlerts([], false).catch(() => null)
+  for (const k of ['stormscope.place', 'stormscope.recent', 'stormscope.geo.asked', 'stormscope.saved', 'stormscope.dests', 'stormscope.trips', 'stormscope.alertPlaces']) {
     try {
       localStorage.removeItem(k)
     } catch {
       /* ignore */
     }
   }
-  store.set({ place: null, placeLabel: null, focus: null, recentPlaces: [], savedPlaces: [], recentDests: [], savedTrips: [], selection: null, screen: 'now', morePage: null, pickerOpen: false, askPlace: true, journey: { ...store.get().journey, to: null, routes: emptyResource(), weather: emptyResource(), hazards: emptyResource(), road: emptyResource(), selected: 0, gen: store.get().journey.gen + 1 } })
+  store.set({ place: null, placeLabel: null, focus: null, recentPlaces: [], savedPlaces: [], alertPlaces: [], recentDests: [], savedTrips: [], selection: null, screen: 'now', morePage: null, pickerOpen: false, askPlace: true, journey: { ...store.get().journey, to: null, routes: emptyResource(), weather: emptyResource(), hazards: emptyResource(), road: emptyResource(), selected: 0, gen: store.get().journey.gen + 1 } })
 }
 
 /** Escape: close whatever panel is open (the layers panel listens to the nonce; the rest are store flags). */
