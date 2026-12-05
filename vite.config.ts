@@ -107,8 +107,14 @@ export default defineConfig({
         // on-demand chunk. advancedChunks groups are explicit: MapLibre in its own long-cached chunk,
         // the journey pipeline + its panel/layers in a chunk loaded only when a journey exists.
         advancedChunks: {
+          // A group holds the files its rule names and nothing else. By default a group also takes in what those
+          // files import (the store, React, the unit helpers), which made the entry import them back from the
+          // journey chunk, so the browser fetched that chunk on every open.
+          includeDependenciesRecursively: false,
           groups: [
-            { name: 'maplibre', test: /node_modules[\\/]maplibre-gl[\\/]/, priority: 10 },
+            // The library's scripts only: its stylesheet is imported by main.tsx, and a rule that matched it would make
+            // the entry import this chunk (and the browser preload 1 MB of map code) for the sake of a CSS file.
+            { name: 'maplibre', test: /node_modules[\\/]maplibre-gl[\\/].*\.m?js$/, priority: 10 },
             { name: 'journey', test: /[\\/]src[\\/](api[\\/](routing|hazards|rwis)|lib[\\/](journey|journeyBundle|roadIce|hazardEngine|polyline)|components[\\/]JourneyPanel|map[\\/](RouteLayer|HazardLayer))\.tsx?$/, priority: 5 },
           ],
         },

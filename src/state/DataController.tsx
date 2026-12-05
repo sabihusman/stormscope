@@ -13,7 +13,7 @@ import type { RouteResult } from '../api/routing'
 import type { OmPoint } from '../lib/journey'
 import type { Hazard, HazardReport, SourceStatus } from '../lib/hazardEngine'
 // Routing, forecast-at-ETA, hazards and pavement sensors are loaded on demand (their own chunk).
-import { loadJourney } from '../lib/journeyBundle'
+import { loadJourney } from '../lib/loadJourney'
 import { BLOCK_APPLY_PER_FRAME } from '../lib/perfFlags'
 import { describeError, limitTier } from '../lib/fetch'
 import { bboxAround, haversine, inBBox, type LngLat } from '../lib/geo'
