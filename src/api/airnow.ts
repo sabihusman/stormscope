@@ -66,9 +66,45 @@ export function snapBbox(b: { west: number; south: number; east: number; north: 
   return { west: Math.max(-180, f(b.west)), south: Math.max(-90, f(b.south)), east: Math.min(180, c(b.east)), north: Math.min(90, c(b.north)) }
 }
 
-/** Sites with their latest readings inside a bounding box. A 503 from the function carries its own message. */
-export async function fetchMonitorSites(bbox: { west: number; south: number; east: number; north: number }, signal?: AbortSignal): Promise<MonitorSitesResponse> {
+type Box = { west: number; south: number; east: number; north: number }
+const contains = (outer: Box, inner: Box) => outer.west <= inner.west && outer.south <= inner.south && outer.east >= inner.east && outer.north >= inner.north
+const inBox = (s: MonitorSite, b: Box) => s.lngLat.lng >= b.west && s.lngLat.lng <= b.east && s.lngLat.lat >= b.south && s.lngLat.lat <= b.north
+/** How long an answer (or a request still on its way) serves other requests for a box inside its own. */
+const SHARE_MS = 60_000
+let shared: { box: Box; at: number; answer: Promise<MonitorSitesResponse> }[] = []
+/** "Refresh all" and the layer's own reload: the next request goes to the service. */
+export function forgetMonitorAnswers() {
+  shared = []
+}
+
+/**
+ * Sites with their latest readings inside a bounding box. A 503 from the function carries its own message.
+ * A box that lies inside one asked for in the last minute (answered or still on its way) is served from that
+ * answer, cut to the box: on open the Now card and the map's monitor layer asked for three overlapping boxes.
+ */
+export async function fetchMonitorSites(bbox: Box, signal?: AbortSignal): Promise<MonitorSitesResponse> {
   const b = snapBbox(bbox)
+  const now = Date.now()
+  shared = shared.filter((x) => now - x.at < SHARE_MS)
+  const hit = shared.find((x) => contains(x.box, b))
+  if (hit) {
+    try {
+      const res = await hit.answer
+      return { fetchedAt: res.fetchedAt, sites: res.sites.filter((s) => inBox(s, b)) }
+    } catch {
+      /* that request failed: ask for this box itself */
+    }
+  }
+  const entry = { box: b, at: now, answer: requestSites(b, signal) }
+  shared.push(entry)
+  // A failed or abandoned request serves no one else.
+  entry.answer.catch(() => {
+    shared = shared.filter((x) => x !== entry)
+  })
+  return entry.answer
+}
+
+async function requestSites(b: Box, signal?: AbortSignal): Promise<MonitorSitesResponse> {
   const url = `${monitorServiceUrl()}/sites?bbox=${b.west.toFixed(2)},${b.south.toFixed(2)},${b.east.toFixed(2)},${b.north.toFixed(2)}`
   const res = await fetch(url, { signal, headers: { accept: 'application/json' } })
   let j: Partial<MonitorSitesResponse> & { error?: string } = {}

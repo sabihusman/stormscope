@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { attachTooltip } from './tooltip'
 import * as maplibregl from 'maplibre-gl'
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl'
-import { AIRNOW_CREDIT, fetchMonitorSites, isFresh, type MonitorParameter, type MonitorSite, type MonitorSitesResponse } from '../api/airnow'
+import { AIRNOW_CREDIT, fetchMonitorSites, forgetMonitorAnswers, isFresh, type MonitorParameter, type MonitorSite, type MonitorSitesResponse } from '../api/airnow'
 import { aqiCategory } from '../lib/aqi'
 import { describeError } from '../lib/fetch'
 import { haversine } from '../lib/geo'
@@ -144,6 +144,9 @@ export function MonitorSitesLayer() {
       })
     }
     const load = async () => {
+      // Mid-flight (the map is still travelling to the place) the view is not one anyone will look at: wait for
+      // the move to end, which schedules this again.
+      if (map.isMoving()) return
       const b = map.getBounds()
       const bbox = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }
       const key = [bbox.west, bbox.south, bbox.east, bbox.north].map((v) => (Math.round(v * 4) / 4).toFixed(2)).join(',')
@@ -179,6 +182,7 @@ export function MonitorSitesLayer() {
     }
     reloadRef.current = () => {
       cache.current.clear()
+      forgetMonitorAnswers()
       schedule()
     }
     schedule()

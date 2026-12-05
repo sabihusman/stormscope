@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { fetchRadar, RAINVIEWER_URL } from '../api/rainviewer'
 import { fetchSatFrames, GIBS_WMTS, SAT_LAYERS, satelliteFor, type SatFrames, type SatLayerDef } from '../api/gibs'
 import { fetchHourlyGrid, fetchOpenMeteoCurrent, fetchPlaceForecast, OPEN_METEO_URL } from '../api/openMeteo'
-import { AIRNOW_CREDIT, fetchMonitorSites } from '../api/airnow'
+import { AIRNOW_CREDIT, fetchMonitorSites, forgetMonitorAnswers, snapBbox } from '../api/airnow'
 import { fetchFlowlines, NHD_URL } from '../api/nhd'
 import { loadDrainage, saveDrainage } from '../lib/drainageStore'
 import { fetchNwpsDetails, fetchNwpsGauges, NWPS_URL, nwpsValid, type NwpsGaugeDetail, type NwpsGaugeSummary } from '../api/nwps'
@@ -1038,6 +1038,7 @@ export function DataController() {
   )
 
   // ---- EPA AirNow sites around the place (±0.3°, ≈ 33 km): the Now tab's measured air-quality lines. ----
+  const monitorsNonce = useRef(nonce)
   usePolling(
     async () => {
       if (!place) return
@@ -1045,8 +1046,16 @@ export function DataController() {
       setResource('monitorsNear', { ...prev, data: null, state: 'loading', error: null })
       try {
         const { lng, lat } = place.lngLat
-        const r = await fetchMonitorSites({ west: lng - 0.3, south: lat - 0.3, east: lng + 0.3, north: lat + 0.3 })
-        setResource('monitorsNear', ready(r, AIRNOW_CREDIT, '', r.fetchedAt))
+        const near = snapBbox({ west: lng - 0.3, south: lat - 0.3, east: lng + 0.3, north: lat + 0.3 })
+        // A refresh (not the first load or a new place) goes to the service, not to a shared answer.
+        if (monitorsNonce.current !== nonce) forgetMonitorAnswers()
+        monitorsNonce.current = nonce
+        // With the map's monitor layer on, ask once for a box that also covers the map's view of the place
+        // (±0.75°); the layer's own requests then fall inside it and are served from this answer.
+        const wide = store.get().layers.monitors && isFull(store.get()) ? 0.75 : 0.3
+        const r = await fetchMonitorSites({ west: lng - wide, south: lat - wide, east: lng + wide, north: lat + wide })
+        const sites = r.sites.filter((s) => s.lngLat.lng >= near.west && s.lngLat.lng <= near.east && s.lngLat.lat >= near.south && s.lngLat.lat <= near.north)
+        setResource('monitorsNear', ready({ fetchedAt: r.fetchedAt, sites }, AIRNOW_CREDIT, '', r.fetchedAt))
       } catch (e) {
         setResource('monitorsNear', failed(store.get().monitorsNear, e))
       }
