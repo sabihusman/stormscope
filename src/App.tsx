@@ -190,12 +190,30 @@ export default function App() {
       setPlace({ name: linked.name, lngLat: linked.lngLat, source: 'search' }, linked.name)
       history.replaceState(history.state, '', withoutPlaceLink(location.href))
     }
+    // A tapped alert notification opens the place it was for (the notification carries the zone, the device knows the place).
+    const showAlertPlace = (zone: string) => {
+      const p = store.get().alertPlaces.find((a) => a.zones.includes(zone))
+      if (p) setPlace({ name: p.name, lngLat: p.lngLat, source: 'search' }, p.name)
+      store.set({ screen: 'now', morePage: null })
+    }
+    const fromAlert = new URLSearchParams(location.search).get('alert')
+    if (fromAlert !== null) {
+      showAlertPlace(fromAlert)
+      const u = new URL(location.href)
+      u.searchParams.delete('alert')
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash)
+    }
+    const onWorkerMessage = (e: MessageEvent) => {
+      if (e.data?.type === 'stormscope-alert' && typeof e.data.zone === 'string') showAlertPlace(e.data.zone)
+    }
+    navigator.serviceWorker?.addEventListener('message', onWorkerMessage)
     const saved = loadPlace()
     // Restored as a "search" place with its saved label so no reverse-geocode request is needed.
     if (saved && !store.get().place) store.set({ place: { ...saved.place, name: saved.label ?? saved.place.name }, placeLabel: saved.label ?? saved.place.name })
     const unsubscribe = store.subscribe(() => savePlace(store.get().place, store.get().placeLabel))
     return () => {
       unsubscribe()
+      navigator.serviceWorker?.removeEventListener('message', onWorkerMessage)
     }
   }, [])
 

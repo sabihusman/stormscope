@@ -3827,6 +3827,16 @@ h3.strip-title {
 .saved-list .btn {
   height: 44px;
 }
+.alert-install {
+  flex-basis: 100%;
+}
+.alert-card {
+  margin: 10px 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .btn[aria-pressed='true'] {
   border-color: rgba(56, 189, 248, 0.6);
   color: #bae6fd;
