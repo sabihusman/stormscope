@@ -73,13 +73,20 @@ let liteOpen, fullOpen
   const { ctx, page, done, net, t0, toTemp } = await openApp()
   await settle(page, openWindowMs)
   const st = await page.evaluate(() => ({ mode: window.__store.get().mode, saved: localStorage.getItem('stormscope.mode'), lite: !!document.querySelector('.app.lite'), home: !!document.querySelector('.lite-home'), mapRoot: !!document.querySelector('.map-root'), map: !!window.__map, liteMap: !!window.__liteMap }))
-  check('A first open (nothing saved) is Lite: the Lite home, no full map mounted, no map handle', st.mode === 'lite' && st.saved === null && st.lite && st.home && !st.mapRoot && !st.map && st.liteMap, st)
+  check('A first open (nothing saved) is Lite: the Lite home, no full map mounted, no map handle, and the small map not started (it is below the screen)', st.mode === 'lite' && st.saved === null && st.lite && st.home && !st.mapRoot && !st.map && !st.liteMap, st)
 
   const opened = net.since(t0)
   const hosts = net.byHost(t0)
   liteOpen = { hosts, total: opened.length, om: omLocations(opened), toTemp }
   check('Lite on open asks for no radar, satellite, gauges, air monitors, drainage or terrain', !opened.some((x) => HEAVY.test(x.url) || x.host.startsWith('api/sites')), hosts)
-  check('Lite on open: one Open-Meteo location (the place forecast), NWS for alerts + station, the basemap', liteOpen.om === 1 && (hosts['api.weather.gov'] ?? 0) >= 2 && (hosts['tiles.openfreemap.org'] ?? 0) >= 1, { om: liteOpen.om, hosts })
+  check('Lite on open: one Open-Meteo location (the place forecast), NWS for alerts + station, and no basemap yet', liteOpen.om === 1 && (hosts['api.weather.gov'] ?? 0) >= 2 && (hosts['tiles.openfreemap.org'] ?? 0) === 0, { om: liteOpen.om, hosts })
+  // The small map starts when it scrolls into view: the map library and the basemap are fetched then.
+  const tMap = Date.now()
+  await page.locator('.lite-map').scrollIntoViewIfNeeded()
+  const mapDrew = await until(page, () => !!window.__liteMap && !document.querySelector('.lite-map.loading'), 45000)
+  check('Scrolled into view, the small map fetches the basemap and draws', mapDrew && (net.byHost(tMap)['tiles.openfreemap.org'] ?? 0) >= 1, net.byHost(tMap))
+  await page.evaluate(() => document.querySelector('.lite-home').scrollTo(0, 0))
+  await settle(page, 300)
 
   // ---------- 2. The home ----------
   const home = await page.evaluate(() => {

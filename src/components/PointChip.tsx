@@ -7,12 +7,12 @@ import { haversine } from '../lib/geo'
 import { bearingLabel, sampleBlocks } from '../lib/gridSample'
 import { clock, readingAge, timeAgo } from '../lib/time'
 import { U, type Units } from '../lib/units'
-import { compass } from '../map/StationLayer'
-import { openMonitor, siteStyle } from '../map/MonitorSitesLayer'
+import { compass } from '../lib/wind'
+import { openMonitor, siteStyle } from '../lib/monitorSites'
 import { aqiCategory } from '../lib/aqi'
 import { go, setJourneyTo, setPlace, store, useApp, useVisibleBlocks, type Selection } from '../state/store'
 import type { PlaceForecast } from '../types'
-import { gaugeLines } from '../map/RiversLayer'
+import { gaugeLines } from '../lib/gauges'
 
 /** A gauge selection redrawn from the current gauge list (one source for the list, the map and the sheet). */
 function useLiveSelection(sel: Selection | null): Selection | null {

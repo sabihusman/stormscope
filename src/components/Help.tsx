@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { usePresence } from '../hooks/usePresence'
 import { AQI_CATEGORIES } from '../lib/aqi'
 import { U } from '../lib/units'
-import { RISK_COLORS } from '../map/RiversLayer'
+import { RISK_COLORS } from '../lib/gauges'
 import { store, useApp, type HelpTopic } from '../state/store'
 
 /** The wind speed at which a streak reaches its darkest (NowcastLayer: alpha = 0.25 + speed / 12, capped at 0.9). */

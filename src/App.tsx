@@ -1,23 +1,14 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
-import { MapView } from './map/MapView'
-import { RadarLayer } from './map/RadarLayer'
-import { SatelliteLayer } from './map/SatelliteLayer'
-import { RainfallLayer } from './map/RainfallLayer'
-import { FloodLayer } from './map/FloodLayer'
-import { AqCirclesLayer } from './map/AqCirclesLayer'
-import { MonitorSitesLayer } from './map/MonitorSitesLayer'
-import { RiversLayer } from './map/RiversLayer'
-import { StationLayer } from './map/StationLayer'
-import { NowcastLayer, WindParticles } from './map/NowcastLayer'
 import { MonitorChooser, PointChip } from './components/PointChip'
 import { CreditsPanel } from './components/Credits'
+import { MapLoading } from './components/MapLoading'
 import { HelpPanel } from './components/Help'
-// Journey overlays: code-split with the journey pipeline and mounted only once a destination exists.
-const RouteLayer = lazy(() => import('./map/RouteLayer').then((m) => ({ default: m.RouteLayer })))
-const HazardLayer = lazy(() => import('./map/HazardLayer').then((m) => ({ default: m.HazardLayer })))
+// Full's map, its layers and the map library: one download that starts when the map is first shown (in Lite,
+// only if the map is opened). The app's start no longer waits for it.
+const FullMap = lazy(() => import('./map/FullMap'))
 import { DataController } from './state/DataController'
-import { closeAllPanels, endPickOnMap, go, installOnePanelRule, isFull, loadPlace, savePlace, setPlace, startPickOnMap, store, toast, useApp, type LayerId } from './state/store'
+import { closeAllPanels, endPickOnMap, go, installOnePanelRule, isFull, loadPlace, savePlace, setPlace, startPickOnMap, store, toast, useApp } from './state/store'
 import { useGeolocation } from './hooks/useGeolocation'
 import { useDesktop, useWide } from './hooks/useMisc'
 import { haversine } from './lib/geo'
@@ -37,16 +28,6 @@ import { LiteScreen } from './components/LiteScreen'
 import { TripScreen } from './components/TripScreen'
 import { MoreScreen } from './components/MoreScreen'
 import { PlacePicker } from './components/PlacePicker'
-
-/** A map layer boundary keyed on its toggle, so turning the layer on again retries it. */
-function LayerGuard({ name, layer, children }: { name: string; layer: LayerId; children: ReactNode }) {
-  const on = useApp((s) => s.layers[layer])
-  return (
-    <ErrorBoundary key={String(on)} kind="layer" name={name} layer={layer}>
-      {children}
-    </ErrorBoundary>
-  )
-}
 
 /**
  * While a toast shows on a phone's content screen, the screen's scroll area starts below it (its height in
@@ -115,32 +96,6 @@ const PROMPT_STATUSES = new Set(['prompt', 'locating', 'denied', 'timeout', 'una
 function needsPlacePrompt(hasPlace: boolean, askPlace: boolean, geoStatus: string, picking: boolean): boolean {
   if (hasPlace || picking) return false
   return askPlace || PROMPT_STATUSES.has(geoStatus)
-}
-
-/** Full's map with every layer (each contained by its own boundary); not mounted in Lite. */
-function FullMap() {
-  const journeyTo = useApp((s) => !!s.journey.to && s.routeOnMap)
-  return (
-    <MapView>
-      {/* Each layer is contained: if it throws, it is switched off with a note and the rest keeps working. */}
-      <LayerGuard name="Satellite" layer="satellite"><SatelliteLayer /></LayerGuard>
-      <LayerGuard name="Radar" layer="radar"><RadarLayer /></LayerGuard>
-      <LayerGuard name="Rainfall" layer="rainfall"><RainfallLayer /></LayerGuard>
-      <LayerGuard name="Flood risk" layer="flood"><FloodLayer /></LayerGuard>
-      <LayerGuard name="Rivers" layer="rivers"><RiversLayer /></LayerGuard>
-      <LayerGuard name="Station" layer="station"><StationLayer /></LayerGuard>
-      <LayerGuard name="Nowcast" layer="nowcast"><NowcastLayer /></LayerGuard>
-      <LayerGuard name="Air quality circles" layer="aqcircles"><AqCirclesLayer /></LayerGuard>
-      <LayerGuard name="Air monitors" layer="monitors"><MonitorSitesLayer /></LayerGuard>
-      <LayerGuard name="Wind particles" layer="nowcast"><WindParticles /></LayerGuard>
-      {journeyTo && (
-        <Suspense fallback={null}>
-          <ErrorBoundary kind="layer" name="Hazard overlay"><HazardLayer /></ErrorBoundary>
-          <ErrorBoundary kind="layer" name="Route overlay"><RouteLayer /></ErrorBoundary>
-        </Suspense>
-      )}
-    </MapView>
-  )
 }
 
 /**
@@ -275,7 +230,13 @@ export default function App() {
     <div className={appClassName({ lite: !full, toast: !!t, screen, sheet: hasSelection && screen === 'map' ? sheet : 'none', fabCorner, fabCornerWide, wide, desk, dockOpen, pickMode, playbarExpanded, collapsed: wide && columnCollapsed && (desk || screen !== 'map') })}>
       {/* The page's one top-level heading (read by screen readers and outlines; the screens' own titles are h2). */}
       <h1 className="sr-only">StormScope</h1>
-      {full && <FullMap />}
+      {full && (
+        <ErrorBoundary kind="panel" name="Map">
+          <Suspense fallback={<div className="map-root"><MapLoading /></div>}>
+            <FullMap />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <DataController />
 
       {full && <MapChrome onLocate={geo.request} locating={geo.status === 'locating'} wide={wide} />}

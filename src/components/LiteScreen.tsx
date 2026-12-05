@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import * as maplibregl from 'maplibre-gl'
-import { BASEMAP_STYLE } from '../map/MapView'
+import type { Map as MlMap } from 'maplibre-gl'
+import { BASEMAP_STYLE } from '../map/basemap'
 import { useOnline } from '../hooks/useMisc'
 import { U } from '../lib/units'
-import { go, setLiteLoaded, startFullLook, useApp, type LiteBlock } from '../state/store'
+import { go, setLiteLoaded, startFullLook, store, useApp, type LiteBlock } from '../state/store'
 import { ErrorBoundary } from './ErrorBoundary'
 import { PlaceRow } from './PlaceRow'
 import { AirNowCard, AlertsCard, ConditionsCard, DailyCard, HourlyCard, NoPlace, NowSummary, UnitsChip } from './NowScreen'
@@ -78,7 +78,7 @@ function RainCard() {
  */
 function LiteMap() {
   const box = useRef<HTMLDivElement>(null)
-  const map = useRef<maplibregl.Map | null>(null)
+  const map = useRef<MlMap | null>(null)
   const place = useApp((s) => s.place)
   const label = useApp((s) => s.placeLabel)
   const [loaded, setLoaded] = useState(false)
@@ -87,27 +87,53 @@ function LiteMap() {
     const el = box.current
     const at = start.current
     if (!el || !at) return
-    const m = new maplibregl.Map({
-      container: el,
-      style: BASEMAP_STYLE,
-      center: [at.lngLat.lng, at.lngLat.lat],
-      zoom: 10,
-      interactive: false,
-      attributionControl: { compact: true },
-      fadeDuration: 0,
-    })
-    map.current = m
-    // Test handle (scripts/lite-check.mjs).
-    ;(window as unknown as { __liteMap?: maplibregl.Map }).__liteMap = m
-    m.once('load', () => setLoaded(true))
-    m.on('error', (e) => {
-      if (navigator.onLine) console.warn('[lite map]', (e as unknown as { error?: { message?: string } }).error?.message ?? e)
-    })
+    let gone = false
+    let m: MlMap | null = null
+    // The map library (about 1 MB) and the basemap's tiles are fetched when the box is about to scroll into view
+    // (within 200 px of the screen), not when the app opens: the box sits below the forecast on a phone.
+    const mount = async () => {
+      const { maplibregl } = await import('../map/maplibre')
+      if (gone) return
+      m = new maplibregl.Map({
+        container: el,
+        style: BASEMAP_STYLE,
+        center: [at.lngLat.lng, at.lngLat.lat],
+        zoom: 10,
+        interactive: false,
+        attributionControl: { compact: true },
+        fadeDuration: 0,
+      })
+      map.current = m
+      // A place chosen while the library was on its way.
+      const now = store.get().place
+      if (now) m.jumpTo({ center: [now.lngLat.lng, now.lngLat.lat] })
+      // Test handle (scripts/lite-check.mjs).
+      ;(window as unknown as { __liteMap?: MlMap }).__liteMap = m
+      m.once('load', () => setLoaded(true))
+      m.on('error', (e) => {
+        if (navigator.onLine) console.warn('[lite map]', (e as unknown as { error?: { message?: string } }).error?.message ?? e)
+      })
+    }
+    const fail = (e: unknown) => console.warn('[lite map] could not load the map library', e)
+    let io: IntersectionObserver | null = null
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((x) => x.isIntersecting)) return
+          io?.disconnect()
+          mount().catch(fail)
+        },
+        { rootMargin: '200px' },
+      )
+      io.observe(el)
+    } else mount().catch(fail)
     return () => {
-      m.remove()
+      gone = true
+      io?.disconnect()
+      m?.remove()
       map.current = null
-      const w = window as unknown as { __liteMap?: maplibregl.Map }
-      if (w.__liteMap === m) delete w.__liteMap
+      const w = window as unknown as { __liteMap?: MlMap }
+      if (m && w.__liteMap === m) delete w.__liteMap
     }
   }, [])
   useEffect(() => {

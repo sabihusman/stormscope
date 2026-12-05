@@ -2,7 +2,7 @@ import { AQI_ATTRIBUTION, AQI_CATEGORIES } from '../lib/aqi'
 import { CLOUD_STOPS, FLOOD_STOPS, RAIN_STOPS } from '../lib/colors'
 import { U } from '../lib/units'
 import { setGaugeKeyOpen, useApp, type AnimLayer } from '../state/store'
-import { RISK_COLORS, RISK_LABELS, RISK_ORDER } from '../map/RiversLayer'
+import { RISK_COLORS, RISK_LABELS, RISK_ORDER } from '../lib/gauges'
 import { HelpLink } from './Help'
 
 function Ramp({ stops, title }: { stops: { color: string; label: string }[]; title: string }) {
