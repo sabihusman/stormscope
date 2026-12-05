@@ -243,6 +243,8 @@ export interface AppState {
   /** Block key the Flood page wants computed for the place (independent of map zoom / layer). */
   floodFor: string | null
   legendOpen: boolean
+  /** The on-map key for the river-gauge dots: open (the colours and their words) or folded to a small chip. Saved on this device. */
+  gaugeKeyOpen: boolean
   /** The help panel over the map, open at this section (null = closed). The More tab's help page is a page, not this. */
   helpTopic: HelpTopic | null
   selection: Selection | null
@@ -395,6 +397,13 @@ export const store = createStore<AppState>({
   })(),
   floodFor: null,
   legendOpen: false,
+  gaugeKeyOpen: ((): boolean => {
+    try {
+      return localStorage.getItem('stormscope.gaugeKey') !== '0'
+    } catch {
+      return true
+    }
+  })(),
   helpTopic: null,
   selection: null,
   toast: null,
@@ -647,6 +656,15 @@ export function setFabCornerWide(fabCornerWide: FabCorner) {
   store.set({ fabCornerWide })
   try {
     localStorage.setItem('stormscope.fabCornerWide', fabCornerWide)
+  } catch {
+    /* ignore */
+  }
+}
+
+export function setGaugeKeyOpen(gaugeKeyOpen: boolean) {
+  store.set({ gaugeKeyOpen })
+  try {
+    localStorage.setItem('stormscope.gaugeKey', gaugeKeyOpen ? '1' : '0')
   } catch {
     /* ignore */
   }

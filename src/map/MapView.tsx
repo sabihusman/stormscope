@@ -34,6 +34,28 @@ export const OVERLAY_TOP = 'overlay-top'
 export function firstSymbolLayer(map: MlMap): string | undefined {
   return map.getLayer(OVERLAY_TOP) ? OVERLAY_TOP : labelLayer(map)
 }
+const PLACE_CLEAR = 'place-clear'
+/**
+ * Keep the basemap's labels out from under the place marker and its name: an invisible box at the place, on top of
+ * the style, that MapLibre's label placement treats as taken (150 x 48 px, from 14 px above the point to 34 px below).
+ * A town's own label sits exactly on its marker otherwise ("Joh●ton").
+ */
+function clearLabelsUnder(map: MlMap, at: { lng: number; lat: number }) {
+  const data: GeoJSON.Feature = { type: 'Feature', geometry: { type: 'Point', coordinates: [at.lng, at.lat] }, properties: {} }
+  const src = map.getSource(PLACE_CLEAR) as maplibregl.GeoJSONSource | undefined
+  if (src) return src.setData(data)
+  const w = 150
+  const h = 48
+  if (!map.hasImage(PLACE_CLEAR)) map.addImage(PLACE_CLEAR, { width: w, height: h, data: new Uint8Array(w * h * 4) }, { pixelRatio: 1 })
+  map.addSource(PLACE_CLEAR, { type: 'geojson', data })
+  map.addLayer({
+    id: PLACE_CLEAR,
+    type: 'symbol',
+    source: PLACE_CLEAR,
+    layout: { 'icon-image': PLACE_CLEAR, 'icon-anchor': 'top', 'icon-offset': [0, -14], 'icon-allow-overlap': true, 'icon-ignore-placement': false },
+  })
+}
+
 /** Where a point marker or line goes: just below the basemap's labels (above every overlay). */
 export function labelLayer(map: MlMap): string | undefined {
   return map.getStyle().layers.find((l) => l.type === 'symbol')?.id
@@ -75,6 +97,7 @@ export function MapView({ children }: { children: ReactNode }) {
   const [map, setMap] = useState<MlMap | null>(null)
   const is3D = useApp((s) => s.is3D)
   const place = useApp((s) => s.place)
+  const placeLabel = useApp((s) => s.placeLabel)
   const recenterNonce = useApp((s) => s.recenterNonce)
   const reducedMotion = useReducedMotion()
   const placeMarker = useRef<maplibregl.Marker | null>(null)
@@ -286,11 +309,13 @@ export function MapView({ children }: { children: ReactNode }) {
   // Fly to the place + marker.
   useEffect(() => {
     if (!map || !place) return
-    const el = document.createElement('div')
-    el.className = 'place-marker'
-    el.setAttribute('aria-label', 'Selected location')
-    if (!placeMarker.current) placeMarker.current = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(place.lngLat).addTo(map)
-    else placeMarker.current.setLngLat(place.lngLat)
+    if (!placeMarker.current) {
+      const el = document.createElement('div')
+      el.className = 'place-marker'
+      el.appendChild(document.createElement('span')).className = 'place-marker-label'
+      placeMarker.current = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(place.lngLat).addTo(map)
+    } else placeMarker.current.setLngLat(place.lngLat)
+    clearLabelsUnder(map, place.lngLat)
     // Against the current view now (the flight below updates it again when it lands).
     store.set({ placeInView: map.getBounds().contains([place.lngLat.lng, place.lngLat.lat]) })
     // A planned journey owns the camera (RouteLayer fits the route); don't fly to the start and undo it.
@@ -299,6 +324,16 @@ export function MapView({ children }: { children: ReactNode }) {
     if (store.get().selection?.kind === 'gauge' && store.get().selectionFlyNonce > 0) return
     map.flyTo({ center: place.lngLat, zoom: Math.max(map.getZoom(), 9.5), duration: reducedMotion ? 0 : 1400, essential: true })
   }, [map, place, reducedMotion])
+
+  // The marker carries the place's own name (its short form: "Johnston", not "Johnston, Iowa").
+  useEffect(() => {
+    const el = placeMarker.current?.getElement()
+    if (!el || !place) return
+    const name = (placeLabel || place.name).split(',')[0].trim()
+    el.setAttribute('aria-label', `Selected location: ${name}`)
+    const label = el.querySelector('.place-marker-label')
+    if (label) label.textContent = name
+  }, [map, place, placeLabel])
 
   return (
     <div className="map-root">

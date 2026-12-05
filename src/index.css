@@ -127,6 +127,24 @@ small {
   border: 3px solid #fff;
   box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.3);
 }
+/* The place's own name under its dot: the basemap's label for the same town sits right under the dot, so the map
+   hides that one (MapView's place-clear layer) and the marker says the name itself. */
+.place-marker-label {
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #0b1220;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff;
+  pointer-events: none;
+}
 .wind-canvas {
   position: absolute;
   inset: 0;
@@ -962,20 +980,70 @@ small {
   border-radius: 0 0 6px 6px;
   font-size: 10px !important;
 }
-.legend-chip {
+/* The key for the gauge dots, on the map under the search bar while the dots show. One button: tap to fold / open. */
+.map-key {
   position: absolute;
   z-index: 15;
   left: calc(var(--sal) + 10px);
   top: calc(var(--sat) + 64px);
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 16px;
+  max-width: calc(100vw - var(--sal) - var(--sar) - 84px);
+  min-height: 44px;
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  color: var(--text);
+  border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--panel);
   backdrop-filter: blur(10px);
   box-shadow: var(--shadow);
   font-size: 12px;
+  cursor: pointer;
+}
+.map-key-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.map-key-x {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+.map-key-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.map-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.map-key .dot {
+  width: 10px;
+  height: 10px;
+  margin: 0;
+  border: 1px solid #0b1220;
+}
+.map-key.folded {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 22px;
   font-weight: 600;
+}
+.map-key-dots {
+  display: inline-flex;
+  gap: 2px;
+}
+.app.sheet-full .map-key {
+  display: none;
 }
 .precip-row {
   display: flex;
@@ -1044,7 +1112,7 @@ small {
 }
 /* Keep the legend / map controls out from under the button. */
 .app.fab-tl .legend,
-.app.fab-tl .legend-chip {
+.app.fab-tl .map-key {
   top: calc(var(--sat) + 132px);
 }
 .app.fab-tr .maplibregl-ctrl-top-right {
@@ -1733,7 +1801,13 @@ small {
    conditions 154 (Nov 6: the measured line holds to one line; Oct 31: the stamp and the 56 px temperature), the summary line 41, next hours 208 (with the span switch; the same for 12 / 24 / 48 h), 7 days 293, air quality 247 (Oct 30: the fetched / observed footer wraps to three lines), tiles 167), so nothing below them moves when
    the data lands. min-height only: a taller card still grows. */
 .app.narrow .now-card.conditions[aria-busy='true'] {
-  min-height: 154px;
+  min-height: 178px;
+}
+/* Narrower phones: the sunrise / sunset / UV line wraps to two lines. */
+@media (max-width: 380px) {
+  .app.narrow .now-card.conditions[aria-busy='true'] {
+    min-height: 195px;
+  }
 }
 /* The summary line keeps a two-line slot on phones, loading or loaded (its sentence wraps to one or two lines),
    so the cards below never move when it appears or changes. */
@@ -1743,7 +1817,7 @@ small {
 }
 /* 230 since Nov 6: the 44 px span pills and rain row (was 208 with 30 / 36 px ones). */
 .app.narrow .now-card.hourly[aria-busy='true'] {
-  min-height: 230px;
+  min-height: 247px;
 }
 .app.narrow .now-card.daily[aria-busy='true'] {
   min-height: 293px;
@@ -2256,11 +2330,11 @@ small {
   left: calc(var(--rail-w) + 10px);
 }
 .app.wide .legend,
-.app.wide .legend-chip {
+.app.wide .map-key {
   left: calc(var(--rail-w) + var(--col-w) + 10px);
 }
 .app.wide.screen-map .legend,
-.app.wide.screen-map .legend-chip {
+.app.wide.screen-map .map-key {
   left: calc(var(--rail-w) + 10px);
 }
 .app.wide .sheet {
@@ -3125,12 +3199,12 @@ h3.strip-title {
 .app.desk.screen-map .playbar,
 .app.desk.screen-map .sheet,
 .app.desk.screen-map .legend,
-.app.desk.screen-map .legend-chip {
+.app.desk.screen-map .map-key {
   left: calc(var(--rail-w) + var(--col-w));
 }
 .app.desk.screen-map .topbar,
 .app.desk.screen-map .legend,
-.app.desk.screen-map .legend-chip {
+.app.desk.screen-map .map-key {
   left: calc(var(--rail-w) + var(--col-w) + 10px);
 }
 .app.desk.screen-map .sheet {

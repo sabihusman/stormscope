@@ -25,6 +25,7 @@ import { WARM_CACHE_NO_REFETCH } from './lib/perfFlags'
 import { LocationPrompt } from './components/LocationPrompt'
 import { SearchBar } from './components/SearchBar'
 import { LayerFab } from './components/LayerFab'
+import { GaugeKey } from './components/Legend'
 import { BottomSheet } from './components/BottomSheet'
 import { GeoNotice } from './components/GeoNotice'
 import { PlaybackBar } from './components/PlaybackBar'
@@ -160,6 +161,7 @@ function MapChrome({ onLocate, locating, wide }: Readonly<{ onLocate: () => void
             <SearchBar onLocate={onLocate} locating={locating} />
           </ErrorBoundary>
           <ErrorBoundary kind="panel" name="Layer menu"><LayerFab /></ErrorBoundary>
+          <ErrorBoundary kind="panel" name="Map key"><GaugeKey /></ErrorBoundary>
           <ErrorBoundary kind="panel" name="Playback"><PlaybackBar /></ErrorBoundary>
           {/* The (i) control lives on the map, so its panel lives with the map's chrome: on wide layouts the map (and the (i)) is beside every tab. */}
           <ErrorBoundary kind="panel" name="Credits"><CreditsPanel /></ErrorBoundary>
