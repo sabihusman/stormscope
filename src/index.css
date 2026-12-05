@@ -1154,6 +1154,8 @@ small {
 }
 .journey-strip li {
   position: relative;
+  /* The whole row is a button (.row-open): at least 44 px tall, like every other tap target. */
+  min-height: 44px;
   display: grid;
   grid-template-columns: 58px 26px 1fr auto;
   align-items: center;
@@ -1240,6 +1242,7 @@ small {
 }
 .hazard-hit {
   position: relative;
+  min-height: 44px;
   display: flex;
   gap: 8px;
   padding: 6px 8px;
@@ -1579,6 +1582,13 @@ small {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.cond-sun {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-size: 13px;
 }
 .cond-foot {
   display: block;
@@ -1976,8 +1986,16 @@ small {
   font-weight: 600;
 }
 .hour-p {
+  font-size: 11px;
+  min-height: 14px;
+  color: var(--accent);
+  font-weight: 600;
+}
+/* Always present (empty without rain), so the strip's height never changes from hour to hour. */
+.hour-amt {
   font-size: 10px;
   min-height: 12px;
+  white-space: nowrap;
 }
 .link-row {
   display: block;

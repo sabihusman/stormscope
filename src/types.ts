@@ -175,6 +175,10 @@ export interface DayPoint {
   precipMm: number | null
   /** Maximum precipitation probability over the day, %. */
   precipProb: number | null
+  /** Sunrise and sunset (ms epoch) and the day's highest UV index; null when the response carried none. */
+  sunrise: number | null
+  sunset: number | null
+  uvMax: number | null
 }
 
 // ---- NWS active alerts for a point ----

@@ -71,7 +71,9 @@ const weekday = (ymd) => new Intl.DateTimeFormat('en-US', { weekday: 'short', ti
   const dailyUrl = forecastCalls.find((u) => /daily=/.test(u))
   check('The daily block rides on the conditions request: exactly one Open-Meteo forecast call on load, and it carries daily= with forecast_days=7 and timezone=auto', forecastCalls.length === 1 && !!dailyUrl && /forecast_days=7/.test(dailyUrl) && /timezone=auto/.test(dailyUrl), `${forecastCalls.length} call(s)`)
   const vars = dailyUrl?.match(/daily=([^&]+)/)?.[1].split(',') ?? []
-  check('Daily variables are the documented names', ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_sum', 'precipitation_probability_max'].every((v) => vars.includes(v)), vars.join(','))
+  check('Daily variables are the documented names', ['weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_sum', 'precipitation_probability_max', 'sunrise', 'sunset', 'uv_index_max'].every((v) => vars.includes(v)), vars.join(','))
+  const sun = await page.evaluate(() => document.querySelector('.cond-sun')?.innerText.replace(/\s+/g, ' ') ?? '')
+  check('The conditions card shows today\'s sunrise, sunset and UV index from that same call (mock: 7:26 AM, 4:45 PM, UV 1 · low)', /Sunrise 7:26/.test(sun) && /Sunset 4:45/.test(sun) && /UV today 1 · low/.test(sun), sun)
   await page.screenshot({ path: `${OUT}/seven-days.png`, fullPage: true })
   const before = await page.evaluate(() => window.__store.get().place?.name)
   await searchPlace(page, 'Iowa City')
