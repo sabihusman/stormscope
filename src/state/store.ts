@@ -42,13 +42,37 @@ export type FabCorner = 'br' | 'bl' | 'tl' | 'tr'
 export type SheetMode = 'peek' | 'half' | 'full'
 /** Top-level destinations (bottom nav on a phone, rail on wider screens). */
 export type Screen = 'now' | 'map' | 'trip' | 'more'
-export type MorePage = 'flood' | 'rivers' | 'station' | 'settings' | 'sources' | 'help' | 'about'
+export type MorePage = 'flood' | 'rivers' | 'station' | 'places' | 'settings' | 'sources' | 'help' | 'about'
 /** A section of the "What am I looking at?" help, or all of it. */
 export type HelpTopic = 'gauges' | 'wind' | 'aqi' | 'all'
 export interface RecentPlace {
   name: string
   lngLat: LngLat
 }
+/** A trip kept for another day: where it starts and where it goes. */
+export interface SavedTrip {
+  from: RecentPlace
+  to: RecentPlace
+}
+export const MAX_SAVED_PLACES = 8
+export const MAX_SAVED_TRIPS = 8
+/** Lists kept on this device (saved places, recent destinations, saved trips): read once at start, written on change. */
+function readList<T>(key: string): T[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
+    return Array.isArray(v) ? (v as T[]) : []
+  } catch {
+    return []
+  }
+}
+function writeList(key: string, list: unknown[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(list))
+  } catch {
+    /* private mode: it holds for this visit */
+  }
+}
+export const tripKey = (t: SavedTrip) => `${t.from.name}→${t.to.name}`
 /**
  * Lite (the default): a forecast-only home that loads the place's forecast, NWS alerts and the nearest station on
  * open, with a small basemap-only map; everything heavy loads on a tap. Full: the map, its layers and every tile.
@@ -240,6 +264,12 @@ export interface AppState {
   pickMode: boolean
   pickReturn: Screen
   recentPlaces: RecentPlace[]
+  /** Places the user chose to keep (a star in the picker): one tap switches to any of them. On this device only. */
+  savedPlaces: RecentPlace[]
+  /** The last five trip destinations. */
+  recentDests: RecentPlace[]
+  /** Trips the user chose to keep (from and to). */
+  savedTrips: SavedTrip[]
   /** Block key the Flood page wants computed for the place (independent of map zoom / layer). */
   floodFor: string | null
   legendOpen: boolean
@@ -395,6 +425,9 @@ export const store = createStore<AppState>({
       return []
     }
   })(),
+  savedPlaces: readList<RecentPlace>('stormscope.saved'),
+  recentDests: readList<RecentPlace>('stormscope.dests'),
+  savedTrips: readList<SavedTrip>('stormscope.trips'),
   floodFor: null,
   legendOpen: false,
   gaugeKeyOpen: ((): boolean => {
@@ -543,6 +576,12 @@ export function setAqPollutant(p: 'OZONE' | 'PM2.5' | null) {
 }
 
 export function setJourneyTo(to: Place) {
+  // Remembered as a recent destination (not a replay's fixed one, and not a bare map point).
+  if (!store.get().replay && to.source === 'search') {
+    const recentDests = [{ name: to.name, lngLat: to.lngLat }, ...store.get().recentDests.filter((r) => r.name !== to.name)].slice(0, 5)
+    writeList('stormscope.dests', recentDests)
+    store.set({ recentDests })
+  }
   store.set((s) => ({ journey: { ...s.journey, to, routes: emptyResource(), weather: emptyResource(), hazards: emptyResource(), road: emptyResource(), selected: 0, gen: s.journey.gen + 1 }, screen: 'trip', selection: null }))
 }
 
@@ -612,6 +651,33 @@ export function setPlace(place: Place, label?: string) {
     }
     return { place, placeLabel: label ?? (place.source === 'search' ? place.name : s.placeLabel), selection: null, pickerOpen: false, pickMode: false, recentPlaces, askPlace: false }
   })
+}
+
+/** Keep a place (or stop keeping it). The list holds eight; the oldest gives way. */
+export function toggleSavedPlace(p: RecentPlace) {
+  const had = store.get().savedPlaces.some((r) => r.name === p.name)
+  const savedPlaces = had ? store.get().savedPlaces.filter((r) => r.name !== p.name) : [...store.get().savedPlaces, { name: p.name, lngLat: p.lngLat }].slice(-MAX_SAVED_PLACES)
+  writeList('stormscope.saved', savedPlaces)
+  store.set({ savedPlaces })
+}
+export function removeRecentDest(name: string) {
+  const recentDests = store.get().recentDests.filter((r) => r.name !== name)
+  writeList('stormscope.dests', recentDests)
+  store.set({ recentDests })
+}
+/** Keep a trip (or stop keeping it). */
+export function toggleSavedTrip(t: SavedTrip) {
+  const k = tripKey(t)
+  const had = store.get().savedTrips.some((x) => tripKey(x) === k)
+  const savedTrips = had ? store.get().savedTrips.filter((x) => tripKey(x) !== k) : [...store.get().savedTrips, { from: { name: t.from.name, lngLat: t.from.lngLat }, to: { name: t.to.name, lngLat: t.to.lngLat } }].slice(-MAX_SAVED_TRIPS)
+  writeList('stormscope.trips', savedTrips)
+  store.set({ savedTrips })
+}
+/** Plan a kept trip again: its start becomes the place (if it is not already) and its end the destination. */
+export function openSavedTrip(t: SavedTrip) {
+  const s = store.get()
+  if ((s.placeLabel ?? s.place?.name) !== t.from.name) setPlace({ name: t.from.name, lngLat: t.from.lngLat, source: 'search' }, t.from.name)
+  setJourneyTo({ name: t.to.name, lngLat: t.to.lngLat, source: 'search' })
 }
 
 /** Enter "pick a point on the map": the map screen shows a crosshair and a confirm button. */
@@ -689,19 +755,19 @@ export function setUnits(units: Units) {
 }
 
 /**
- * "Forget my location and recent places": the saved place, the recent list and the first-run flag go from this
- * device; units, layers and the other settings stay. The app returns to Now and asks for a place again, as on a
+ * "Forget my location and recent places": the saved place, the recent list, the kept places and trips, the recent
+ * destinations and the first-run flag go from this device; units, layers and the other settings stay. The app returns to Now and asks for a place again, as on a
  * first visit (the first-run choice screen, not a silently chosen default).
  */
 export function forgetPlaces() {
-  for (const k of ['stormscope.place', 'stormscope.recent', 'stormscope.geo.asked']) {
+  for (const k of ['stormscope.place', 'stormscope.recent', 'stormscope.geo.asked', 'stormscope.saved', 'stormscope.dests', 'stormscope.trips']) {
     try {
       localStorage.removeItem(k)
     } catch {
       /* ignore */
     }
   }
-  store.set({ place: null, placeLabel: null, focus: null, recentPlaces: [], selection: null, screen: 'now', morePage: null, pickerOpen: false, askPlace: true, journey: { ...store.get().journey, to: null, routes: emptyResource(), weather: emptyResource(), hazards: emptyResource(), road: emptyResource(), selected: 0, gen: store.get().journey.gen + 1 } })
+  store.set({ place: null, placeLabel: null, focus: null, recentPlaces: [], savedPlaces: [], recentDests: [], savedTrips: [], selection: null, screen: 'now', morePage: null, pickerOpen: false, askPlace: true, journey: { ...store.get().journey, to: null, routes: emptyResource(), weather: emptyResource(), hazards: emptyResource(), road: emptyResource(), selected: 0, gen: store.get().journey.gen + 1 } })
 }
 
 /** Escape: close whatever panel is open (the layers panel listens to the nonce; the rest are store flags). */

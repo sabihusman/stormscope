@@ -3778,3 +3778,108 @@ h3.strip-title {
   border-color: var(--accent);
   background: rgba(56, 189, 248, 0.12);
 }
+
+/* ---- Saved places and trips ---- */
+/* Under the place pill: the other kept places in one scrolling line. */
+.saved-switch {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.saved-switch::-webkit-scrollbar {
+  display: none;
+}
+/* On Now the pill shares its line with the units switch: the kept places take the next line, full width. */
+.now-head {
+  flex-wrap: wrap;
+}
+.now-head .saved-switch {
+  order: 3;
+  flex: 0 0 100%;
+  margin-top: 0;
+}
+.saved-chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(30, 41, 59, 0.9);
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.saved-chip span {
+  color: var(--accent);
+}
+.place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.place-actions .btn,
+.journey-dest-actions .btn,
+.saved-list .btn {
+  height: 44px;
+}
+.btn[aria-pressed='true'] {
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #bae6fd;
+}
+.saved-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.saved-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 12px;
+}
+.saved-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.saved-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.saved-main[aria-current='true'] strong {
+  color: var(--accent);
+}
+.trip-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.journey-dest-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.journey-dest > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -10,11 +10,13 @@ import { HelpContent } from './Help'
 import { useNowSources } from '../hooks/useFreshness'
 import { nowCheckedLine } from '../lib/freshness'
 import { PlaceRow } from './PlaceRow'
+import { SavedPlacesPanel } from './SavedPlaces'
 
 const PAGES: { id: MorePage; icon: string; title: string }[] = [
   { id: 'flood', icon: '🌊', title: 'Flood risk' },
   { id: 'rivers', icon: '📈', title: 'Rivers & gauges' },
   { id: 'station', icon: '🌡', title: 'Station observations' },
+  { id: 'places', icon: '★', title: 'Saved places' },
   { id: 'settings', icon: '⚙', title: 'Settings' },
   { id: 'sources', icon: 'ℹ', title: 'Data sources & freshness' },
   { id: 'help', icon: '?', title: 'What am I looking at?' },
@@ -34,12 +36,13 @@ export function MoreScreen() {
         </button>
         <h2>{meta.title}</h2>
       </div>
-      {page !== 'settings' && page !== 'sources' && page !== 'help' && page !== 'about' && <PlaceRow />}
+      {page !== 'places' && page !== 'settings' && page !== 'sources' && page !== 'help' && page !== 'about' && <PlaceRow />}
       <ErrorBoundary key={page} kind="panel" name={meta.title}>
         <div className="page-body">
           {page === 'flood' && <FloodPanel />}
           {page === 'rivers' && <RiversPanel />}
           {page === 'station' && <StationPanel />}
+          {page === 'places' && <SavedPlacesPanel />}
           {page === 'settings' && <SettingsPanel />}
           {page === 'sources' && <SourcesPanel />}
           {page === 'help' && <HelpContent />}
@@ -55,6 +58,7 @@ function MoreList() {
   const station = useApp((s) => s.station)
   const units = useApp((s) => s.units)
   const mode = useApp((s) => s.mode)
+  const savedCount = useApp((s) => s.savedPlaces.length)
   const now = useNow()
   // The same NOAA count as the Now tile (the page itself lists the USGS-only sites as well).
   const tier = useApp((s) => s.riversTier)
@@ -68,6 +72,7 @@ function MoreList() {
     flood: 'Screening for a place: rain + terrain + drainage',
     rivers: noaa ? (high ? `${high} of ${noaa.length} reporting NOAA gauges high${usgsNote}` : `${noaa.length} NOAA gauges reporting${usgsNote}`) : rivers.state === 'loading' ? 'Loading gauges…' : 'Gauges and flood stages nearby',
     station: station.data ? `${station.data.name} · ${timeAgo(station.data.observedAt, now)}` : station.state === 'loading' ? 'Loading station…' : 'not loaded',
+    places: savedCount ? `${savedCount} saved · switch, share or remove` : 'Keep places and switch between them in one tap',
     settings: `Mode: ${mode === 'lite' ? 'Lite' : 'Full'} · ${units === 'imperial' ? 'Imperial' : 'Metric'} · saved place`,
     sources: `${checked ? `${checked} · ` : ''}when each source was last fetched`,
     help: 'River gauge colours, wind streaks, air-quality discs',
@@ -104,13 +109,13 @@ function MoreList() {
 /** Forget the saved place and the recent places on this device, with a short confirm step. */
 function ForgetRow() {
   const [confirming, setConfirming] = useState(false)
-  const hasAny = useApp((s) => !!s.place || s.recentPlaces.length > 0)
+  const hasAny = useApp((s) => !!s.place || s.recentPlaces.length > 0 || s.savedPlaces.length > 0 || s.savedTrips.length > 0 || s.recentDests.length > 0)
   if (!hasAny) return null
   return (
     <div className={`forget-row ${confirming ? 'card' : ''}`} role="group" aria-label="Forget my location and recent places">
       {confirming ? (
         <>
-          <p className="muted">Forget the saved place and the recent places on this device? Units, layers and other settings stay. Your browser's own location permission is not changed.</p>
+          <p className="muted">Forget the saved place, the saved places and trips and the recent places on this device? Units, layers and other settings stay. Your browser's own location permission is not changed.</p>
           <div className="prompt-actions row">
             <button className="btn danger" onClick={forgetPlaces}>
               Forget
