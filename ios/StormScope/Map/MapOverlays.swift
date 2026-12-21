@@ -124,7 +124,10 @@ final class MapOverlays {
                     var attrs: [String: Any] = [:]
                     let last = cell.accumulated[rc.lastHour] ?? 0
                     for h in hourBase...(hourBase + 48) {
-                        attrs["a\(h)"] = h < rc.firstHour ? 0 : h > rc.lastHour ? last : cell.accumulated[h] ?? 0
+                        // Before the block's first hour nothing has fallen yet; after its last, the total stays.
+                        let acc: Double
+                        if h < rc.firstHour { acc = 0 } else if h > rc.lastHour { acc = last } else { acc = cell.accumulated[h] ?? 0 }
+                        attrs["a\(h)"] = acc
                         attrs["r\(h)"] = cell.rate[h] ?? 0
                     }
                     features.append(polygon(cell.ring, attrs))
@@ -358,9 +361,9 @@ final class MapOverlays {
 
     private static func discImage(_ list: [(Monitors.Site, AQICategory)]) -> (image: UIImage, quad: MLNCoordinateQuad)? {
         // Web Mercator metres.
-        let R = 6_378_137.0
-        func mx(_ lng: Double) -> Double { R * lng * .pi / 180 }
-        func my(_ lat: Double) -> Double { R * log(tan(.pi / 4 + lat * .pi / 360)) }
+        let earthRadius = 6_378_137.0
+        func mx(_ lng: Double) -> Double { earthRadius * lng * .pi / 180 }
+        func my(_ lat: Double) -> Double { earthRadius * log(tan(.pi / 4 + lat * .pi / 360)) }
         let rings = list.map { site, cat -> ([CGPoint], AQICategory) in
             let pts = (0..<64).map { k -> CGPoint in
                 let p = Geo.destination(site.lngLat, bearing: Double(k) * 360 / 64, distance: Monitors.discRadiusM)
@@ -389,8 +392,8 @@ final class MapOverlays {
             }
             _ = ctx
         }
-        func lng(_ x: Double) -> Double { x / R * 180 / .pi }
-        func lat(_ y: Double) -> Double { (2 * atan(exp(y / R)) - .pi / 2) * 180 / .pi }
+        func lng(_ x: Double) -> Double { x / earthRadius * 180 / .pi }
+        func lat(_ y: Double) -> Double { (2 * atan(exp(y / earthRadius)) - .pi / 2) * 180 / .pi }
         let quad = MLNCoordinateQuad(
             topLeft: CLLocationCoordinate2D(latitude: lat(maxY), longitude: lng(minX)),
             bottomLeft: CLLocationCoordinate2D(latitude: lat(minY), longitude: lng(minX)),

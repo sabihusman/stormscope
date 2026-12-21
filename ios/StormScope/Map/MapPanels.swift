@@ -512,8 +512,15 @@ struct LayerMenu: View {
     }
 
     private func sourceLine<T>(_ name: String, _ r: Resource<T>) -> some View {
-        Text("\(name) · \(r.data == nil ? (r.state == .loading ? "loading…" : r.error ?? "—") : "checked \(TimeText.ago(r.freshness?.fetchedAt))")\(r.data != nil && r.error != nil ? " · last refresh failed: \(r.error!)" : "")")
-            .font(.caption).foregroundStyle(.secondary)
+        let status: String
+        if r.data != nil {
+            status = "checked \(TimeText.ago(r.freshness?.fetchedAt))" + (r.error.map { " · last refresh failed: \($0)" } ?? "")
+        } else if r.state == .loading {
+            status = "loading…"
+        } else {
+            status = r.error ?? "—"
+        }
+        return Text("\(name) · \(status)").font(.caption).foregroundStyle(.secondary)
     }
 
     @ViewBuilder private var imageryFreshness: some View {

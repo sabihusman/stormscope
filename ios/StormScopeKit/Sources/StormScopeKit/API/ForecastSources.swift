@@ -156,7 +156,10 @@ public actor Terrain {
 /// Colour ramps shared by the map layers and the legends (src/lib/colors.ts), as RGBA 0…255 / alpha 0…1.
 public struct ColorStop: Sendable {
     public var value: Double
-    public var r: Double, g: Double, b: Double, a: Double
+    public var r: Double
+    public var g: Double
+    public var b: Double
+    public var a: Double
     public var label: String
 }
 

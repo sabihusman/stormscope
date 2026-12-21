@@ -65,7 +65,8 @@ struct NowTiles: View {
         if gs.isEmpty { return "No NOAA forecast gauges within 25 mi" }
         let flooding = reporting.filter { $0.risk == .flooding }.count
         let high = reporting.filter { $0.risk == .high || $0.risk == .elevated }.count
-        let state = flooding > 0 ? "\(flooding) flooding" : high > 0 ? "\(high) high or elevated" : "none high"
+        let state: String
+        if flooding > 0 { state = "\(flooding) flooding" } else if high > 0 { state = "\(high) high or elevated" } else { state = "none high" }
         return "\(reporting.count) NOAA gauge\(reporting.count == 1 ? "" : "s") reporting, \(state) · \(TimeText.ago(r.freshness?.fetchedAt))"
     }
 

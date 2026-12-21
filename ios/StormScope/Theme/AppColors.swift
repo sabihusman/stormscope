@@ -26,7 +26,10 @@ struct AppColors {
         surface = resolve(.secondarySystemGroupedBackground)
         text = resolve(.label)
         accent = resolve(UIColor(named: "AccentColor") ?? .systemBlue)
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 0
         UIColor.label.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
         textRGB = [r, g, b].map { Int(($0 * 255).rounded()) }
     }
