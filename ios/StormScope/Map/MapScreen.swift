@@ -66,11 +66,13 @@ struct MapScreen: View {
         .onChange(of: map.points) { Task { await loadPoints() } }
         .sheet(isPresented: $layersOpen) {
             LayerMenu()
+                .followsEclipse()
                 .presentationDetents([.medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         .sheet(isPresented: $map.detailsOpen) {
             SelectionDetails()
+                .followsEclipse()
                 .presentationDetents([.medium, .large])
         }
     }
