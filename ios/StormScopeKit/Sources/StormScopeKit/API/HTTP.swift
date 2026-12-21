@@ -119,7 +119,7 @@ private struct APIKey: CodingKey {
     init(stringValue: String) {
         self.stringValue = stringValue
     }
-    init?(intValue: Int) { nil }
+    init?(intValue _: Int) { nil }
 }
 
 extension URL {
