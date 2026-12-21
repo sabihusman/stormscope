@@ -406,6 +406,31 @@ final class PointsController {
         }
     }
 
+    /// The Rivers page's list: NOAA's points with their flood stages and USGS readings, plus USGS-only sites.
+    var full = Resource<Rivers.FullList>()
+    private var fullFor: LngLat?
+
+    /// Loads the full list (every 15 min at most). `saved` is shown, marked stale, while it loads; `save` keeps the result.
+    func loadFull(near p: LngLat, saved: OfflineStore.Saved<Rivers.FullList>?, save: (Rivers.FullList, Freshness) -> Void, force: Bool = false) async {
+        if !force, fullFor == p, let t = full.freshness?.fetchedAt, !full.stale, Date().timeIntervalSince(t) < 900 { return }
+        if fullFor != p {
+            full = Resource()
+            if let saved { full.restore(saved.data, freshness: saved.freshness) }
+        }
+        fullFor = p
+        full.startLoading()
+        do {
+            let list = try await Rivers.full(near: p)
+            guard fullFor == p else { return }
+            let fr = Freshness(fetchedAt: .now, source: list.source, sourceURL: NWPS.sourceURL)
+            full.succeed(list, freshness: fr)
+            save(list, fr)
+        } catch {
+            guard fullFor == p else { return }
+            full.fail(describeError(error))
+        }
+    }
+
     func loadDetail(_ id: String) async {
         guard detailed[id] == nil, let g = gauges.data?.first(where: { $0.id == id }) else { return }
         if let d = try? await NWPS.withDetail(g) { detailed[id] = d }

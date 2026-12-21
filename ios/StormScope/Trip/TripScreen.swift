@@ -138,6 +138,7 @@ private struct Endpoints: View {
                                     Button(d.name.components(separatedBy: ",")[0]) { trip.setDestination(d, from: app.place?.lngLat) }
                                     Button { trip.removeRecent(d.name) } label: { Image(systemName: "xmark").font(.caption2) }
                                         .accessibilityLabel("Remove \(d.name) from recent destinations")
+                                        .accessibilityLabel("Remove \(d.name) from recent destinations")
                                 }
                                 .buttonStyle(.bordered).controlSize(.small)
                             }

@@ -25,7 +25,7 @@ public struct BBox: Codable, Hashable, Sendable {
 }
 
 /// Freshness metadata every dataset carries.
-public struct Freshness: Sendable, Hashable {
+public struct Freshness: Codable, Sendable, Hashable {
     /// When we fetched it.
     public var fetchedAt: Date
     /// When the provider says the data is valid/generated, if known.
@@ -62,6 +62,12 @@ public struct Resource<T: Sendable>: Sendable {
         stale = false
         state = .ready
     }
+    /// Data saved on an earlier run, shown marked stale (with its real fetch time) until a refresh replaces it.
+    public mutating func restore(_ value: T, freshness: Freshness) {
+        data = value
+        self.freshness = freshness
+        stale = true
+    }
     /// A failed refresh keeps the last good data (cards say "last refresh failed").
     public mutating func fail(_ message: String) {
         error = message
@@ -71,7 +77,7 @@ public struct Resource<T: Sendable>: Sendable {
 
 // MARK: - Place forecast (the Now screen)
 
-public struct HourPoint: Sendable, Hashable, Identifiable {
+public struct HourPoint: Codable, Sendable, Hashable, Identifiable {
     public var id: Date { time }
     public var time: Date
     public var tempC: Double?
@@ -86,7 +92,7 @@ public struct HourPoint: Sendable, Hashable, Identifiable {
     public var isDay: Bool
 }
 
-public struct CurrentConditions: Sendable, Hashable {
+public struct CurrentConditions: Codable, Sendable, Hashable {
     public var time: Date
     public var tempC: Double?
     public var apparentC: Double?
@@ -100,7 +106,7 @@ public struct CurrentConditions: Sendable, Hashable {
     public var isDay: Bool
 }
 
-public struct DayPoint: Sendable, Hashable, Identifiable {
+public struct DayPoint: Codable, Sendable, Hashable, Identifiable {
     public var id: String { date }
     /// Local midnight of the day.
     public var time: Date
@@ -116,7 +122,7 @@ public struct DayPoint: Sendable, Hashable, Identifiable {
     public var uvMax: Double?
 }
 
-public struct PlaceForecast: Sendable, Hashable {
+public struct PlaceForecast: Codable, Sendable, Hashable {
     public var lngLat: LngLat
     public var current: CurrentConditions
     /// Hourly from the current hour, 48 h.
@@ -132,9 +138,9 @@ public struct PlaceForecast: Sendable, Hashable {
 
 // MARK: - Station
 
-public struct StationObs: Sendable, Hashable {
-    public enum Provider: String, Sendable { case weatherGov = "weather.gov", openMeteo = "open-meteo" }
-    public struct Precip: Sendable, Hashable {
+public struct StationObs: Codable, Sendable, Hashable {
+    public enum Provider: String, Codable, Sendable { case weatherGov = "weather.gov", openMeteo = "open-meteo" }
+    public struct Precip: Codable, Sendable, Hashable {
         public var lastHourMm: Double?
         public var last3hMm: Double?
         public var last6hMm: Double?
@@ -159,8 +165,8 @@ public struct StationObs: Sendable, Hashable {
 
 // MARK: - NWS alerts for a point
 
-public struct NwsAlert: Sendable, Hashable, Identifiable {
-    public enum Severity: String, Sendable, CaseIterable {
+public struct NwsAlert: Codable, Sendable, Hashable, Identifiable {
+    public enum Severity: String, Codable, Sendable, CaseIterable {
         case extreme = "Extreme", severe = "Severe", moderate = "Moderate", minor = "Minor", unknown = "Unknown"
         var rank: Int { Self.allCases.firstIndex(of: self)! }
     }
@@ -180,8 +186,8 @@ public struct NwsAlert: Sendable, Hashable, Identifiable {
     public var messageType: String?
 }
 
-public struct AlertsData: Sendable, Hashable {
-    public enum Coverage: Sendable { case us, outsideUS }
+public struct AlertsData: Codable, Sendable, Hashable {
+    public enum Coverage: String, Codable, Sendable { case us, outsideUS }
     public var alerts: [NwsAlert]
     /// `.us` when api.weather.gov covers the place; `.outsideUS` when it answered 404/400 for the point.
     public var coverage: Coverage

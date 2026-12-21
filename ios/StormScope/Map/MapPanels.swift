@@ -81,6 +81,7 @@ struct PlaybackControl: View {
                 }
                 if !alwaysExpanded {
                     Button { map.barExpanded = false } label: { Image(systemName: "xmark").font(.caption.weight(.bold)) }
+                        .accessibilityLabel("Collapse the playback bar")
                         .buttonStyle(.plain)
                         .accessibilityLabel("Close timeline")
                 }
@@ -199,6 +200,7 @@ struct SelectionChip: View {
                     .buttonStyle(.bordered).controlSize(.small)
                     .disabled(s.kind == .point && map.pointForecast.data == nil)
                 Button { map.clearSelection() } label: { Image(systemName: "xmark").font(.caption.weight(.bold)) }
+                    .accessibilityLabel("Close")
                     .buttonStyle(.plain)
                     .accessibilityLabel("Close")
             }

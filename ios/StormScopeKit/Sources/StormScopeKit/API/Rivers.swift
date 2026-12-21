@@ -3,9 +3,9 @@ import Foundation
 // River gauges: ports of src/api/nwps.ts and the gauge assembly in src/state/DataController.tsx (the "summary" tier:
 // one NOAA NWPS box request for the nearest 20 forecast points, plus one detail request for a gauge that is opened).
 
-public struct RiverGauge: Sendable, Hashable, Identifiable {
-    public enum Risk: String, Sendable, CaseIterable { case normal, elevated, high, flooding, unknown }
-    public struct Reading: Sendable, Hashable {
+public struct RiverGauge: Codable, Sendable, Hashable, Identifiable {
+    public enum Risk: String, Codable, Sendable, CaseIterable { case normal, elevated, high, flooding, unknown }
+    public struct Reading: Codable, Sendable, Hashable {
         public var value: Double
         public var unit: String
         public var time: Date
@@ -13,14 +13,14 @@ public struct RiverGauge: Sendable, Hashable, Identifiable {
         public var isElevation = false
         public var source: String?
     }
-    public struct Categories: Sendable, Hashable {
+    public struct Categories: Codable, Sendable, Hashable {
         public var action: Double?
         public var minor: Double?
         public var moderate: Double?
         public var major: Double?
         public var unit: String
     }
-    public struct Forecast: Sendable, Hashable {
+    public struct Forecast: Codable, Sendable, Hashable {
         public var value: Double
         public var unit: String
         public var time: Date
@@ -39,6 +39,8 @@ public struct RiverGauge: Sendable, Hashable, Identifiable {
     public var forecast: Forecast?
     public var risk: Risk = .unknown
     public var sources: [String]
+    /// USGS-only sites: the latest flow over the median of the last 10 daily means (nil without both).
+    public var flowRatio: Double?
 }
 
 public enum NWPS {
@@ -86,6 +88,11 @@ public enum NWPS {
 
     /// The nearest NOAA forecast points to a place, with their observed and forecast flood categories, nearest first.
     public static func gauges(near p: LngLat, http: HTTP = .shared) async throws -> [RiverGauge] {
+        try await summaries(near: p, http: http).map { gauge($0) }
+    }
+
+    /// The nearest NOAA forecast points as NOAA lists them, nearest first.
+    static func summaries(near p: LngLat, http: HTTP = .shared) async throws -> [Summary] {
         let b = Geo.bboxAround(p, radius: radiusM)
         let url = URL(string: "\(baseURL)/gauges?bbox.xmin=\(fixed(b.west, 3))&bbox.ymin=\(fixed(b.south, 3))&bbox.xmax=\(fixed(b.east, 3))&bbox.ymax=\(fixed(b.north, 3))&srid=EPSG_4326")!
         let j = try await http.json(ListResponse.self, from: url, timeout: 25)
@@ -93,13 +100,31 @@ public enum NWPS {
             .map { (g: $0, d: Geo.haversine(p, LngLat(lng: $0.longitude, lat: $0.latitude))) }
             .sorted { $0.d < $1.d }
             .prefix(nearest)
-            .map { gauge($0.g) }
+            .map(\.g)
     }
 
     /// One gauge's flood stages and linked USGS site (metadata, not readings), merged into the gauge.
     public static func withDetail(_ g: RiverGauge, http: HTTP = .shared) async throws -> RiverGauge {
         guard let lid = g.lid else { return g }
+        return apply(try await detail(lid, http: http), to: g)
+    }
+
+    /// Gauge details change rarely (flood stages, the linked USGS site): fetched once per gauge per launch.
+    private actor DetailCache {
+        var byLid: [String: Detail] = [:]
+        func get(_ lid: String) -> Detail? { byLid[lid] }
+        func set(_ lid: String, _ d: Detail) { byLid[lid] = d }
+    }
+    private static let detailCache = DetailCache()
+
+    static func detail(_ lid: String, http: HTTP = .shared) async throws -> Detail {
+        if let d = await detailCache.get(lid) { return d }
         let d = try await http.json(Detail.self, from: URL(string: "\(baseURL)/gauges/\(lid.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? lid)")!, timeout: 20)
+        await detailCache.set(lid, d)
+        return d
+    }
+
+    static func apply(_ d: Detail, to g: RiverGauge) -> RiverGauge {
         var out = g
         if let usgs = d.usgsId, !usgs.isEmpty { out.usgsId = "USGS-\(usgs)" }
         if let c = d.flood?.categories {
@@ -146,10 +171,18 @@ public enum NWPS {
         case "action": g.risk = .high
         default:
             if let minor = g.categories?.minor, let s = g.stage, !s.isElevation, s.value >= minor * 0.75 { g.risk = .elevated }
+            else if let r = g.flowRatio { g.risk = flowRisk(r) }
             else if g.floodCategory == "no_flooding" { g.risk = .normal }
             else { g.risk = .unknown }
         }
         if let t = g.stage?.time ?? g.flow?.time, now.timeIntervalSince(t) > 12 * 3600, g.risk == .normal { g.risk = .unknown }
+    }
+
+    /// Flow against the recent median: 3× or more is high, 1.75× elevated.
+    static func flowRisk(_ ratio: Double) -> RiverGauge.Risk {
+        if ratio >= 3 { return .high }
+        if ratio >= 1.75 { return .elevated }
+        return .normal
     }
 
     /// A gauge counts as reporting with a reading under 24 h old and in service.

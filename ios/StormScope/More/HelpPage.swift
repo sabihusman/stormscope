@@ -1,0 +1,61 @@
+import StormScopeKit
+import SwiftUI
+
+/// More › What am I looking at? (port of HelpContent in src/components/Help.tsx): what the river-gauge colours, the
+/// wind streaks and the air-quality discs mean.
+struct HelpPage: View {
+    @Environment(AppModel.self) private var app
+
+    /// The wind speed at which a streak is darkest (alpha = 0.25 + speed / 12, capped at 0.9).
+    private static let darkestStreakMs = (0.9 - 0.25) * 12
+
+    private static let gaugeRows: [(RiverGauge.Risk, String, String)] = [
+        (.flooding, "Red · flooding", "NOAA puts the river in flood (minor, moderate or major flood stage)."),
+        (.high, "Orange · high", "NOAA's action stage is reached, or a USGS site's flow is 3× or more its median of the last 10 days."),
+        (.elevated, "Yellow · elevated", "The stage is at 75 % of the minor flood stage or more, or a USGS site's flow is 1.75–3× its 10-day median."),
+        (.normal, "Green · normal", "None of the above: below those marks, or NOAA reports no flooding."),
+        (.unknown, "Grey · unknown", "No reading in the last 12 hours, or nothing to compare the reading with. A stale reading never shows as green."),
+    ]
+
+    var body: some View {
+        List {
+            Section {
+                Text("Each dot is a NOAA or USGS gauge. Its colour says how high the river is against that gauge's own flood marks.")
+                ForEach(Self.gaugeRows, id: \.1) { risk, name, text in
+                    HStack(alignment: .top, spacing: 10) {
+                        Circle().fill(risk.color).frame(width: 12, height: 12).padding(.top, 4).accessibilityHidden(true)
+                        Text("**\(name)** — \(text)")
+                    }
+                }
+            } header: {
+                Text("River gauge dots")
+            } footer: {
+                Text("Iowa Flood Center sensors report the water surface above sea level (hundreds of feet), labelled \"elevation\". Compare one of those with its own history, not with another gauge's stage. Tap a dot for its reading and flood stages.")
+            }
+            Section {
+                Text("The moving lines drift with the forecast wind 10 m above the ground (Open-Meteo) at the time on the playback clock. The faster and darker a streak, the stronger the wind; streaks are darkest from about \(app.units.speed(Self.darkestStreakMs)) up.")
+            } header: {
+                Text("Wind streaks")
+            } footer: {
+                Text("One second of animation is about 6 minutes of real drift. Streaks show direction and relative speed, not gusts: the wind for your place is on Now.")
+            }
+            Section {
+                Text("Each shaded disc is a 25 km circle around an EPA AirNow monitor with a reading less than 2 hours old, in the colour of that reading's US AQI category. Where discs overlap, the worse reading shows. No shading means no recent monitor there: the app never estimates between monitors.")
+                ForEach(AQICategory.all, id: \.name) { c in
+                    HStack(spacing: 10) {
+                        Circle().fill(Color(red: c.r / 255, green: c.g / 255, blue: c.b / 255)).frame(width: 12, height: 12).accessibilityHidden(true)
+                        Text("**\(c.name)** · \(c.max == Int.max ? "\(c.min)+" : "\(c.min)–\(c.max)")")
+                    }
+                }
+            } header: {
+                Text("Air-quality discs")
+            } footer: {
+                Text("The discs show smoke (PM2.5) or ozone, one at a time (switch in the map's Layers menu). The Air monitors layer adds a dot per monitor; a grey ring is stale or offline. AirNow data are preliminary.")
+            }
+            Section {
+                Text("Radar, satellite, rain and flood-risk colours are in the legend at the bottom of the map's Layers menu.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}

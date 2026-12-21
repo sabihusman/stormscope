@@ -9,6 +9,24 @@ public actor OpenMeteoBudget {
     private let window: TimeInterval = 60
     private let budget = 550
     private var recent: [(t: Date, w: Int)] = []
+    /// Locations requested today (UTC, the free tier's day) from this device, kept across launches.
+    private var today: (day: String, calls: Int) = {
+        let d = UserDefaults.standard
+        return (d.string(forKey: "stormscope.om.day") ?? "", d.integer(forKey: "stormscope.om.calls"))
+    }()
+
+    private func count(_ weight: Int) {
+        recent.append((Date(), weight))
+        let day = Date().formatted(Date.ISO8601FormatStyle().year().month().day())
+        today = (day, (today.day == day ? today.calls : 0) + weight)
+        UserDefaults.standard.set(today.day, forKey: "stormscope.om.day")
+        UserDefaults.standard.set(today.calls, forKey: "stormscope.om.calls")
+    }
+
+    /// Calls counted today (the free tier allows 10,000 a day per IP).
+    public var callsToday: Int {
+        today.day == Date().formatted(Date.ISO8601FormatStyle().year().month().day()) ? today.calls : 0
+    }
 
     public func run<T: Sendable>(weight: Int, _ op: @Sendable () async throws -> T) async throws -> T {
         while true {
@@ -19,12 +37,12 @@ public actor OpenMeteoBudget {
             let wait = max(0.5, window - now.timeIntervalSince(recent[0].t) + 0.05)
             try await Task.sleep(for: .seconds(wait))
         }
-        recent.append((Date(), weight))
+        count(weight)
         do {
             return try await op()
         } catch where limitTier(error) == .minute {
             try await Task.sleep(for: .seconds(61))
-            recent.append((Date(), weight))
+            count(weight)
             return try await op()
         }
     }
