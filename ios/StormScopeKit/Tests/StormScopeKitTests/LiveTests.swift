@@ -51,3 +51,37 @@ struct LiveImageryTests {
         print("LIVE sat", s.times.count, s.times.first!, s.times.last!)
     }
 }
+
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["STORMSCOPE_LIVE"] == "1"))
+struct LivePhase4Tests {
+    @Test func blockGridDecodes() async throws {
+        let g = try await OpenMeteo.hourlyGrid(Blocks.gridSpec(Blocks.block(at: desMoines, level: .fine)))
+        #expect(g.precipitation.count == 49 && g.times.count >= 49)
+        print("LIVE grid", g.times.count, "hours, elevation[0]", g.elevation[0])
+    }
+
+    @Test func flowlinesDecode() async throws {
+        let r = try await NHD.flowlines(Blocks.bbox(Blocks.block(at: desMoines, level: .fine)))
+        #expect(r.lines.count > 50)
+        print("LIVE nhd", r.lines.count, "lines, truncated", r.truncated, r.lines.compactMap(\.name).prefix(3))
+    }
+
+    @Test func terrainElevation() async throws {
+        let e = try #require(await Terrain.shared.elevation(desMoines, z: 11))
+        #expect(e > 200 && e < 350)
+        print("LIVE terrain", e)
+    }
+
+    @Test func gaugesDecode() async throws {
+        let gs = try await NWPS.gauges(near: desMoines)
+        #expect(gs.count == NWPS.nearest)
+        let d = try await NWPS.withDetail(gs[0])
+        print("LIVE gauges", gs.prefix(3).map { "\($0.lid ?? "") \($0.floodCategory) \($0.risk)" }, "detail", d.usgsId ?? "-", d.categories?.minor ?? -1)
+    }
+
+    @Test func monitorsDecode() async throws {
+        let s = try await Monitors.sites(in: Geo.bboxAround(desMoines, radius: 40_000))
+        #expect(!s.isEmpty)
+        print("LIVE monitors", s.map { "\($0.name) \(Monitors.worstFresh($0)?.aqi ?? -1)" })
+    }
+}

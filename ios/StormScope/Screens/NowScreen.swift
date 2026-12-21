@@ -5,17 +5,27 @@ import StormScopeKit
 struct NowScreen: View {
     @Environment(AppModel.self) private var model
 
+    private var hasActiveAlerts: Bool { !(model.alerts.data?.alerts.isEmpty ?? true) }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    PlaceRow()
                     if model.place != nil {
-                        AlertsCard()
-                        SummaryLine()
+                        // Active alerts stay first; the calm status lines ("No active NWS alerts", "All clear")
+                        // sit below the forecast cards.
+                        if hasActiveAlerts {
+                            AlertsCard()
+                            SummaryLine()
+                        }
                         ConditionsCard()
                         HourlyCard()
                         DailyCard()
+                        if !hasActiveAlerts {
+                            AlertsCard()
+                            SummaryLine()
+                        }
+                        NowTiles()
                         if let line = model.checkedLine {
                             Text(line).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .center)
                         }
@@ -61,21 +71,33 @@ struct RetryLine: View {
     }
 }
 
-struct PlaceRow: View {
+/// The app's header, above every tab: the place (with Change) on the left, the light/dark eclipse switch on the
+/// right. Only its background dims during the eclipse; a veil over the whole header would draw a darker box around
+/// the text. The switch draws over it, lit.
+struct AppHeader: View {
     @Environment(AppModel.self) private var model
+    let eclipse: Eclipse
+    let colors: AppColors
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(spacing: 10) {
             Image(systemName: model.place?.source == .geolocation ? "location.fill" : "mappin.and.ellipse")
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
             Text(model.place?.name ?? "No place chosen")
-                .font(.title2.bold())
+                .font(.title3.bold())
+                .foregroundStyle(colors.text)
                 .lineLimit(1)
-            Spacer()
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 4)
             Button("Change") { model.pickerOpen = true }
                 .buttonStyle(.bordered).controlSize(.small)
+            EclipseSwitch(eclipse: eclipse)
         }
-        .padding(.top, 4)
+        .padding(.leading, 16)
+        .padding(.trailing, 10)
+        .padding(.vertical, 2)
+        .background(colors.surface.overlay(EclipseVeil(eclipse: eclipse)).ignoresSafeArea(edges: .top))
     }
 }
 
@@ -277,6 +299,7 @@ struct ConditionsCard: View {
 
 struct HourlyCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(MapModel.self) private var map
     @AppStorage("stormscope.hourlySpan") private var span = 12
 
     var body: some View {
@@ -292,8 +315,20 @@ struct HourlyCard: View {
             if let f = model.conditions.data {
                 strip(f)
                 let rain = f.hourly.prefix(span).reduce(0) { $0 + ($1.precipMm ?? 0) }
-                (Text("Rain next \(span) h: ") + Text(model.units.precip(rain)).bold())
-                    .font(.subheadline).foregroundStyle(.secondary)
+                // Plays the rain over the same span on the Map's timeline.
+                Button {
+                    map.playRain(hours: span)
+                    model.tab = .map
+                } label: {
+                    HStack {
+                        (Text("Rain next \(span) h: ") + Text(model.units.precip(rain)).bold()).foregroundStyle(.secondary)
+                        Spacer()
+                        Text("Play on map").foregroundStyle(.tint)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tint)
+                    }
+                    .font(.subheadline)
+                }
+                .buttonStyle(.plain)
             } else {
                 Text("Loading the hourly forecast…").font(.caption).foregroundStyle(.secondary)
             }

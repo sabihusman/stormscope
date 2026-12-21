@@ -10,9 +10,6 @@ struct MoreScreen: View {
         @Bindable var model = model
         NavigationStack {
             List {
-                Section {
-                    PlaceRow()
-                }
                 Section("Units") {
                     Picker("Units", selection: $model.units) {
                         Text("US (°F, mph, in)").tag(Units.imperial)

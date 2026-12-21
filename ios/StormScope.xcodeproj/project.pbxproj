@@ -10,27 +10,39 @@
 		0D40D42AF308447FC71F1D67 /* StormScopeKit in Frameworks */ = {isa = PBXBuildFile; productRef = F5B7C64557F9C54B6A63A723 /* StormScopeKit */; };
 		10A2A483E753B7A5ABF352FC /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 0AF51CA023890BC4F8327DA4 /* MapLibre */; };
 		2774A3D29555A38A2761D0C9 /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE300372D2142E858EFC132F /* MapScreen.swift */; };
+		2C743EF31E3C9B1E99A576AE /* EclipseSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858EEB678B68D537C829CD46 /* EclipseSwitch.swift */; };
 		3156751BE41E5AE867F0EAC0 /* MoreScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65403BFE8CD254F0B121087 /* MoreScreen.swift */; };
 		39A3E5E8555E76E38323211A /* StormScopeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91B9362C6C133A0F655C5560 /* StormScopeApp.swift */; };
 		5DFCE4449F494B77973141C5 /* NowScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */; };
 		7654D1ABA47FE95245AA385D /* PlacePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C6749221FCE949E662B7C9 /* PlacePicker.swift */; };
 		7DC7D1F8C28F4C3E431CFD89 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161E75420ECB5A57248E2D10 /* AppModel.swift */; };
+		926F6F68C57B1D3079C2C32C /* MapPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D308DAA08E0C436E692D742 /* MapPanels.swift */; };
+		B0F17CAD64AF56F1EF2281DA /* ForecastController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B00D2B1C65213D857B7C81A /* ForecastController.swift */; };
+		B75D8895EB843E4AFA1892B1 /* AppColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562295BE269B2DA689C5147E /* AppColors.swift */; };
 		BA45A8777AAFE3F34047B125 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6B28558802CA3FB20D20F9F2 /* Assets.xcassets */; };
 		BC1BD689E800790B8D6BD2F8 /* WeatherMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADE42B6C0EE0063C4CF81F6B /* WeatherMapView.swift */; };
 		CA555B88F5F8E30DC93F7B39 /* LocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1798B3E11F6F7EDAEC66BED8 /* LocationService.swift */; };
 		CA6ADC9702BB65C01041C8D7 /* MapModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058FFEF5BC3FF1BEF9C69E1B /* MapModel.swift */; };
+		D0EEC6083095CD8BDC281949 /* NowTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = C717CD0F97C88D45124A7541 /* NowTiles.swift */; };
+		E3FD47D864B620B20A282EF7 /* MapOverlays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03634854FEC7BD50EB852457 /* MapOverlays.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		03634854FEC7BD50EB852457 /* MapOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapOverlays.swift; sourceTree = "<group>"; };
 		058FFEF5BC3FF1BEF9C69E1B /* MapModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapModel.swift; sourceTree = "<group>"; };
 		161E75420ECB5A57248E2D10 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		1798B3E11F6F7EDAEC66BED8 /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationService.swift; sourceTree = "<group>"; };
+		4B00D2B1C65213D857B7C81A /* ForecastController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForecastController.swift; sourceTree = "<group>"; };
+		562295BE269B2DA689C5147E /* AppColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColors.swift; sourceTree = "<group>"; };
 		6B28558802CA3FB20D20F9F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		84AA183A85C5C8A0A432AEDA /* StormScopeKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StormScopeKit; path = StormScopeKit; sourceTree = SOURCE_ROOT; };
+		858EEB678B68D537C829CD46 /* EclipseSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EclipseSwitch.swift; sourceTree = "<group>"; };
 		91B9362C6C133A0F655C5560 /* StormScopeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StormScopeApp.swift; sourceTree = "<group>"; };
 		96C6749221FCE949E662B7C9 /* PlacePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacePicker.swift; sourceTree = "<group>"; };
+		9D308DAA08E0C436E692D742 /* MapPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPanels.swift; sourceTree = "<group>"; };
 		ADE42B6C0EE0063C4CF81F6B /* WeatherMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherMapView.swift; sourceTree = "<group>"; };
 		AE300372D2142E858EFC132F /* MapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapScreen.swift; sourceTree = "<group>"; };
+		C717CD0F97C88D45124A7541 /* NowTiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowTiles.swift; sourceTree = "<group>"; };
 		D5E7C2C7D23772C1DDB8B2C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		DA7C6D754570AE5C438B02D2 /* StormScope.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = StormScope.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowScreen.swift; sourceTree = "<group>"; };
@@ -50,6 +62,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		150C7F1D57A0FB2D43284499 /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				562295BE269B2DA689C5147E /* AppColors.swift */,
+				858EEB678B68D537C829CD46 /* EclipseSwitch.swift */,
+			);
+			path = Theme;
+			sourceTree = "<group>";
+		};
 		43A6AA266E81946CCC03D67D /* Resources */ = {
 			isa = PBXGroup;
 			children = (
@@ -62,7 +83,10 @@
 		55E6E9005CAA31E212C5ABF7 /* Map */ = {
 			isa = PBXGroup;
 			children = (
+				4B00D2B1C65213D857B7C81A /* ForecastController.swift */,
 				058FFEF5BC3FF1BEF9C69E1B /* MapModel.swift */,
+				03634854FEC7BD50EB852457 /* MapOverlays.swift */,
+				9D308DAA08E0C436E692D742 /* MapPanels.swift */,
 				AE300372D2142E858EFC132F /* MapScreen.swift */,
 				ADE42B6C0EE0063C4CF81F6B /* WeatherMapView.swift */,
 			);
@@ -101,6 +125,7 @@
 			children = (
 				F65403BFE8CD254F0B121087 /* MoreScreen.swift */,
 				DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */,
+				C717CD0F97C88D45124A7541 /* NowTiles.swift */,
 				96C6749221FCE949E662B7C9 /* PlacePicker.swift */,
 			);
 			path = Screens;
@@ -113,6 +138,7 @@
 				55E6E9005CAA31E212C5ABF7 /* Map */,
 				43A6AA266E81946CCC03D67D /* Resources */,
 				730A1D44096C139AD1FD97A2 /* Screens */,
+				150C7F1D57A0FB2D43284499 /* Theme */,
 			);
 			path = StormScope;
 			sourceTree = "<group>";
@@ -202,12 +228,18 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B75D8895EB843E4AFA1892B1 /* AppColors.swift in Sources */,
 				7DC7D1F8C28F4C3E431CFD89 /* AppModel.swift in Sources */,
+				2C743EF31E3C9B1E99A576AE /* EclipseSwitch.swift in Sources */,
+				B0F17CAD64AF56F1EF2281DA /* ForecastController.swift in Sources */,
 				CA555B88F5F8E30DC93F7B39 /* LocationService.swift in Sources */,
 				CA6ADC9702BB65C01041C8D7 /* MapModel.swift in Sources */,
+				E3FD47D864B620B20A282EF7 /* MapOverlays.swift in Sources */,
+				926F6F68C57B1D3079C2C32C /* MapPanels.swift in Sources */,
 				2774A3D29555A38A2761D0C9 /* MapScreen.swift in Sources */,
 				3156751BE41E5AE867F0EAC0 /* MoreScreen.swift in Sources */,
 				5DFCE4449F494B77973141C5 /* NowScreen.swift in Sources */,
+				D0EEC6083095CD8BDC281949 /* NowTiles.swift in Sources */,
 				7654D1ABA47FE95245AA385D /* PlacePicker.swift in Sources */,
 				39A3E5E8555E76E38323211A /* StormScopeApp.swift in Sources */,
 				BC1BD689E800790B8D6BD2F8 /* WeatherMapView.swift in Sources */,

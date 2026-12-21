@@ -1,7 +1,7 @@
 import StormScopeKit
 import SwiftUI
 
-/// The Map tab (port of src/map/FullMap.tsx's phase-3 slice): imagery, playback, tap chip, layers, pick mode.
+/// The Map tab (port of src/map/FullMap.tsx): imagery, forecast overlays, point layers, playback, taps, pick mode.
 struct MapScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(MapModel.self) private var map
@@ -9,14 +9,17 @@ struct MapScreen: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @State private var layersOpen = false
     @State private var confirming = false
+    @State private var reconcileTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var map = map
         ZStack {
             WeatherMapView(
                 content: content,
+                forecast: map.forecast,
                 reduceMotion: reduceMotion,
-                onTap: { p in if !app.pickingOnMap { map.tap(p) } },
+                onTap: { hit in if !app.pickingOnMap { handle(hit) } },
+                onRegion: { bounds, zoom, center in regionChanged(bounds, zoom, center) },
                 onReady: { provider in map.centerProvider = provider }
             )
             // The cross sits on the map view itself, so it marks exactly the coordinate the map reports as its centre
@@ -37,6 +40,14 @@ struct MapScreen: View {
             if app.pickingOnMap { pickOverlay } else { controls }
         }
         .task { await map.runRefreshLoop() }
+        .task { await pointsLoop() }
+        .task {
+            // The forecast blocks' periodic freshness pass (the 30-min grid refresh counts on-screen time only).
+            while !Task.isCancelled {
+                await map.forecast.reconcile(map.forecastNeed(place: app.place))
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
         .onAppear {
             map.reduceMotion = reduceMotion
             if let p = app.place { map.focusLng = p.lngLat.lng }
@@ -47,14 +58,21 @@ struct MapScreen: View {
             map.focusLng = p.lngLat.lng
             map.clearSelection()
             map.fly(to: p.lngLat, zoom: 7)
+            scheduleReconcile()
+            Task { await loadPoints(force: true) }
         }
+        .onChange(of: map.overlay) { scheduleReconcile(after: 0) }
+        .onChange(of: map.rainHorizon) { scheduleReconcile(after: 0) }
+        .onChange(of: map.points) { Task { await loadPoints() } }
         .sheet(isPresented: $layersOpen) {
             LayerMenu()
+                .followsEclipse()
                 .presentationDetents([.medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
         .sheet(isPresented: $map.detailsOpen) {
-            PointDetails()
+            SelectionDetails()
+                .followsEclipse()
                 .presentationDetents([.medium, .large])
         }
     }
@@ -74,16 +92,81 @@ struct MapScreen: View {
         c.terrain = map.terrain
         c.place = app.place?.lngLat
         c.placeName = app.place?.name.components(separatedBy: ",").first
-        c.selection = map.selection
+        if let s = map.selection, s.kind == .point || { if case .cell = s.kind { return true } else { return false } }() { c.selection = s.at }
         c.camera = map.camera
+        c.overlay = map.overlay
+        c.forecastVersion = map.forecast.version
+        c.rainHour = map.rainHour
+        c.nowcastFrame = map.nowcastFrame
+        var pts = MapOverlays.Points()
+        if map.points.contains(.rivers) { pts.gauges = map.pointData.gaugeList }
+        pts.monitors = map.pointData.monitors.data ?? []
+        pts.showMonitors = map.points.contains(.monitors)
+        pts.discs = map.points.contains(.airDiscs)
+        pts.pollutant = map.aqPollutant
+        if map.points.contains(.station), let o = app.station.data, o.provider == .weatherGov {
+            pts.station = o
+            pts.stationLabel = app.units.tempShort(o.tempC)
+        }
+        c.points = pts
         return c
+    }
+
+    // MARK: - Data
+
+    private func regionChanged(_ bounds: BBox, _ zoom: Double, _ center: LngLat) {
+        map.zoom = zoom
+        map.forecast.updateView(bounds: bounds, zoom: zoom, center: center)
+        scheduleReconcile()
+    }
+
+    /// Camera moves settle for half a second before the blocks are reconciled.
+    private func scheduleReconcile(after delay: Double = 0.5) {
+        reconcileTask?.cancel()
+        reconcileTask = Task {
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            await map.forecast.reconcile(map.forecastNeed(place: app.place))
+        }
+    }
+
+    private func pointsLoop() async {
+        while !Task.isCancelled {
+            await loadPoints()
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+
+    private func loadPoints(force: Bool = false) async {
+        guard let p = app.place?.lngLat else { return }
+        let wantGauges = map.points.contains(.rivers)
+        let wantMonitors = !map.points.isDisjoint(with: [.monitors, .airDiscs])
+        async let g: Void = wantGauges ? map.pointData.loadGauges(near: p, force: force) : ()
+        async let m: Void = wantMonitors ? map.pointData.loadMonitors(near: p, force: force) : ()
+        _ = await (g, m)
+    }
+
+    private func handle(_ hit: MapTap) {
+        // With a chip open, a tap anywhere closes it first.
+        if map.selection != nil {
+            map.clearSelection()
+            return
+        }
+        switch hit {
+        case .gauge(let id, let at): map.selectFeature(.init(at: at, kind: .gauge(id)))
+        case .monitor(let id, let at): map.selectFeature(.init(at: at, kind: .monitor(id)))
+        case .station(let at): map.selectFeature(.init(at: at, kind: .station))
+        case .cell(let layer, let attrs, let at):
+            map.selectFeature(.init(at: at, kind: CellText.describe(layer: layer, attributes: attrs, map: map, units: app.units)))
+        case .point(let at): map.select(at)
+        }
     }
 
     // MARK: - Controls
 
     private var controls: some View {
         VStack(spacing: 10) {
-            HStack {
+            HStack(alignment: .top) {
                 Spacer()
                 VStack(spacing: 10) {
                     RoundButton(systemImage: "square.3.layers.3d", label: "Map layers") { layersOpen = true }
@@ -96,13 +179,39 @@ struct MapScreen: View {
             }
             .padding(.trailing, 12)
             .padding(.top, 8)
+            if map.overlay != .none { forecastStatus }
             Spacer()
-            if map.selection != nil { PointChip() }
-            if map.background != .none {
+            if map.selection != nil { SelectionChip() }
+            if map.animates {
                 PlaybackControl(alwaysExpanded: hSize == .regular)
             }
         }
         .padding(.bottom, 8)
+    }
+
+    /// "Zoom in to see the forecast" below forecast zoom (with a jump to the place), or the blocks loading.
+    @ViewBuilder private var forecastStatus: some View {
+        if map.forecast.belowForecastZoom {
+            HStack(spacing: 10) {
+                Text("Zoom in to see the forecast").font(.subheadline.weight(.semibold))
+                if let p = app.place {
+                    Button("Zoom to \(p.name.components(separatedBy: ",")[0])") { map.fly(to: p.lngLat, zoom: 9) }
+                        .buttonStyle(.borderedProminent).controlSize(.small)
+                }
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(.regularMaterial, in: Capsule())
+        } else if map.forecast.loadingCount > 0 {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Loading the forecast…").font(.caption.weight(.semibold))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(.regularMaterial, in: Capsule())
+        } else if let e = map.forecast.lastError {
+            Text("Forecast unavailable — \(e)").font(.caption).padding(.horizontal, 12).padding(.vertical, 6)
+                .background(.regularMaterial, in: Capsule())
+        }
     }
 
     private var pickOverlay: some View {
@@ -154,321 +263,41 @@ struct RoundButton: View {
     }
 }
 
-// MARK: - Playback
-
-/// One clock for the imagery. Phone: a pill (▶/❚❚ + time) that expands into the bar; iPad: always the bar.
-struct PlaybackControl: View {
-    @Environment(MapModel.self) private var map
-    let alwaysExpanded: Bool
-    @State private var now = Date()
-
-    var body: some View {
-        let ticks = map.ticks
-        let expanded = alwaysExpanded || map.barExpanded
-        Group {
-            if ticks.isEmpty {
-                pill { Text(map.background == .radar ? loadingText(map.radar) : loadingText(map.satellite)).font(.subheadline) }
-            } else if expanded {
-                bar(ticks)
-            } else {
-                pill {
-                    playButton
-                    Button { map.barExpanded = true } label: {
-                        Text(label).font(.subheadline.weight(.semibold)).monospacedDigit()
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Shows the timeline")
-                }
-            }
+/// What a forecast cell says when tapped (ports of the click handlers in RainfallLayer, FloodLayer and NowcastLayer).
+@MainActor
+enum CellText {
+    static func describe(layer: String, attributes a: [String: Any], map: MapModel, units u: Units) -> MapModel.Selection.Kind {
+        let num = { (k: String) in (a[k] as? NSNumber)?.doubleValue ?? 0 }
+        switch layer {
+        case MapOverlays.floodLayer:
+            let risk = num("risk")
+            let rel = num("rel")
+            let drain = num("drain")
+            var lines = [
+                "Score \(Int((risk * 100).rounded())) / 100",
+                "\(u.precip(num("rain"))) of rain forecast over \(Int(num("horizon"))) h",
+                "Elevation \(u.height(num("elev"))) (\(rel >= 0 ? "+" : "−")\(u.height(abs(rel))) vs surroundings)",
+                drain >= 0 ? "\(u.distance(drain)) to the nearest mapped stream" : "Drainage distance unavailable here",
+            ]
+            if num("prelim") == 1 { lines.append("Quick rain-only estimate · refining with terrain and streams…") }
+            return .cell(title: "Flood risk: \(FloodModel.label(risk))", lines: lines, source: "Open-Meteo rain + AWS terrain + USGS NHD streams")
+        case MapOverlays.rainLayer:
+            let h = map.rainHour
+            let start = hourKey(map.hourStart)
+            let at = Date(timeIntervalSince1970: Double(h) * 3600)
+            return .cell(title: "Expected rainfall · \(map.rainHorizon) h", lines: [
+                "\(u.precip(num("a\(h)"))) accumulated by \(at.formatted(.dateTime.weekday(.abbreviated).hour().minute()))",
+                "\(u.precip(num("r\(h)")))/h falling at that hour",
+                "\(u.precip(num("a\(start + map.rainHorizon)"))) total over \(map.rainHorizon) h",
+            ], source: "Open-Meteo hourly precipitation")
+        default:
+            let k = map.nowcastFrame
+            let t = map.forecast.nowcastT0.map { $0.addingTimeInterval(Double(k * Nowcast.frameMinutes * 60)) }
+            return .cell(title: "Nowcast · \(t.map { $0.formatted(date: .omitted, time: .shortened) } ?? "")", lines: [
+                "Cloud cover \(Int(num("c\(k)").rounded())) %",
+                "Rain \(u.precip(num("r\(k)")))/h",
+                "The model's hourly cloud and rain, moved along by its wind between hours (in-app estimate)",
+            ], source: "Open-Meteo hourly wind, cloud and precipitation, advected in-app")
         }
-        .padding(.horizontal, 12)
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
-                now = .now
-            }
-        }
-    }
-
-    private func loadingText<T>(_ r: Resource<T>) -> String {
-        r.state == .error ? "\(map.background.title) unavailable — \(r.error ?? "")" : "Loading \(map.background.title.lowercased())…"
-    }
-
-    private var label: String {
-        guard let t = map.shownTime else { return map.background == .radar ? "No radar at this time" : "—" }
-        return Playback.label(t, now: now)
-    }
-
-    private var playButton: some View {
-        Button { map.playing.toggle() } label: {
-            Image(systemName: map.playing ? "pause.fill" : "play.fill").frame(width: 32, height: 32)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(map.playing ? "Pause" : "Play")
-    }
-
-    private func pill<C: View>(@ViewBuilder _ c: () -> C) -> some View {
-        HStack(spacing: 8) { c() }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(.regularMaterial, in: Capsule())
-            .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func bar(_ ticks: [Date]) -> some View {
-        let idx = Double(Playback.nearest(ticks, to: map.shownTime ?? map.playTime ?? ticks.last!) ?? 0)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                playButton
-                Text(label).font(.subheadline.weight(.semibold)).monospacedDigit()
-                if let t = map.shownTime {
-                    Text(t.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if map.playTime != nil {
-                    Button("Live") { map.goLive() }.font(.caption.weight(.semibold))
-                }
-                if !alwaysExpanded {
-                    Button { map.barExpanded = false } label: { Image(systemName: "xmark").font(.caption.weight(.bold)) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Close timeline")
-                }
-            }
-            Slider(value: Binding(get: { idx }, set: { map.scrub(to: Int($0.rounded())) }),
-                   in: 0...Double(max(1, ticks.count - 1)), step: 1)
-                .accessibilityLabel("Time")
-                .accessibilityValue(label)
-                .disabled(ticks.count < 2)
-            ImageryScale(background: map.background, product: map.satProduct, compact: true)
-        }
-        .padding(12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
-    }
-}
-
-/// The colour scale for the imagery that is on (radar: the RainViewer "universal blue" ramp).
-struct ImageryScale: View {
-    let background: MapModel.Background
-    let product: GIBS.Product
-    var compact = false
-
-    static let radarStops: [Color] = ["#88ddff", "#0099ff", "#00ff00", "#ffff00", "#ff9900", "#ff0000", "#ff00ff"].map(Color.init(hex:))
-
-    var body: some View {
-        switch background {
-        case .radar:
-            HStack(spacing: 6) {
-                Text("Radar · light").font(.caption2).foregroundStyle(.secondary)
-                LinearGradient(colors: Self.radarStops, startPoint: .leading, endPoint: .trailing)
-                    .frame(height: compact ? 6 : 10).clipShape(Capsule())
-                Text("heavy / hail").font(.caption2).foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Radar scale: light blue is light rain, red and magenta are heavy rain or hail")
-        case .satellite:
-            Text(product == .geocolor ? "Satellite · GeoColor: true colour by day, IR-tinted clouds at night" : "Satellite · Band 13 IR: brighter = colder, higher cloud tops")
-                .font(.caption2).foregroundStyle(.secondary)
-        case .none:
-            EmptyView()
-        }
-    }
-}
-
-extension Color {
-    init(hex: String) {
-        let v = UInt32(hex.dropFirst(), radix: 16) ?? 0
-        self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
-    }
-}
-
-// MARK: - Tap chip and details
-
-/// The chip for a tapped point: where it is relative to the place, the conditions there, and Details.
-struct PointChip: View {
-    @Environment(AppModel.self) private var app
-    @Environment(MapModel.self) private var map
-
-    var body: some View {
-        if let p = map.selection {
-            HStack(alignment: .center, spacing: 10) {
-                Image(systemName: "mappin.circle.fill").font(.title2).foregroundStyle(.orange).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(PointText.location(p, place: app.place, units: app.units)).font(.caption).foregroundStyle(.secondary)
-                    Text(PointText.headline(map.pointForecast, units: app.units)).font(.subheadline.weight(.semibold)).lineLimit(2)
-                }
-                Spacer(minLength: 4)
-                Button("Details") { map.detailsOpen = true }
-                    .buttonStyle(.bordered).controlSize(.small)
-                    .disabled(map.pointForecast.data == nil)
-                Button { map.clearSelection() } label: { Image(systemName: "xmark").font(.caption.weight(.bold)) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
-            }
-            .padding(12)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
-            .padding(.horizontal, 12)
-        }
-    }
-}
-
-enum PointText {
-    /// "12 mi NE of Des Moines", "at Des Moines", or the coordinates when no place is set.
-    static func location(_ p: LngLat, place: Place?, units: Units) -> String {
-        guard let place else { return String(format: "%.3f, %.3f", p.lat, p.lng) }
-        let name = place.name.components(separatedBy: ",")[0]
-        let d = Geo.haversine(place.lngLat, p)
-        if d < 100 { return "at \(name)" }
-        return "\(units.distance(d)) \(Geo.bearingLabel(from: place.lngLat, to: p)) of \(name)"
-    }
-
-    static func headline(_ r: Resource<PlaceForecast>, units u: Units) -> String {
-        if let c = r.data?.current {
-            let w = WMO.describe(c.code, isDay: c.isDay)
-            return "\(u.temp(c.tempC)) · \(w.label) · wind \(c.windDirDeg.map { compass($0) + " " } ?? "")\(u.speed(c.windMs))"
-        }
-        if let e = r.error { return "Conditions unavailable — \(e)" }
-        return "Loading conditions…"
-    }
-}
-
-/// The details sheet for a tapped point: the next 24 hours there, and "Make this my place".
-struct PointDetails: View {
-    @Environment(AppModel.self) private var app
-    @Environment(MapModel.self) private var map
-    @State private var saving = false
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let p = map.selection, let f = map.pointForecast.data {
-                        Text(PointText.location(p, place: app.place, units: app.units)).foregroundStyle(.secondary)
-                        Text(PointText.headline(map.pointForecast, units: app.units)).font(.title3.weight(.semibold))
-                        let rain = f.hourly.prefix(24).reduce(0) { $0 + ($1.precipMm ?? 0) }
-                        Text("Rain next 24 h: \(app.units.precip(rain))").font(.subheadline)
-                        HourStrip(forecast: f, hours: 24, units: app.units)
-                        Text(String(format: "%.4f, %.4f", p.lat, p.lng)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                        Text("Forecast model (Open-Meteo) · updated \(TimeText.ago(map.pointForecast.freshness?.fetchedAt))")
-                            .font(.caption2).foregroundStyle(.secondary)
-                        Button {
-                            saving = true
-                            Task {
-                                await app.confirmMapPick(p)
-                                saving = false
-                                map.clearSelection()
-                            }
-                        } label: {
-                            Label(saving ? "Setting…" : "Make this my place", systemImage: "mappin.and.ellipse")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(saving)
-                    }
-                }
-                .padding()
-            }
-            .navigationTitle("This point")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { map.detailsOpen = false } } }
-        }
-    }
-}
-
-/// A compact hour strip (shared by the point details sheet).
-struct HourStrip: View {
-    let forecast: PlaceForecast
-    let hours: Int
-    let units: Units
-
-    var body: some View {
-        let tz = forecast.timeZone
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
-                ForEach(Array(forecast.hourly.prefix(hours).enumerated()), id: \.element.time) { i, h in
-                    // The "Now" card is the headline's own reading, as on the Now screen.
-                    let cur = i == 0 ? forecast.current : nil
-                    let w = cur.map { WMO.describe($0.code, isDay: $0.isDay) } ?? WMO.describe(h.code, isDay: h.isDay)
-                    VStack(spacing: 6) {
-                        Text(i == 0 ? "Now" : h.time.formatted(Date.FormatStyle(timeZone: tz).hour())).font(.caption).foregroundStyle(.secondary)
-                        WeatherIcon(code: w).font(.title3).frame(height: 24)
-                        Text(units.tempShort(cur?.tempC ?? h.tempC)).font(.subheadline.weight(.semibold))
-                        Text(h.precipProb.map { "\(Int($0.rounded())) %" } ?? " ").font(.caption2).foregroundStyle(.blue)
-                    }
-                    .frame(minWidth: 44)
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Layer menu
-
-/// Background imagery (one at a time), satellite product, shaded relief, the legend for what is on, and credits.
-struct LayerMenu: View {
-    @Environment(MapModel.self) private var map
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        @Bindable var map = map
-        NavigationStack {
-            Form {
-                Section("Background") {
-                    Picker("Background", selection: $map.background) {
-                        ForEach(MapModel.Background.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    if map.background == .satellite {
-                        Picker("Satellite image", selection: $map.satProduct) {
-                            Text("GeoColor").tag(GIBS.Product.geocolor)
-                            Text("Infrared").tag(GIBS.Product.ir)
-                        }
-                    }
-                    if map.background != .none {
-                        ImageryScale(background: map.background, product: map.satProduct)
-                        freshness
-                    }
-                }
-                Section {
-                    Toggle("Terrain (shaded relief, tilted view)", isOn: $map.terrain)
-                } footer: {
-                    Text("Relief from AWS Terrain Tiles. The iOS map engine shades the terrain and tilts the view; it does not raise it in 3D.")
-                }
-                Section {
-                    Text("Rainfall forecast, flood risk, wind & cloud, river gauges and station observations come to the map in the next phase.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Section("Map credits") {
-                    Link("Basemap: OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors", destination: URL(string: "https://openfreemap.org")!)
-                    Link("Radar: RainViewer", destination: RainViewer.sourceURL)
-                    Link("Satellite: NASA GIBS / NOAA GOES", destination: GIBS.sourceURL)
-                    Link("Terrain: AWS Terrain Tiles", destination: URL(string: "https://registry.opendata.aws/terrain-tiles/")!)
-                }
-                .font(.footnote)
-            }
-            .navigationTitle("Map layers")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-    }
-
-    @ViewBuilder private var freshness: some View {
-        switch map.background {
-        case .radar:
-            sourceLine(map.radar, "RainViewer", newest: map.radar.data?.frames.last { $0.kind == .past }?.time)
-        case .satellite:
-            sourceLine(map.satellite, map.satellite.data?.layer.label ?? "NASA GIBS", newest: map.satellite.data?.times.last)
-        case .none:
-            EmptyView()
-        }
-    }
-
-    private func sourceLine<T>(_ r: Resource<T>, _ name: String, newest: Date?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(name) · newest frame \(newest.map { TimeText.ago($0) } ?? "—") · checked \(TimeText.ago(r.freshness?.fetchedAt))")
-            if let e = r.error { Text("Last refresh failed: \(e)").foregroundStyle(.red) }
-        }
-        .font(.caption).foregroundStyle(.secondary)
     }
 }
