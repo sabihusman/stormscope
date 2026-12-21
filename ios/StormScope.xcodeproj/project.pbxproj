@@ -39,6 +39,7 @@
 		562295BE269B2DA689C5147E /* AppColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColors.swift; sourceTree = "<group>"; };
 		67A18366823F8023884F1434 /* TripModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripModel.swift; sourceTree = "<group>"; };
 		6B28558802CA3FB20D20F9F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		82BD134B23681E9AD8A2D81B /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		84AA183A85C5C8A0A432AEDA /* StormScopeKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StormScopeKit; path = StormScopeKit; sourceTree = SOURCE_ROOT; };
 		858EEB678B68D537C829CD46 /* EclipseSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EclipseSwitch.swift; sourceTree = "<group>"; };
 		91B9362C6C133A0F655C5560 /* StormScopeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StormScopeApp.swift; sourceTree = "<group>"; };
@@ -51,7 +52,6 @@
 		DA7C6D754570AE5C438B02D2 /* StormScope.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = StormScope.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowScreen.swift; sourceTree = "<group>"; };
 		F65403BFE8CD254F0B121087 /* MoreScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreScreen.swift; sourceTree = "<group>"; };
-		"TEMP_4F348CD1-7F09-414F-B13E-36A5E64A234F" /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -116,9 +116,18 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		5D17F491A1855F49AB971EC2 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				82BD134B23681E9AD8A2D81B /* Signing.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
 		6195A39C8C66B237E64A7D9C = {
 			isa = PBXGroup;
 			children = (
+				5D17F491A1855F49AB971EC2 /* Config */,
 				C68610222ABB1D6B41E31416 /* Packages */,
 				C28540D7D93F19DBD999DBE9 /* StormScope */,
 				573E4CB69832971F1617C181 /* Products */,
@@ -164,14 +173,6 @@
 				84AA183A85C5C8A0A432AEDA /* StormScopeKit */,
 			);
 			name = Packages;
-			sourceTree = "<group>";
-		};
-		"TEMP_B756D83A-9A7E-40AC-A488-74CF6BB1616C" /* ios */ = {
-			isa = PBXGroup;
-			children = (
-				"TEMP_4F348CD1-7F09-414F-B13E-36A5E64A234F" /* Signing.xcconfig */,
-			);
-			path = ios;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -341,7 +342,7 @@
 		};
 		4E200151D478C41C8BEB7C65 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_4F348CD1-7F09-414F-B13E-36A5E64A234F" /* Signing.xcconfig */;
+			baseConfigurationReference = 82BD134B23681E9AD8A2D81B /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -359,7 +360,7 @@
 		};
 		7105C416C020574FBBB95BFD /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = "TEMP_4F348CD1-7F09-414F-B13E-36A5E64A234F" /* Signing.xcconfig */;
+			baseConfigurationReference = 82BD134B23681E9AD8A2D81B /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
