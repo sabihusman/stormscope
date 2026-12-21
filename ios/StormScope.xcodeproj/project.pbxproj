@@ -1,0 +1,435 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0D40D42AF308447FC71F1D67 /* StormScopeKit in Frameworks */ = {isa = PBXBuildFile; productRef = F5B7C64557F9C54B6A63A723 /* StormScopeKit */; };
+		10A2A483E753B7A5ABF352FC /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 0AF51CA023890BC4F8327DA4 /* MapLibre */; };
+		2774A3D29555A38A2761D0C9 /* MapScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE300372D2142E858EFC132F /* MapScreen.swift */; };
+		3156751BE41E5AE867F0EAC0 /* MoreScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65403BFE8CD254F0B121087 /* MoreScreen.swift */; };
+		39A3E5E8555E76E38323211A /* StormScopeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91B9362C6C133A0F655C5560 /* StormScopeApp.swift */; };
+		5DFCE4449F494B77973141C5 /* NowScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */; };
+		7654D1ABA47FE95245AA385D /* PlacePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C6749221FCE949E662B7C9 /* PlacePicker.swift */; };
+		7DC7D1F8C28F4C3E431CFD89 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161E75420ECB5A57248E2D10 /* AppModel.swift */; };
+		BA45A8777AAFE3F34047B125 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6B28558802CA3FB20D20F9F2 /* Assets.xcassets */; };
+		BC1BD689E800790B8D6BD2F8 /* WeatherMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADE42B6C0EE0063C4CF81F6B /* WeatherMapView.swift */; };
+		CA555B88F5F8E30DC93F7B39 /* LocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1798B3E11F6F7EDAEC66BED8 /* LocationService.swift */; };
+		CA6ADC9702BB65C01041C8D7 /* MapModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058FFEF5BC3FF1BEF9C69E1B /* MapModel.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		058FFEF5BC3FF1BEF9C69E1B /* MapModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapModel.swift; sourceTree = "<group>"; };
+		161E75420ECB5A57248E2D10 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		1798B3E11F6F7EDAEC66BED8 /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationService.swift; sourceTree = "<group>"; };
+		6B28558802CA3FB20D20F9F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		84AA183A85C5C8A0A432AEDA /* StormScopeKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StormScopeKit; path = StormScopeKit; sourceTree = SOURCE_ROOT; };
+		91B9362C6C133A0F655C5560 /* StormScopeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StormScopeApp.swift; sourceTree = "<group>"; };
+		96C6749221FCE949E662B7C9 /* PlacePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacePicker.swift; sourceTree = "<group>"; };
+		ADE42B6C0EE0063C4CF81F6B /* WeatherMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherMapView.swift; sourceTree = "<group>"; };
+		AE300372D2142E858EFC132F /* MapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapScreen.swift; sourceTree = "<group>"; };
+		D5E7C2C7D23772C1DDB8B2C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		DA7C6D754570AE5C438B02D2 /* StormScope.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = StormScope.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowScreen.swift; sourceTree = "<group>"; };
+		F65403BFE8CD254F0B121087 /* MoreScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoreScreen.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		1B48E0B25B28C55F9167F3EE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0D40D42AF308447FC71F1D67 /* StormScopeKit in Frameworks */,
+				10A2A483E753B7A5ABF352FC /* MapLibre in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		43A6AA266E81946CCC03D67D /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				6B28558802CA3FB20D20F9F2 /* Assets.xcassets */,
+				D5E7C2C7D23772C1DDB8B2C4 /* Info.plist */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		55E6E9005CAA31E212C5ABF7 /* Map */ = {
+			isa = PBXGroup;
+			children = (
+				058FFEF5BC3FF1BEF9C69E1B /* MapModel.swift */,
+				AE300372D2142E858EFC132F /* MapScreen.swift */,
+				ADE42B6C0EE0063C4CF81F6B /* WeatherMapView.swift */,
+			);
+			path = Map;
+			sourceTree = "<group>";
+		};
+		573E4CB69832971F1617C181 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DA7C6D754570AE5C438B02D2 /* StormScope.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5A1E0C2551924729EB700BE9 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				161E75420ECB5A57248E2D10 /* AppModel.swift */,
+				1798B3E11F6F7EDAEC66BED8 /* LocationService.swift */,
+				91B9362C6C133A0F655C5560 /* StormScopeApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		6195A39C8C66B237E64A7D9C = {
+			isa = PBXGroup;
+			children = (
+				C68610222ABB1D6B41E31416 /* Packages */,
+				C28540D7D93F19DBD999DBE9 /* StormScope */,
+				573E4CB69832971F1617C181 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		730A1D44096C139AD1FD97A2 /* Screens */ = {
+			isa = PBXGroup;
+			children = (
+				F65403BFE8CD254F0B121087 /* MoreScreen.swift */,
+				DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */,
+				96C6749221FCE949E662B7C9 /* PlacePicker.swift */,
+			);
+			path = Screens;
+			sourceTree = "<group>";
+		};
+		C28540D7D93F19DBD999DBE9 /* StormScope */ = {
+			isa = PBXGroup;
+			children = (
+				5A1E0C2551924729EB700BE9 /* App */,
+				55E6E9005CAA31E212C5ABF7 /* Map */,
+				43A6AA266E81946CCC03D67D /* Resources */,
+				730A1D44096C139AD1FD97A2 /* Screens */,
+			);
+			path = StormScope;
+			sourceTree = "<group>";
+		};
+		C68610222ABB1D6B41E31416 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				84AA183A85C5C8A0A432AEDA /* StormScopeKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		CD94E6B4234BEB5A1E06B3BA /* StormScope */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EB05876319340DFB6EF2E659 /* Build configuration list for PBXNativeTarget "StormScope" */;
+			buildPhases = (
+				C3ACBCBA19C54B7ACBF877EC /* Sources */,
+				CEA4184F7ED9F3457F54CA29 /* Resources */,
+				1B48E0B25B28C55F9167F3EE /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = StormScope;
+			packageProductDependencies = (
+				F5B7C64557F9C54B6A63A723 /* StormScopeKit */,
+				0AF51CA023890BC4F8327DA4 /* MapLibre */,
+			);
+			productName = StormScope;
+			productReference = DA7C6D754570AE5C438B02D2 /* StormScope.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		9A483344E2546925470DAC9C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					CD94E6B4234BEB5A1E06B3BA = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 51FDC51035811E5750E214AF /* Build configuration list for PBXProject "StormScope" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 6195A39C8C66B237E64A7D9C;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5E40FA58706849FEECFEFF42 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */,
+				6B58ABB133A0B9043C99A89C /* XCLocalSwiftPackageReference "StormScopeKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 573E4CB69832971F1617C181 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				CD94E6B4234BEB5A1E06B3BA /* StormScope */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CEA4184F7ED9F3457F54CA29 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA45A8777AAFE3F34047B125 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C3ACBCBA19C54B7ACBF877EC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7DC7D1F8C28F4C3E431CFD89 /* AppModel.swift in Sources */,
+				CA555B88F5F8E30DC93F7B39 /* LocationService.swift in Sources */,
+				CA6ADC9702BB65C01041C8D7 /* MapModel.swift in Sources */,
+				2774A3D29555A38A2761D0C9 /* MapScreen.swift in Sources */,
+				3156751BE41E5AE867F0EAC0 /* MoreScreen.swift in Sources */,
+				5DFCE4449F494B77973141C5 /* NowScreen.swift in Sources */,
+				7654D1ABA47FE95245AA385D /* PlacePicker.swift in Sources */,
+				39A3E5E8555E76E38323211A /* StormScopeApp.swift in Sources */,
+				BC1BD689E800790B8D6BD2F8 /* WeatherMapView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0E08B677CFE9EA8C0CC6F133 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		4E200151D478C41C8BEB7C65 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = StormScope/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.stormscope.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7105C416C020574FBBB95BFD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = StormScope/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.stormscope.ios;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		FA1F4CCEEF0B2931EB66DB9F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		51FDC51035811E5750E214AF /* Build configuration list for PBXProject "StormScope" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0E08B677CFE9EA8C0CC6F133 /* Debug */,
+				FA1F4CCEEF0B2931EB66DB9F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EB05876319340DFB6EF2E659 /* Build configuration list for PBXNativeTarget "StormScope" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E200151D478C41C8BEB7C65 /* Debug */,
+				7105C416C020574FBBB95BFD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		6B58ABB133A0B9043C99A89C /* XCLocalSwiftPackageReference "StormScopeKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = StormScopeKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5E40FA58706849FEECFEFF42 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/maplibre/maplibre-gl-native-distribution";
+			requirement = {
+				kind = exactVersion;
+				version = 6.31.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0AF51CA023890BC4F8327DA4 /* MapLibre */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5E40FA58706849FEECFEFF42 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */;
+			productName = MapLibre;
+		};
+		F5B7C64557F9C54B6A63A723 /* StormScopeKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = StormScopeKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 9A483344E2546925470DAC9C /* Project object */;
+}
