@@ -1,0 +1,41 @@
+name: StormScope
+options:
+  bundleIdPrefix: app.stormscope
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  StormScopeKit:
+    path: StormScopeKit
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    exactVersion: "6.31.0"
+targets:
+  StormScope:
+    type: application
+    platform: iOS
+    sources: [StormScope]
+    dependencies:
+      - package: StormScopeKit
+      - package: MapLibre
+    info:
+      path: StormScope/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: StormScope
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSLocationWhenInUseUsageDescription: StormScope uses your location to show the weather, alerts and radar where you are. It is not stored on any server.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.stormscope.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
