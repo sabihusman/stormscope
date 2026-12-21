@@ -14,6 +14,7 @@
 		3156751BE41E5AE867F0EAC0 /* MoreScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65403BFE8CD254F0B121087 /* MoreScreen.swift */; };
 		39A3E5E8555E76E38323211A /* StormScopeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91B9362C6C133A0F655C5560 /* StormScopeApp.swift */; };
 		5DFCE4449F494B77973141C5 /* NowScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */; };
+		655C63272AD9101E86948710 /* TripScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18047CCB7A004C5855C3C67A /* TripScreen.swift */; };
 		7654D1ABA47FE95245AA385D /* PlacePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C6749221FCE949E662B7C9 /* PlacePicker.swift */; };
 		7DC7D1F8C28F4C3E431CFD89 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161E75420ECB5A57248E2D10 /* AppModel.swift */; };
 		926F6F68C57B1D3079C2C32C /* MapPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D308DAA08E0C436E692D742 /* MapPanels.swift */; };
@@ -25,6 +26,7 @@
 		CA6ADC9702BB65C01041C8D7 /* MapModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058FFEF5BC3FF1BEF9C69E1B /* MapModel.swift */; };
 		D0EEC6083095CD8BDC281949 /* NowTiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = C717CD0F97C88D45124A7541 /* NowTiles.swift */; };
 		E3FD47D864B620B20A282EF7 /* MapOverlays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03634854FEC7BD50EB852457 /* MapOverlays.swift */; };
+		F407DB867B8522511421DE2C /* TripModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67A18366823F8023884F1434 /* TripModel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -32,9 +34,12 @@
 		058FFEF5BC3FF1BEF9C69E1B /* MapModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapModel.swift; sourceTree = "<group>"; };
 		161E75420ECB5A57248E2D10 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		1798B3E11F6F7EDAEC66BED8 /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationService.swift; sourceTree = "<group>"; };
+		18047CCB7A004C5855C3C67A /* TripScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripScreen.swift; sourceTree = "<group>"; };
 		4B00D2B1C65213D857B7C81A /* ForecastController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForecastController.swift; sourceTree = "<group>"; };
 		562295BE269B2DA689C5147E /* AppColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColors.swift; sourceTree = "<group>"; };
+		67A18366823F8023884F1434 /* TripModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripModel.swift; sourceTree = "<group>"; };
 		6B28558802CA3FB20D20F9F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		82BD134B23681E9AD8A2D81B /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		84AA183A85C5C8A0A432AEDA /* StormScopeKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StormScopeKit; path = StormScopeKit; sourceTree = SOURCE_ROOT; };
 		858EEB678B68D537C829CD46 /* EclipseSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EclipseSwitch.swift; sourceTree = "<group>"; };
 		91B9362C6C133A0F655C5560 /* StormScopeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StormScopeApp.swift; sourceTree = "<group>"; };
@@ -111,9 +116,18 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		5D17F491A1855F49AB971EC2 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				82BD134B23681E9AD8A2D81B /* Signing.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
 		6195A39C8C66B237E64A7D9C = {
 			isa = PBXGroup;
 			children = (
+				5D17F491A1855F49AB971EC2 /* Config */,
 				C68610222ABB1D6B41E31416 /* Packages */,
 				C28540D7D93F19DBD999DBE9 /* StormScope */,
 				573E4CB69832971F1617C181 /* Products */,
@@ -131,6 +145,15 @@
 			path = Screens;
 			sourceTree = "<group>";
 		};
+		951D2F10F199D76627271C60 /* Trip */ = {
+			isa = PBXGroup;
+			children = (
+				67A18366823F8023884F1434 /* TripModel.swift */,
+				18047CCB7A004C5855C3C67A /* TripScreen.swift */,
+			);
+			path = Trip;
+			sourceTree = "<group>";
+		};
 		C28540D7D93F19DBD999DBE9 /* StormScope */ = {
 			isa = PBXGroup;
 			children = (
@@ -139,6 +162,7 @@
 				43A6AA266E81946CCC03D67D /* Resources */,
 				730A1D44096C139AD1FD97A2 /* Screens */,
 				150C7F1D57A0FB2D43284499 /* Theme */,
+				951D2F10F199D76627271C60 /* Trip */,
 			);
 			path = StormScope;
 			sourceTree = "<group>";
@@ -242,6 +266,8 @@
 				D0EEC6083095CD8BDC281949 /* NowTiles.swift in Sources */,
 				7654D1ABA47FE95245AA385D /* PlacePicker.swift in Sources */,
 				39A3E5E8555E76E38323211A /* StormScopeApp.swift in Sources */,
+				F407DB867B8522511421DE2C /* TripModel.swift in Sources */,
+				655C63272AD9101E86948710 /* TripScreen.swift in Sources */,
 				BC1BD689E800790B8D6BD2F8 /* WeatherMapView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -316,18 +342,17 @@
 		};
 		4E200151D478C41C8BEB7C65 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 82BD134B23681E9AD8A2D81B /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = StormScope/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.stormscope.ios;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -335,18 +360,17 @@
 		};
 		7105C416C020574FBBB95BFD /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 82BD134B23681E9AD8A2D81B /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = StormScope/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = app.stormscope.ios;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

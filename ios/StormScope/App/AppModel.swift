@@ -14,6 +14,11 @@ final class AppModel {
     var pickerOpen = false
     /// "Pick a point on the map": the Map tab shows a crosshair and "Use this point".
     var pickingOnMap = false
+    /// What the crosshair picks: the place, or the trip's destination.
+    enum PickTarget { case place, destination }
+    private(set) var pickTarget = PickTarget.place
+    /// The trip from the place (the Trip tab).
+    let trip = TripModel()
 
     var conditions = Resource<PlaceForecast>()
     var alerts = Resource<AlertsData>()
@@ -44,6 +49,7 @@ final class AppModel {
         place = Self.read(Place.self, Keys.place)
         // First run: no place yet, so the picker is the first screen.
         pickerOpen = place == nil
+        trip.placeChanged(place?.lngLat)
         if place != nil { reload() }
         startTimers()
     }
@@ -70,11 +76,34 @@ final class AppModel {
     func startMapPick() {
         pickerOpen = false
         tab = .map
+        pickTarget = .place
         pickingOnMap = true
+    }
+
+    /// From the Trip tab: pick the destination on the map.
+    func startDestinationPick() {
+        tab = .map
+        pickTarget = .destination
+        pickingOnMap = true
+    }
+
+    /// "Use this point": the place, or the trip's destination.
+    func confirmPick(_ ll: LngLat) async {
+        guard pickTarget == .destination else { return await confirmMapPick(ll) }
+        let name = await Geocode.reverse(ll) ?? String(format: "%.3f, %.3f", ll.lat, ll.lng)
+        trip.setDestination(Place(name: name, lngLat: ll, source: .map), from: place?.lngLat)
+        pickingOnMap = false
+        pickTarget = .place
+        tab = .trip
     }
 
     func cancelMapPick() {
         pickingOnMap = false
+        if pickTarget == .destination {
+            pickTarget = .place
+            tab = .trip
+            return
+        }
         // Every path ends with a place: with none yet, back to the picker.
         if place == nil { pickerOpen = true }
     }
@@ -92,6 +121,7 @@ final class AppModel {
         defaults.removeObject(forKey: Keys.place)
         defaults.removeObject(forKey: Keys.recent)
         recentPlaces = []
+        trip.clear()
         place = nil
         conditions = Resource()
         alerts = Resource()
@@ -102,6 +132,7 @@ final class AppModel {
     private func placeChanged(from old: Place?) {
         guard place != old else { return }
         if let place { write(place, Keys.place) }
+        trip.placeChanged(place?.lngLat)
         // A different place: drop the old place's data so no card shows another place's numbers.
         conditions = Resource()
         alerts = Resource()

@@ -2,3 +2,4 @@
 *.xcodeproj/project.xcworkspace/xcuserdata/
 .build/
 build/
+Local.xcconfig

@@ -126,6 +126,21 @@ final class MapModel {
         var nonce: Int
     }
     private(set) var camera: CameraRequest?
+
+    struct BoundsRequest: Equatable {
+        var bounds: BBox
+        var nonce: Int
+    }
+    /// Fit a box into view (a new trip route).
+    private(set) var fit: BoundsRequest?
+
+    func fit(_ b: BBox) {
+        fit = BoundsRequest(bounds: b, nonce: (fit?.nonce ?? 0) + 1)
+    }
+
+    /// The trip route version last fitted into view: a route that lands while the Map tab is hidden is fitted when
+    /// the map appears.
+    var fittedRoute = 0
     /// The map's current centre, provided by the map view (for "pick a point on the map").
     var centerProvider: (() -> LngLat?)?
     /// Longitude the satellite side (GOES East/West) was chosen for.
