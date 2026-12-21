@@ -78,7 +78,9 @@ struct SourcesPage: View {
         let blocks = Array(map.forecast.blocks.values)
         let ready = blocks.filter { $0.grid.data != nil }
         let newest = ready.compactMap(\.grid.freshness?.fetchedAt).max()
-        out.append(Row(name: "Forecast blocks (rain / cloud / wind / flood)", state: blocks.contains { $0.grid.state == .loading } ? .loading : (ready.isEmpty ? .idle : .ready),
+        let blocksState: LoadState
+        if blocks.contains(where: { $0.grid.state == .loading }) { blocksState = .loading } else if ready.isEmpty { blocksState = .idle } else { blocksState = .ready }
+        out.append(Row(name: "Forecast blocks (rain / cloud / wind / flood)", state: blocksState,
                        stale: false,
                        freshness: newest.map { Freshness(fetchedAt: $0, source: "Open-Meteo (\(ready.count)/\(blocks.count) blocks)", sourceURL: OpenMeteo.sourceURL) },
                        error: blocks.compactMap(\.grid.error).first, cadence: "every 30 min while shown",

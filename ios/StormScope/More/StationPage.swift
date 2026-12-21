@@ -91,7 +91,7 @@ struct StationPage: View {
     /// "12 mph, gusts 20 mph from NW", or "Calm" (port of windLabel in src/lib/wind.ts).
     private func wind(_ o: StationObs, _ u: Units) -> String {
         guard let s = o.windSpeedMs else { return "—" }
-        if s < 0.3 && !((o.windGustMs ?? 0) > 1) { return "Calm" }
+        if s < 0.3 && (o.windGustMs ?? 0) <= 1 { return "Calm" }
         let gust = o.windGustMs.flatMap { $0 > s ? ", gusts \(u.speed($0))" : nil } ?? ""
         return "\(u.speed(s))\(gust)\(o.windDirDeg.map { " from \(compass($0))" } ?? "")"
     }
