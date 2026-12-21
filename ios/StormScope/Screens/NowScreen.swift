@@ -5,17 +5,28 @@ import StormScopeKit
 struct NowScreen: View {
     @Environment(AppModel.self) private var model
 
+    private var hasActiveAlerts: Bool { !(model.alerts.data?.alerts.isEmpty ?? true) }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     PlaceRow()
                     if model.place != nil {
-                        AlertsCard()
-                        SummaryLine()
+                        // Active alerts stay first; the calm status lines ("No active NWS alerts", "All clear")
+                        // sit below the forecast cards.
+                        if hasActiveAlerts {
+                            AlertsCard()
+                            SummaryLine()
+                        }
                         ConditionsCard()
                         HourlyCard()
                         DailyCard()
+                        if !hasActiveAlerts {
+                            AlertsCard()
+                            SummaryLine()
+                        }
+                        NowTiles()
                         if let line = model.checkedLine {
                             Text(line).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .center)
                         }
@@ -277,6 +288,7 @@ struct ConditionsCard: View {
 
 struct HourlyCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(MapModel.self) private var map
     @AppStorage("stormscope.hourlySpan") private var span = 12
 
     var body: some View {
@@ -292,8 +304,20 @@ struct HourlyCard: View {
             if let f = model.conditions.data {
                 strip(f)
                 let rain = f.hourly.prefix(span).reduce(0) { $0 + ($1.precipMm ?? 0) }
-                (Text("Rain next \(span) h: ") + Text(model.units.precip(rain)).bold())
-                    .font(.subheadline).foregroundStyle(.secondary)
+                // Plays the rain over the same span on the Map's timeline.
+                Button {
+                    map.playRain(hours: span)
+                    model.tab = .map
+                } label: {
+                    HStack {
+                        (Text("Rain next \(span) h: ") + Text(model.units.precip(rain)).bold()).foregroundStyle(.secondary)
+                        Spacer()
+                        Text("Play on map").foregroundStyle(.tint)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tint)
+                    }
+                    .font(.subheadline)
+                }
+                .buttonStyle(.plain)
             } else {
                 Text("Loading the hourly forecast…").font(.caption).foregroundStyle(.secondary)
             }

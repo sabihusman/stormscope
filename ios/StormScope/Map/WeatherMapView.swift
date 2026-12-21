@@ -19,6 +19,21 @@ struct MapContent: Equatable {
     var placeName: String?
     var selection: LngLat?
     var camera: MapModel.CameraRequest?
+    var overlay: MapModel.Overlay = .none
+    /// The forecast blocks' data version: the overlay's sources are rebuilt when it changes.
+    var forecastVersion = 0
+    var rainHour = 0
+    var nowcastFrame = 0
+    var points = MapOverlays.Points()
+}
+
+/// What a tap hit: a point layer's feature, a forecast cell (with its attributes), or empty map.
+enum MapTap {
+    case gauge(String, LngLat)
+    case monitor(String, LngLat)
+    case station(LngLat)
+    case cell(layer: String, attributes: [String: Any], at: LngLat)
+    case point(LngLat)
 }
 
 /// MLNMapView with the OpenFreeMap basemap (the web app's style), shaded relief, radar and satellite frames.
@@ -27,8 +42,11 @@ struct WeatherMapView: UIViewRepresentable {
     static let terrainTiles = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 
     var content: MapContent
+    var forecast: ForecastController
     var reduceMotion: Bool
-    var onTap: (LngLat) -> Void
+    var onTap: (MapTap) -> Void
+    /// The camera settled: visible bounds, zoom, centre.
+    var onRegion: (BBox, Double, LngLat) -> Void
     var onReady: (@escaping () -> LngLat?) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -64,6 +82,8 @@ struct WeatherMapView: UIViewRepresentable {
     func updateUIView(_: MLNMapView, context: Context) {
         let c = context.coordinator
         c.onTap = onTap
+        c.onRegion = onRegion
+        c.forecast = forecast
         c.reduceMotion = reduceMotion
         c.apply(content)
     }
@@ -71,7 +91,10 @@ struct WeatherMapView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject {
         weak var map: MLNMapView?
-        var onTap: ((LngLat) -> Void)?
+        var onTap: ((MapTap) -> Void)?
+        var onRegion: ((BBox, Double, LngLat) -> Void)?
+        weak var forecast: ForecastController?
+        private var overlays: MapOverlays?
         var reduceMotion = false
         private var style: MLNStyle?
         private var pending: MapContent?
@@ -87,10 +110,34 @@ struct WeatherMapView: UIViewRepresentable {
         private static let placeClear = "place-clear"
         private var placeClearSource: MLNShapeSource?
 
+        /// A tap picks a point feature within a fingertip (44 pt square), else a forecast cell under the finger, else the map.
         @objc func tapped(_ g: UITapGestureRecognizer) {
             guard let map else { return }
-            let c = map.convert(g.location(in: map), toCoordinateFrom: map)
-            onTap?(LngLat(lng: c.longitude, lat: c.latitude))
+            let pt = g.location(in: map)
+            let c = map.convert(pt, toCoordinateFrom: map)
+            let at = LngLat(lng: c.longitude, lat: c.latitude)
+            let box = CGRect(x: pt.x - 22, y: pt.y - 22, width: 44, height: 44)
+            for f in map.visibleFeatures(in: box, styleLayerIdentifiers: MapOverlays.pointLayers) {
+                let ll = LngLat(lng: f.coordinate.longitude, lat: f.coordinate.latitude)
+                let id = f.attribute(forKey: "id") as? String ?? ""
+                if f.attribute(forKey: "rank") != nil { return onTap?(.gauge(id, ll)) ?? () }
+                if f.attribute(forKey: "cat") != nil { return onTap?(.monitor(id, ll)) ?? () }
+                if f.attribute(forKey: "label") != nil { return onTap?(.station(ll)) ?? () }
+            }
+            for id in [MapOverlays.floodLayer, MapOverlays.rainLayer, MapOverlays.nowRainLayer] {
+                if let f = map.visibleFeatures(at: pt, styleLayerIdentifiers: [id]).first {
+                    return onTap?(.cell(layer: id, attributes: f.attributes, at: at)) ?? ()
+                }
+            }
+            onTap?(.point(at))
+        }
+
+        func regionChanged() {
+            guard let map else { return }
+            let b = map.visibleCoordinateBounds
+            let c = map.centerCoordinate
+            onRegion?(BBox(west: b.sw.longitude, south: b.sw.latitude, east: b.ne.longitude, north: b.ne.latitude),
+                      map.zoomLevel, LngLat(lng: c.longitude, lat: c.latitude))
         }
 
         func styleLoaded(_ style: MLNStyle) {
@@ -109,9 +156,16 @@ struct WeatherMapView: UIViewRepresentable {
             satA.backgroundOpacity = NSExpression(forConstantValue: 0)
             let radarA = MLNBackgroundStyleLayer(identifier: Self.radarAnchor)
             radarA.backgroundOpacity = NSExpression(forConstantValue: 0)
-            for layer in [hill, satA, radarA] as [MLNStyleLayer] {
+            // Then the forecast overlay, the air-quality discs and the point layers, still under the labels.
+            let anchors = ["overlay-anchor", "disc-anchor", "point-anchor"].map { id -> MLNBackgroundStyleLayer in
+                let a = MLNBackgroundStyleLayer(identifier: id)
+                a.backgroundOpacity = NSExpression(forConstantValue: 0)
+                return a
+            }
+            for layer in [hill, satA, radarA] + anchors as [MLNStyleLayer] {
                 if let firstSymbol { style.insertLayer(layer, below: firstSymbol) } else { style.addLayer(layer) }
             }
+            overlays = MapOverlays(style: style, overlayAnchor: anchors[0], discAnchor: anchors[1], pointAnchor: anchors[2])
             // Keep basemap labels out from under the place dot (port of clearLabelsUnder): an invisible icon at the place,
             // on top of the style, that label placement treats as taken. A town's own label otherwise sits on its dot.
             let w = 150.0
@@ -155,6 +209,8 @@ struct WeatherMapView: UIViewRepresentable {
                 cam.pitch = c.terrain ? 60 : 0
                 map.setCamera(cam, withDuration: reduceMotion ? 0 : 0.8, animationTimingFunction: nil)
             }
+            if let forecast { overlays?.syncForecast(c.overlay, version: c.forecastVersion, forecast: forecast, rainHour: c.rainHour, nowcastFrame: c.nowcastFrame) }
+            overlays?.syncPoints(c.points)
             if c.place != old.place || c.placeName != old.placeName { syncPlace(map, c) }
             if c.selection != old.selection { syncSelection(map, c.selection) }
             if let cam = c.camera, cam != old.camera {
@@ -269,6 +325,11 @@ final class SelectionAnnotation: MLNPointAnnotation {}
 extension WeatherMapView.Coordinator: @preconcurrency MLNMapViewDelegate {
     func mapView(_: MLNMapView, didFinishLoading style: MLNStyle) {
         styleLoaded(style)
+        regionChanged()
+    }
+
+    func mapView(_: MLNMapView, regionDidChangeAnimated _: Bool) {
+        regionChanged()
     }
 
     func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
