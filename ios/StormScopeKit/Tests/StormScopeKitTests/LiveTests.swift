@@ -106,3 +106,18 @@ struct LiveTripTests {
         #expect(!stations.isEmpty)
     }
 }
+
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["STORMSCOPE_LIVE"] == "1"))
+struct LivePhase6Tests {
+    @Test func fullGaugeList() async throws {
+        let dsm = LngLat(lng: -93.6091, lat: 41.6005)
+        let list = try await Rivers.full(near: dsm)
+        let (current, stale) = Rivers.split(list.gauges)
+        let usgsOnly = list.gauges.filter { $0.lid == nil }
+        print("LIVE rivers", list.source, "·", list.gauges.count, "gauges,", current.count, "current,", stale.count, "stale,", usgsOnly.count, "USGS-only,",
+              list.gauges.filter { $0.sources.count == 2 }.count, "merged")
+        for g in list.gauges.prefix(6) { print("  ", g.name, g.sources, g.risk, NWPS.describe(g, units: .imperial).joined(separator: " | ")) }
+        #expect(!list.gauges.isEmpty)
+        #expect(usgsOnly.allSatisfy { $0.name != $0.id } || usgsOnly.isEmpty)
+    }
+}

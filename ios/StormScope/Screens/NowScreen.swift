@@ -92,6 +92,7 @@ struct AppHeader: View {
             Spacer(minLength: 4)
             Button("Change") { model.pickerOpen = true }
                 .buttonStyle(.bordered).controlSize(.small)
+                .accessibilityLabel("Change place")
             EclipseSwitch(eclipse: eclipse)
         }
         .padding(.leading, 16)
@@ -230,6 +231,8 @@ struct SummaryLine: View {
 // MARK: - Conditions
 
 struct ConditionsCard: View {
+    /// The big temperature grows and shrinks with the phone's text size, from 52 pt at the default.
+    @ScaledMetric(relativeTo: .largeTitle) private var tempSize = 52.0
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -256,7 +259,7 @@ struct ConditionsCard: View {
         let stamp = model.now.formatted(Date.FormatStyle(timeZone: f.timeZone).weekday(.abbreviated).day().month(.abbreviated).hour().minute())
         Text("Now · \(stamp)").font(.caption).foregroundStyle(.secondary)
         HStack(alignment: .center, spacing: 14) {
-            Text(u.temp(c.tempC)).font(.system(size: 52, weight: .semibold, design: .rounded)).minimumScaleFactor(0.6)
+            Text(u.temp(c.tempC)).font(.system(size: tempSize, weight: .semibold, design: .rounded)).minimumScaleFactor(0.6)
             VStack(alignment: .leading, spacing: 4) {
                 Label { Text(w.label) } icon: { WeatherIcon(code: w).accessibilityHidden(true) }.font(.headline)
                 Text(detailLine(c, u)).font(.subheadline).foregroundStyle(.secondary)

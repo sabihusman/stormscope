@@ -11,6 +11,16 @@ final class AppModel {
     var place: Place? { didSet { placeChanged(from: oldValue) } }
     var units: Units { didSet { defaults.set(units.rawValue, forKey: Keys.units) } }
     var recentPlaces: [Place]
+    /// Places kept on purpose (More › Saved places), at most `maxSaved`; one tap switches to one.
+    private(set) var savedPlaces: [Place]
+    static let maxSaved = 8
+    /// "Remember this place on this device": off, the place is forgotten when the app is closed.
+    var rememberPlace: Bool {
+        didSet {
+            defaults.set(rememberPlace, forKey: Keys.remember)
+            if rememberPlace, let place { write(place, Keys.place) } else { defaults.removeObject(forKey: Keys.place) }
+        }
+    }
     var pickerOpen = false
     /// "Pick a point on the map": the Map tab shows a crosshair and "Use this point".
     var pickingOnMap = false
@@ -36,7 +46,11 @@ final class AppModel {
         static let place = "stormscope.place"
         static let recent = "stormscope.recent"
         static let units = "stormscope.units"
+        static let saved = "stormscope.saved"
+        static let remember = "stormscope.rememberPlace"
     }
+    /// The last Now data per place, for an instant (stale-marked) start and for offline use.
+    private let offline = OfflineStore()
     private var loadTask: Task<Void, Never>?
     /// The place the in-flight load is for, so a second request for the same place does not restart it.
     private var loadingFor: LngLat?
@@ -46,7 +60,10 @@ final class AppModel {
     init() {
         units = (UserDefaults.standard.string(forKey: Keys.units)).flatMap(Units.init(rawValue:)) ?? .deviceDefault()
         recentPlaces = Self.read([Place].self, Keys.recent) ?? []
+        savedPlaces = Self.read([Place].self, Keys.saved) ?? []
+        rememberPlace = UserDefaults.standard.object(forKey: Keys.remember) as? Bool ?? true
         place = Self.read(Place.self, Keys.place)
+        restoreOffline()
         // First run: no place yet, so the picker is the first screen.
         pickerOpen = place == nil
         trip.placeChanged(place?.lngLat)
@@ -64,6 +81,29 @@ final class AppModel {
         }
         place = p
         pickerOpen = false
+    }
+
+    /// Keep or stop keeping a place (by name, as on the web).
+    func toggleSaved(_ p: Place) {
+        if savedPlaces.contains(where: { $0.name == p.name }) {
+            savedPlaces.removeAll { $0.name == p.name }
+        } else {
+            guard savedPlaces.count < Self.maxSaved else { return }
+            savedPlaces.append(p)
+        }
+        write(savedPlaces, Keys.saved)
+    }
+
+    func isSaved(_ p: Place) -> Bool { savedPlaces.contains { $0.name == p.name } }
+
+    func removeRecent(_ name: String) {
+        recentPlaces.removeAll { $0.name == name }
+        write(recentPlaces, Keys.recent)
+    }
+
+    func clearRecents() {
+        recentPlaces = []
+        defaults.removeObject(forKey: Keys.recent)
     }
 
     func useMyLocation() async throws {
@@ -116,12 +156,17 @@ final class AppModel {
         tab = .now
     }
 
-    /// "Forget my location and recent places" (units stay).
+    /// "Forget my location and recent places": the place, the saved and recent places, recent trip destinations and
+    /// the saved offline data (units and other settings stay).
     func forgetPlaces() {
         defaults.removeObject(forKey: Keys.place)
         defaults.removeObject(forKey: Keys.recent)
+        defaults.removeObject(forKey: Keys.saved)
+        offline.clear()
         recentPlaces = []
+        savedPlaces = []
         trip.clear()
+        trip.forgetRecentDests()
         place = nil
         conditions = Resource()
         alerts = Resource()
@@ -131,12 +176,14 @@ final class AppModel {
 
     private func placeChanged(from old: Place?) {
         guard place != old else { return }
-        if let place { write(place, Keys.place) }
+        if let place, rememberPlace { write(place, Keys.place) }
         trip.placeChanged(place?.lngLat)
         // A different place: drop the old place's data so no card shows another place's numbers.
         conditions = Resource()
         alerts = Resource()
         station = Resource()
+        stationNote = nil
+        restoreOffline()
         reload()
     }
 
@@ -169,7 +216,9 @@ final class AppModel {
         do {
             let f = try await OpenMeteo.placeForecast(p)
             guard place?.lngLat == p, !Task.isCancelled else { return }
-            conditions.succeed(f, freshness: Freshness(fetchedAt: .now, dataTime: f.current.time, source: OpenMeteo.source, sourceURL: OpenMeteo.sourceURL))
+            let fr = Freshness(fetchedAt: .now, dataTime: f.current.time, source: OpenMeteo.source, sourceURL: OpenMeteo.sourceURL)
+            conditions.succeed(f, freshness: fr)
+            offline.update(p) { $0.conditions = .init(data: f, freshness: fr) }
         } catch {
             guard place?.lngLat == p, !Task.isCancelled else { return }
             conditions.fail(describeError(error))
@@ -181,7 +230,9 @@ final class AppModel {
         do {
             let a = try await NWS.activeAlerts(p)
             guard place?.lngLat == p, !Task.isCancelled else { return }
-            alerts.succeed(a, freshness: Freshness(fetchedAt: .now, source: NWS.source, sourceURL: NWS.sourceURL))
+            let fr = Freshness(fetchedAt: .now, source: NWS.source, sourceURL: NWS.sourceURL)
+            alerts.succeed(a, freshness: fr)
+            offline.update(p) { $0.alerts = .init(data: a, freshness: fr) }
         } catch {
             guard place?.lngLat == p, !Task.isCancelled else { return }
             alerts.fail(describeError(error))
@@ -194,7 +245,9 @@ final class AppModel {
         do {
             let o = try await NWS.nearestObservation(p)
             guard place?.lngLat == p, !Task.isCancelled else { return }
-            station.succeed(o, freshness: Freshness(fetchedAt: .now, dataTime: o.observedAt, source: NWS.source, sourceURL: NWS.sourceURL))
+            let fr = Freshness(fetchedAt: .now, dataTime: o.observedAt, source: NWS.source, sourceURL: NWS.sourceURL)
+            station.succeed(o, freshness: fr)
+            offline.update(p) { $0.station = .init(data: o, freshness: fr) }
         } catch {
             guard place?.lngLat == p, !Task.isCancelled else { return }
             // Outside the US there is no station line, an expected state rather than a failure; the headline stays the model's.
@@ -229,6 +282,20 @@ final class AppModel {
     func becameActive() {
         now = .now
         if let t = conditions.freshness?.fetchedAt, now.timeIntervalSince(t) > 600 { reload() }
+    }
+
+    /// The place's last saved data, shown marked stale until the refresh lands (or with no connection).
+    private func restoreOffline() {
+        guard let p = place?.lngLat, let s = offline.load(p) else { return }
+        if let c = s.conditions { conditions.restore(c.data, freshness: c.freshness) }
+        if let a = s.alerts { alerts.restore(a.data, freshness: a.freshness) }
+        if let o = s.station { station.restore(o.data, freshness: o.freshness) }
+    }
+
+    /// The Rivers page's saved list for the place, if any.
+    func savedGauges(_ p: LngLat) -> OfflineStore.Saved<Rivers.FullList>? { offline.load(p)?.gauges }
+    func saveGauges(_ list: Rivers.FullList, freshness: Freshness, at p: LngLat) {
+        offline.update(p) { $0.gauges = .init(data: list, freshness: freshness) }
     }
 
     var checkedLine: String? {

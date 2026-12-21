@@ -23,7 +23,12 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>StormScope uses your location to show the weather, alerts and radar where you are. It is not stored on any server.</string>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchLogo</string>
+	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

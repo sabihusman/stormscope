@@ -57,6 +57,12 @@ final class TripModel {
         if let d = try? JSONEncoder().encode(recentDests) { UserDefaults.standard.set(d, forKey: Keys.dests) }
     }
 
+    /// "Forget my location": the recent destinations go too.
+    func forgetRecentDests() {
+        recentDests = []
+        UserDefaults.standard.removeObject(forKey: Keys.dests)
+    }
+
     func clear() {
         gen += 1
         to = nil

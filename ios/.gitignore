@@ -3,3 +3,4 @@
 .build/
 build/
 Local.xcconfig
+.swiftpm/

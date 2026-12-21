@@ -45,6 +45,14 @@ struct PlacePicker: View {
                 }
 
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    if !model.savedPlaces.isEmpty {
+                        Section("Saved") {
+                            ForEach(model.savedPlaces, id: \.name) { p in
+                                Button { model.setPlace(p) } label: { row(p.name, nil) }
+                                    .swipeActions { Button("Remove", role: .destructive) { model.toggleSaved(p) } }
+                            }
+                        }
+                    }
                     if !model.recentPlaces.isEmpty {
                         Section("Recent") {
                             ForEach(model.recentPlaces, id: \.name) { p in

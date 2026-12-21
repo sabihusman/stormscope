@@ -31,7 +31,10 @@ targets:
       path: StormScope/Resources/Info.plist
       properties:
         CFBundleDisplayName: StormScope
-        UILaunchScreen: {}
+        # The app's grouped background (light and dark) with the icon in the middle, so the start has no blank flash.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchLogo
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocationWhenInUseUsageDescription: StormScope uses your location to show the weather, alerts and radar where you are. It is not stored on any server.

@@ -75,7 +75,8 @@ struct NowTiles: View {
         screenedFor = p.lngLat
         var need = ForecastController.Need()
         need.placeFlood = true
-        need.horizon = 24
+        // One horizon for the tile, the Flood page and the map's flood layer, so they show the same screening.
+        need.horizon = map.rainHorizon
         need.placeBlock = Blocks.block(at: p.lngLat, level: .fine)
         Task { await map.forecast.reconcile(need) }
     }
