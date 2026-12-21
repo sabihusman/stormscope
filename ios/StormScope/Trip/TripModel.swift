@@ -29,7 +29,8 @@ final class TripModel {
     private var weatherTask: Task<Void, Never>?
 
     private enum Keys {
-        static let dests = "stormscope.dests", onMap = "stormscope.routeOnMap"
+        static let dests = "stormscope.dests"
+        static let onMap = "stormscope.routeOnMap"
     }
 
     init() {

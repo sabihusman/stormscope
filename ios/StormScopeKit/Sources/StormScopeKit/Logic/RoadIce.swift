@@ -71,8 +71,14 @@ public enum RWIS {
             let tmpf: Double?
             let lon: Double?
             let lat: Double?
-            let scond0, scond1, scond2, scond3: String?
-            let tsf0, tsf1, tsf2, tsf3: Double?
+            let scond0: String?
+            let scond1: String?
+            let scond2: String?
+            let scond3: String?
+            let tsf0: Double?
+            let tsf1: Double?
+            let tsf2: Double?
+            let tsf3: Double?
         }
         let data: [Row]?
     }
@@ -84,18 +90,22 @@ public enum RWIS {
                 group.addTask {
                     let net = "\(st)_RWIS"
                     guard let j = try? await http.json(Currents.self, from: URL(string: "\(currents)?network=\(net)")!, timeout: 25, snakeCase: true) else { return [] }
-                    return (j.data ?? []).compactMap { r in
-                        guard let lon = r.lon, let lat = r.lat, let t = isoDate(r.utcValid) else { return nil }
-                        let sensors = [(r.tsf0, r.scond0), (r.tsf1, r.scond1), (r.tsf2, r.scond2), (r.tsf3, r.scond3)].map { (tempF: $0.0, condition: $0.1) }
-                        return RwisStation(id: r.station, name: r.name, network: net, lngLat: LngLat(lng: lon, lat: lat),
-                                           obs: [PavementObs(time: t, airF: r.tmpf, sensors: sensors)])
-                    }
+                    return (j.data ?? []).compactMap { station($0, network: net) }
                 }
             }
             var all: [RwisStation] = []
             for await part in group { all += part }
             return all
         }
+    }
+
+    /// One row of IEM's currents feed as a station with its latest observation (nil without a position or time).
+    private static func station(_ r: Currents.Row, network: String) -> RwisStation? {
+        guard let lon = r.lon, let lat = r.lat, let t = isoDate(r.utcValid) else { return nil }
+        let pairs = [(r.tsf0, r.scond0), (r.tsf1, r.scond1), (r.tsf2, r.scond2), (r.tsf3, r.scond3)]
+        let sensors = pairs.map { (tempF: $0.0, condition: $0.1) }
+        return RwisStation(id: r.station, name: r.name, network: network, lngLat: LngLat(lng: lon, lat: lat),
+                           obs: [PavementObs(time: t, airF: r.tmpf, sensors: sensors)])
     }
 }
 

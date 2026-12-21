@@ -66,7 +66,10 @@ public enum HazardEngine {
         var inside = false
         var j = ring.count - 1
         for i in ring.indices {
-            let xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1]
+            let xi = ring[i][0]
+            let yi = ring[i][1]
+            let xj = ring[j][0]
+            let yj = ring[j][1]
             if (yi > pt[1]) != (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi { inside.toggle() }
             j = i
         }
@@ -190,9 +193,12 @@ public enum HazardSources {
     }
 
     /// Weather- and road-relevant events only (skips marine, air quality, beach hazards…).
-    static let relevant = try! NSRegularExpression(
-        pattern: "tornado|thunderstorm|flood|flash|winter|ice|snow|blizzard|freez|wind|fog|dust|hurricane|tropical|storm|extreme (cold|heat)|wind chill|heat",
-        options: .caseInsensitive)
+    static let relevantTerms = ["tornado", "thunderstorm", "flood", "flash", "winter", "ice", "snow", "blizzard", "freez",
+                                "wind", "fog", "dust", "hurricane", "tropical", "storm", "extreme cold", "heat"]
+    static func isRelevant(_ event: String) -> Bool {
+        let e = event.lowercased()
+        return relevantTerms.contains { e.contains($0) }
+    }
 
     /// GeoJSON Polygon / MultiPolygon geometry.
     struct Geometry: Decodable {
@@ -215,7 +221,11 @@ public enum HazardSources {
                 let event: String
                 let headline: String?
                 let severity: String?
-                let onset, effective, sent, ends, expires: String?
+                let onset: String?
+                let effective: String?
+                let sent: String?
+                let ends: String?
+                let expires: String?
                 let affectedZones: [String]?
                 let parameters: [String: [String]]?
             }
@@ -233,7 +243,7 @@ public enum HazardSources {
         var out: [Hazard] = []
         for f in j.features {
             let p = f.properties
-            guard relevant.firstMatch(in: p.event, range: NSRange(p.event.startIndex..., in: p.event)) != nil else { continue }
+            guard isRelevant(p.event) else { continue }
             let from = isoDate(p.onset ?? p.effective ?? p.sent) ?? .now
             let to = isoDate(p.ends ?? p.expires) ?? from.addingTimeInterval(6 * 3600)
             var tags: [String] = []
@@ -370,10 +380,15 @@ public enum HazardSources {
         switch kind {
         case "cat":
             event = "SPC Day \(day) \(catLabels[label] ?? label)"
-            severity = label == "HIGH" ? "Extreme" : (label == "MDT" || label == "ENH") ? "Severe" : label == "SLGT" ? "Moderate" : "Minor"
+            switch label {
+            case "HIGH": severity = "Extreme"
+            case "MDT", "ENH": severity = "Severe"
+            case "SLGT": severity = "Moderate"
+            default: severity = "Minor"
+            }
         case "torn":
             event = "SPC Day \(day) tornado \(label == "SIGN" ? "significant (hatched)" : "\(Int((pct * 100).rounded())) %")"
-            severity = label == "SIGN" || pct >= 0.15 ? "Extreme" : pct >= 0.05 ? "Severe" : "Moderate"
+            if label == "SIGN" || pct >= 0.15 { severity = "Extreme" } else if pct >= 0.05 { severity = "Severe" } else { severity = "Moderate" }
         default:
             event = "SPC Day \(day) severe \(label == "SIGN" ? "significant (hatched)" : "\(Int((pct * 100).rounded())) %")"
             severity = label == "SIGN" || pct >= 0.3 ? "Severe" : "Moderate"

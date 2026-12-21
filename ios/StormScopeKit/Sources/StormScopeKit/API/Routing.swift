@@ -106,11 +106,11 @@ public enum Routing {
             }
             t += m.time
         }
-        let prefix = try! NSRegularExpression(pattern: #"^(Keep (left|right) to stay on|Continue on|Take the|Merge onto)\s*"#, options: .caseInsensitive)
+        let prefix = #/^(Keep (left|right) to stay on|Continue on|Take the|Merge onto)\s*/#.ignoresCase()
         var seen: [String] = []
         for m in leg.maneuvers where m.length > 20 {
             var s = m.instruction
-            s = prefix.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: "")
+            s = s.replacing(prefix, with: "", maxReplacements: 1)
             if s.hasSuffix(".") { s.removeLast() }
             if !seen.contains(s) { seen.append(s) }
         }

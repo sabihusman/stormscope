@@ -200,9 +200,16 @@ private struct DepartureCard: View {
                 Text("Multi-day trips: plan one journey per driving day — overnight stops aren't modelled.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            (Text("Leave · \(custom ? "picked" : active == "Now" ? "now" : active ?? "picked") · ") + Text(TripText.dayClock(trip.departureTime)).bold())
+            (Text("Leave · \(leaveLabel) · ") + Text(TripText.dayClock(trip.departureTime)).bold())
                 .font(.footnote).foregroundStyle(.secondary)
         }
+    }
+
+    /// How the summary line names the departure: the matching chip, or "picked" for any other time.
+    private var leaveLabel: String {
+        if custom { return "picked" }
+        guard let label = active else { return "picked" }
+        return label == "Now" ? "now" : label
     }
 
     /// The chip the departure matches (within 90 s), if any.
