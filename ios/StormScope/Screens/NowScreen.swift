@@ -73,7 +73,7 @@ struct RetryLine: View {
     }
 }
 
-/// The app's header, above every tab: the place (with Change) on the left, the light/dark eclipse switch on the
+/// The app's header, above every tab: the place with Change right beside it on the left, the light/dark switch on the
 /// right. Only its background dims during the eclipse; a veil over the whole header would draw a darker box around
 /// the text. The switch draws over it, lit.
 struct AppHeader: View {
@@ -91,10 +91,13 @@ struct AppHeader: View {
                 .foregroundStyle(colors.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            Spacer(minLength: 4)
+            // Change sits right after the name, and the spacer keeps a wide gap before the switch so a tap meant
+            // for one doesn't land on the other.
             Button("Change") { model.pickerOpen = true }
                 .buttonStyle(.bordered).controlSize(.small)
+                .fixedSize()
                 .accessibilityLabel("Change place")
+            Spacer(minLength: 28)
             EclipseSwitch(eclipse: eclipse)
         }
         .padding(.leading, 16)
