@@ -14,7 +14,10 @@ public struct RiverGauge: Sendable, Hashable, Identifiable {
         public var source: String?
     }
     public struct Categories: Sendable, Hashable {
-        public var action: Double?, minor: Double?, moderate: Double?, major: Double?
+        public var action: Double?
+        public var minor: Double?
+        public var moderate: Double?
+        public var major: Double?
         public var unit: String
     }
     public struct Forecast: Sendable, Hashable {
@@ -90,7 +93,7 @@ public enum NWPS {
             .map { (g: $0, d: Geo.haversine(p, LngLat(lng: $0.longitude, lat: $0.latitude))) }
             .sorted { $0.d < $1.d }
             .prefix(nearest)
-            .map { gauge($0.g, detail: nil) }
+            .map { gauge($0.g) }
     }
 
     /// One gauge's flood stages and linked USGS site (metadata, not readings), merged into the gauge.
@@ -107,7 +110,7 @@ public enum NWPS {
         return out
     }
 
-    static func gauge(_ g: Summary, detail: Detail?) -> RiverGauge {
+    static func gauge(_ g: Summary) -> RiverGauge {
         let obs = g.status?.observed
         let obsTime = isoDate(obs?.validTime)
         var stage: RiverGauge.Reading?
@@ -270,7 +273,9 @@ public struct AQICategory: Sendable, Hashable {
     public var name: String
     public var min: Int
     public var max: Int
-    public var r: Double, g: Double, b: Double
+    public var r: Double
+    public var g: Double
+    public var b: Double
     public var rank: Int
 
     public static let all: [AQICategory] = [
