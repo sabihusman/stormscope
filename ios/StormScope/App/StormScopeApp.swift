@@ -66,7 +66,7 @@ struct RootView: View {
         return TabView(selection: $model.tab) {
             Tab("Now", systemImage: "cloud.sun", value: AppModel.Tab.now) { NowScreen() }
             Tab("Map", systemImage: "map", value: AppModel.Tab.map) { MapScreen() }
-            Tab("Trip", systemImage: "car", value: AppModel.Tab.trip) { ComingSoon(title: "Trip", detail: "Forecast, hazards and road-ice reports along a route arrive in a later phase.") }
+            Tab("Trip", systemImage: "car", value: AppModel.Tab.trip) { TripScreen() }
             Tab("More", systemImage: "ellipsis.circle", value: AppModel.Tab.more) { MoreScreen() }
         }
         .tabViewStyle(.sidebarAdaptable)

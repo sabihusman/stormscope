@@ -446,3 +446,151 @@ final class MapOverlays {
         return img.withTintColor(UIColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 1), renderingMode: .alwaysOriginal)
     }
 }
+
+// MARK: - The trip
+
+extension MapOverlays {
+    nonisolated static let tripLine = "trip-line"
+    nonisolated static let tripAlt = "trip-alt"
+    nonisolated static let tripStops = "trip-stops"
+    nonisolated static let tripDest = "trip-dest"
+    nonisolated static let tripHazards = "trip-hazards"
+    nonisolated static let tripNearby = "trip-nearby"
+
+    private static let tierRank: [Hazard.Tier: Int] = [.warning: 0, .watch: 1, .advisory: 2, .statement: 3, .outlook: 4]
+
+    /// The route coloured by the condition at the ETA (one segment per pair of stops, the worse of the two), alternates
+    /// dashed, the stops, the destination; hazards at your ETA filled in their tier colour, the ones that only overlap
+    /// in space dashed (ports of RouteLayer.tsx and HazardLayer.tsx).
+    func syncTrip(_ trip: TripModel?, show: Bool, units: Units) {
+        for id in [Self.tripLine + "-casing", Self.tripLine, Self.tripAlt, Self.tripStops, Self.tripDest, Self.tripHazards + "-fill", Self.tripHazards, Self.tripNearby] {
+            if let l = style.layer(withIdentifier: id) { style.removeLayer(l) }
+        }
+        for id in [Self.tripLine, Self.tripAlt, Self.tripStops, Self.tripDest, Self.tripHazards, Self.tripNearby] {
+            if let s = style.source(withIdentifier: id) { style.removeSource(s) }
+        }
+        guard show, let trip, let route = trip.route, let set = trip.routes.data else { return }
+        let line = { (coords: ArraySlice<[Double]>) -> MLNPolylineFeature in
+            var c = coords.map { CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) }
+            return MLNPolylineFeature(coordinates: &c, count: UInt(c.count))
+        }
+        // Hazards first (under the route).
+        if let report = trip.hazards.data {
+            var hits: [MLNPolygonFeature] = []
+            for h in report.hits {
+                for poly in h.hazard.geometry ?? [] {
+                    let f = Self.polygonFeature(poly)
+                    f.attributes = ["tier": Self.tierRank[h.hazard.tier] ?? 3, "id": h.hazard.id]
+                    hits.append(f)
+                }
+            }
+            let nearby = report.nearby.flatMap { n in (n.hazard.geometry ?? []).compactMap { $0.first }.map { line($0[...]) } }
+            let hs = MLNShapeSource(identifier: Self.tripHazards, shape: MLNShapeCollectionFeature(shapes: hits), options: nil)
+            style.addSource(hs)
+            let tierColor = NSExpression(forMLNStepping: NSExpression(forKeyPath: "tier"), from: NSExpression(forConstantValue: Self.hex(0xEF4444)),
+                                         stops: NSExpression(forConstantValue: [1: Self.hex(0xF97316), 2: Self.hex(0xFACC15), 3: Self.hex(0x94A3B8), 4: Self.hex(0xA855F7)]))
+            let fill = MLNFillStyleLayer(identifier: Self.tripHazards + "-fill", source: hs)
+            fill.fillColor = tierColor
+            fill.fillOpacity = NSExpression(forMLNStepping: NSExpression(forKeyPath: "tier"), from: NSExpression(forConstantValue: 0.2),
+                                            stops: NSExpression(forConstantValue: [4: 0.08]))
+            style.insertLayer(fill, below: pointAnchor)
+            let edge = MLNLineStyleLayer(identifier: Self.tripHazards, source: hs)
+            edge.lineColor = tierColor
+            edge.lineWidth = NSExpression(forMLNStepping: NSExpression(forKeyPath: "tier"), from: NSExpression(forConstantValue: 3),
+                                          stops: NSExpression(forConstantValue: [4: 1.5]))
+            style.insertLayer(edge, below: pointAnchor)
+            let ns = MLNShapeSource(identifier: Self.tripNearby, shape: MLNShapeCollectionFeature(shapes: nearby), options: nil)
+            style.addSource(ns)
+            let near = MLNLineStyleLayer(identifier: Self.tripNearby, source: ns)
+            near.lineColor = NSExpression(forConstantValue: Self.hex(0x94A3B8))
+            near.lineWidth = NSExpression(forConstantValue: 1.5)
+            near.lineDashPattern = NSExpression(forConstantValue: [2, 2])
+            near.lineOpacity = NSExpression(forConstantValue: 0.8)
+            style.insertLayer(near, below: pointAnchor)
+        }
+        // Alternates, dashed.
+        let alts = set.routes.indices.filter { $0 != trip.selected }.map { line(set.routes[$0].coords[...]) }
+        let altSrc = MLNShapeSource(identifier: Self.tripAlt, shape: MLNShapeCollectionFeature(shapes: alts), options: nil)
+        style.addSource(altSrc)
+        let alt = MLNLineStyleLayer(identifier: Self.tripAlt, source: altSrc)
+        alt.lineColor = NSExpression(forConstantValue: Self.hex(0x64748B))
+        alt.lineWidth = NSExpression(forConstantValue: 3)
+        alt.lineDashPattern = NSExpression(forConstantValue: [2, 2])
+        alt.lineOpacity = NSExpression(forConstantValue: 0.8)
+        style.insertLayer(alt, below: pointAnchor)
+        // The route: grey until the forecast lands, then one segment per pair of stops in the worse stop's colour.
+        var segments: [MLNPolylineFeature] = []
+        var stops: [MLNPointFeature] = []
+        if let w = trip.weather.data, w.samples.count > 1 {
+            let sev = w.samples.map { trip.condition($0, units: units).severity.rawValue }
+            for k in 1..<w.samples.count {
+                let a = w.samples[k - 1].idx
+                let b = w.samples[k].idx
+                guard b > a, b < route.coords.count else { continue }
+                let f = line(route.coords[a...b])
+                f.attributes = ["sev": max(sev[k - 1], sev[k])]
+                segments.append(f)
+            }
+            for (k, s) in w.samples.enumerated() {
+                let p = MLNPointFeature()
+                p.coordinate = CLLocationCoordinate2D(latitude: s.lngLat.lat, longitude: s.lngLat.lng)
+                p.attributes = ["stop": s.idx, "sev": sev[k]]
+                stops.append(p)
+            }
+        } else {
+            let f = line(route.coords[...])
+            f.attributes = ["sev": -1]
+            segments.append(f)
+        }
+        let ls = MLNShapeSource(identifier: Self.tripLine, shape: MLNShapeCollectionFeature(shapes: segments), options: nil)
+        style.addSource(ls)
+        let casing = MLNLineStyleLayer(identifier: Self.tripLine + "-casing", source: ls)
+        casing.lineColor = NSExpression(forConstantValue: Self.hex(0x0B1220))
+        casing.lineWidth = NSExpression(forConstantValue: 8)
+        casing.lineOpacity = NSExpression(forConstantValue: 0.6)
+        casing.lineCap = NSExpression(forConstantValue: "round")
+        casing.lineJoin = NSExpression(forConstantValue: "round")
+        style.insertLayer(casing, below: pointAnchor)
+        let sevColor = NSExpression(forMLNStepping: NSExpression(forKeyPath: "sev"), from: NSExpression(forConstantValue: Self.hex(0x94A3B8)),
+                                    stops: NSExpression(forConstantValue: [0: Self.hex(0x22C55E), 1: Self.hex(0xEAB308), 2: Self.hex(0xF97316), 3: Self.hex(0xEF4444)]))
+        let main = MLNLineStyleLayer(identifier: Self.tripLine, source: ls)
+        main.lineColor = sevColor
+        main.lineWidth = NSExpression(forConstantValue: 5)
+        main.lineCap = NSExpression(forConstantValue: "round")
+        main.lineJoin = NSExpression(forConstantValue: "round")
+        style.insertLayer(main, below: pointAnchor)
+        if !stops.isEmpty {
+            let ss = MLNShapeSource(identifier: Self.tripStops, shape: MLNShapeCollectionFeature(shapes: stops), options: nil)
+            style.addSource(ss)
+            let dots = MLNCircleStyleLayer(identifier: Self.tripStops, source: ss)
+            dots.circleRadius = NSExpression(forMLNInterpolating: .zoomLevelVariable, curveType: .linear, parameters: nil,
+                                             stops: NSExpression(forConstantValue: [5: 2.5, 10: 5]))
+            dots.circleColor = sevColor
+            dots.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+            dots.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
+            style.insertLayer(dots, below: pointAnchor)
+        }
+        if let to = trip.to {
+            let p = MLNPointFeature()
+            p.coordinate = CLLocationCoordinate2D(latitude: to.lngLat.lat, longitude: to.lngLat.lng)
+            let ds = MLNShapeSource(identifier: Self.tripDest, shape: p, options: nil)
+            style.addSource(ds)
+            let pin = MLNCircleStyleLayer(identifier: Self.tripDest, source: ds)
+            pin.circleRadius = NSExpression(forConstantValue: 9)
+            pin.circleColor = NSExpression(forConstantValue: Self.hex(0x0B1220))
+            pin.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+            pin.circleStrokeWidth = NSExpression(forConstantValue: 3)
+            style.insertLayer(pin, below: pointAnchor)
+        }
+    }
+
+    private static func polygonFeature(_ rings: [[[Double]]]) -> MLNPolygonFeature {
+        let coords = { (ring: [[Double]]) in ring.map { CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) } }
+        var outer = coords(rings.first ?? [])
+        let holes = rings.dropFirst().map { ring -> MLNPolygon in
+            var c = coords(ring)
+            return MLNPolygon(coordinates: &c, count: UInt(c.count))
+        }
+        return MLNPolygonFeature(coordinates: &outer, count: UInt(outer.count), interiorPolygons: holes)
+    }
+}

@@ -17,6 +17,7 @@ struct MapScreen: View {
             WeatherMapView(
                 content: content,
                 forecast: map.forecast,
+                trip: app.trip,
                 reduceMotion: reduceMotion,
                 onTap: { hit in if !app.pickingOnMap { handle(hit) } },
                 onRegion: { bounds, zoom, center in regionChanged(bounds, zoom, center) },
@@ -49,6 +50,7 @@ struct MapScreen: View {
             }
         }
         .onAppear {
+            fitTripIfNew()
             map.reduceMotion = reduceMotion
             if let p = app.place { map.focusLng = p.lngLat.lng }
             if map.camera == nil, let p = app.place { map.fly(to: p.lngLat, zoom: 7) }
@@ -62,6 +64,8 @@ struct MapScreen: View {
             Task { await loadPoints(force: true) }
         }
         .onChange(of: map.overlay) { scheduleReconcile(after: 0) }
+        // A new trip route: fit it into view once (now, or when the map next appears).
+        .onChange(of: app.trip.routeVersion) { fitTripIfNew() }
         .onChange(of: map.rainHorizon) { scheduleReconcile(after: 0) }
         .onChange(of: map.points) { Task { await loadPoints() } }
         .sheet(isPresented: $layersOpen) {
@@ -109,10 +113,26 @@ struct MapScreen: View {
             pts.stationLabel = app.units.tempShort(o.tempC)
         }
         c.points = pts
+        let trip = app.trip
+        c.showTrip = trip.routeOnMap && trip.route != nil
+        c.tripKey = [
+            "\(trip.routeVersion)", "\(trip.selected)", trip.to?.name ?? "",
+            "\(trip.weather.data?.fetchedAt.timeIntervalSince1970 ?? 0)", "\(trip.road.data?.evaluatedAt.timeIntervalSince1970 ?? 0)",
+            "\(trip.hazards.data?.evaluatedAt.timeIntervalSince1970 ?? 0)", app.units.rawValue,
+        ].joined(separator: "|")
+        c.units = app.units
+        c.fitRoute = map.fit
         return c
     }
 
     // MARK: - Data
+
+    private func fitTripIfNew() {
+        let t = app.trip
+        guard t.routeOnMap, t.routeVersion != map.fittedRoute, let r = t.route else { return }
+        map.fittedRoute = t.routeVersion
+        map.fit(HazardSources.bbox(r.coords, pad: 0.05))
+    }
 
     private func regionChanged(_ bounds: BBox, _ zoom: Double, _ center: LngLat) {
         map.zoom = zoom
@@ -158,6 +178,12 @@ struct MapScreen: View {
         case .station(let at): map.selectFeature(.init(at: at, kind: .station))
         case .cell(let layer, let attrs, let at):
             map.selectFeature(.init(at: at, kind: CellText.describe(layer: layer, attributes: attrs, map: map, units: app.units)))
+        case .tripStop(let idx, let at):
+            guard let s = app.trip.weather.data?.samples.first(where: { $0.idx == idx }) else { return }
+            map.selectFeature(.init(at: at, kind: TripMapText.stop(s, trip: app.trip, units: app.units)))
+        case .tripHazard(let id, let at):
+            guard let h = app.trip.hazards.data?.hits.first(where: { $0.hazard.id == id }) else { return }
+            map.selectFeature(.init(at: at, kind: TripMapText.hazard(h, units: app.units)))
         case .point(let at): map.select(at)
         }
     }
@@ -217,7 +243,7 @@ struct MapScreen: View {
     private var pickOverlay: some View {
         ZStack {
             VStack {
-                Text("Move the map so the cross is on your place")
+                Text(app.pickTarget == .destination ? "Move the map so the cross is on your destination" : "Move the map so the cross is on your place")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 14).padding(.vertical, 10)
                     .background(.regularMaterial, in: Capsule())
@@ -230,7 +256,7 @@ struct MapScreen: View {
                         guard let p = map.centerProvider?() else { return }
                         confirming = true
                         Task {
-                            await app.confirmMapPick(p)
+                            await app.confirmPick(p)
                             confirming = false
                         }
                     } label: {
@@ -299,5 +325,28 @@ enum CellText {
                 "The model's hourly cloud and rain, moved along by its wind between hours (in-app estimate)",
             ], source: "Open-Meteo hourly wind, cloud and precipitation, advected in-app")
         }
+    }
+}
+
+/// What a trip stop or a hazard on the route says when tapped on the map.
+@MainActor
+enum TripMapText {
+    static func stop(_ s: JourneySample, trip: TripModel, units u: Units) -> MapModel.Selection.Kind {
+        let eta = s.eta.addingTimeInterval(trip.shift)
+        let c = trip.condition(s, units: u)
+        var lines = [c.label]
+        if let st = trip.roadSample(s.idx)?.station {
+            lines.append("RWIS \(st.name): \(RWIS.condText(st.condition))\(st.pavementF.map { ", pavement \(u.temp(($0 - 32) * 5 / 9))" } ?? "") at \(TripText.clock(st.obsTime))")
+        }
+        lines.append("\(u.distance(s.distM)) into the trip · ETA \(TripText.dayClock(eta))")
+        lines.append("\(u.temp(s.tempC)) · precipitation \(s.precipMm.map { "\(u.precip($0))/h" } ?? "—") · gusts \(u.speed(s.gustKmh.map { $0 / 3.6 }))")
+        return .cell(title: "Trip · \(TripText.clock(eta))", lines: lines, source: "Open-Meteo at ETA")
+    }
+
+    static func hazard(_ h: HazardHit, units u: Units) -> MapModel.Selection.Kind {
+        var lines = ["\(h.hazard.tier.rawValue.capitalized) · valid \(TripText.dayClock(h.hazard.validFrom)) → \(TripText.dayClock(h.hazard.validTo))"]
+        lines.append("You'd be inside it \(TripText.clock(h.firstEta))–\(TripText.clock(h.lastEta)) (\(u.distance(h.firstDistM))–\(u.distance(h.lastDistM)) into the trip)")
+        if !h.hazard.tags.isEmpty { lines.append(h.hazard.tags.joined(separator: " · ")) }
+        return .cell(title: h.hazard.event, lines: lines, source: h.hazard.source)
     }
 }

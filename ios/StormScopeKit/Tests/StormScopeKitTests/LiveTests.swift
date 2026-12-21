@@ -85,3 +85,24 @@ struct LivePhase4Tests {
         print("LIVE monitors", s.map { "\($0.name) \(Monitors.worstFresh($0)?.aqi ?? -1)" })
     }
 }
+
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["STORMSCOPE_LIVE"] == "1"), .serialized)
+struct LiveTripTests {
+    @Test func tripPipeline() async throws {
+        let set = try await Routing.route(desMoines, chicago)
+        let r = try #require(set.routes.first)
+        #expect(r.coords.count > 100 && r.offsetS.last! > 3600 * 4)
+        print("LIVE route", set.engine, set.routes.count, "routes", Int(r.distanceM / 1000), "km", Int(r.durationS / 60), "min", r.summary, set.fallbackReason ?? "")
+        let w = try await Journey.weather(r, departure: .now)
+        #expect(w.samples.count == Journey.sample(r).count)
+        #expect(w.samples.contains { $0.minutely })
+        print("LIVE weather", w.samples.count, "stops; first", w.samples[0].tempC ?? .nan, "°C", w.samples[0].condition.label, "; worst", w.worst.label)
+        let h = await HazardSources.report(route: r, samples: w.samples)
+        print("LIVE hazards", HazardEngine.summarize(h).headline, "| hits", h.hits.map(\.hazard.event), "| nearby", h.nearby.count, "| sources", h.warnings, h.watches, h.outlooks)
+        let states = HazardSources.states(for: HazardSources.bbox(r.coords, pad: 0.1))
+        let stations = await RWIS.current(states: states)
+        let road = RoadIce.evaluate(w.samples, stations, now: .now)
+        print("LIVE rwis", states, stations.count, "stations;", road.stations.count, "near route;", road.stations.prefix(3).map { "\($0.name) \($0.state) \($0.ageMin ?? -1) min" })
+        #expect(!stations.isEmpty)
+    }
+}

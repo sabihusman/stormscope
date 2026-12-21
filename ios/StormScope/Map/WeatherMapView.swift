@@ -25,6 +25,12 @@ struct MapContent: Equatable {
     var rainHour = 0
     var nowcastFrame = 0
     var points = MapOverlays.Points()
+    /// Changes whenever the trip's drawing changes (route, forecast, road report, hazards, selection, switch).
+    var tripKey = ""
+    var showTrip = false
+    var units = Units.imperial
+    /// A new route to fit into view (its bounds), with a nonce.
+    var fitRoute: MapModel.BoundsRequest?
 }
 
 /// What a tap hit: a point layer's feature, a forecast cell (with its attributes), or empty map.
@@ -33,6 +39,8 @@ enum MapTap {
     case monitor(String, LngLat)
     case station(LngLat)
     case cell(layer: String, attributes: [String: Any], at: LngLat)
+    case tripStop(Int, LngLat)
+    case tripHazard(String, LngLat)
     case point(LngLat)
 }
 
@@ -43,6 +51,7 @@ struct WeatherMapView: UIViewRepresentable {
 
     var content: MapContent
     var forecast: ForecastController
+    var trip: TripModel
     var reduceMotion: Bool
     var onTap: (MapTap) -> Void
     /// The camera settled: visible bounds, zoom, centre.
@@ -84,6 +93,7 @@ struct WeatherMapView: UIViewRepresentable {
         c.onTap = onTap
         c.onRegion = onRegion
         c.forecast = forecast
+        c.trip = trip
         c.reduceMotion = reduceMotion
         c.apply(content)
     }
@@ -94,6 +104,7 @@ struct WeatherMapView: UIViewRepresentable {
         var onTap: ((MapTap) -> Void)?
         var onRegion: ((BBox, Double, LngLat) -> Void)?
         weak var forecast: ForecastController?
+        weak var trip: TripModel?
         private var overlays: MapOverlays?
         var reduceMotion = false
         private var style: MLNStyle?
@@ -123,6 +134,14 @@ struct WeatherMapView: UIViewRepresentable {
                 if f.attribute(forKey: "rank") != nil { return onTap?(.gauge(id, ll)) ?? () }
                 if f.attribute(forKey: "cat") != nil { return onTap?(.monitor(id, ll)) ?? () }
                 if f.attribute(forKey: "label") != nil { return onTap?(.station(ll)) ?? () }
+            }
+            for f in map.visibleFeatures(in: box, styleLayerIdentifiers: [MapOverlays.tripStops]) {
+                if let idx = (f.attribute(forKey: "stop") as? NSNumber)?.intValue {
+                    return onTap?(.tripStop(idx, LngLat(lng: f.coordinate.longitude, lat: f.coordinate.latitude))) ?? ()
+                }
+            }
+            if let f = map.visibleFeatures(at: pt, styleLayerIdentifiers: [MapOverlays.tripHazards + "-fill"]).first, let id = f.attribute(forKey: "id") as? String {
+                return onTap?(.tripHazard(id, at)) ?? ()
             }
             for id in [MapOverlays.floodLayer, MapOverlays.rainLayer, MapOverlays.nowRainLayer] {
                 if let f = map.visibleFeatures(at: pt, styleLayerIdentifiers: [id]).first {
@@ -211,9 +230,19 @@ struct WeatherMapView: UIViewRepresentable {
             }
             if let forecast { overlays?.syncForecast(c.overlay, version: c.forecastVersion, forecast: forecast, rainHour: c.rainHour, nowcastFrame: c.nowcastFrame) }
             overlays?.syncPoints(c.points)
+            if c.tripKey != old.tripKey || c.showTrip != old.showTrip { overlays?.syncTrip(trip, show: c.showTrip, units: c.units) }
+            // A route to fit wins over a plain camera move arriving in the same update (the map's first appearance
+            // asks for both: centre on the place, and fit the trip that was planned while the map was hidden).
+            let fitting = c.fitRoute != nil && c.fitRoute != old.fitRoute
+            if let fit = c.fitRoute, fitting {
+                let b = fit.bounds
+                let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: b.south, longitude: b.west),
+                                                 ne: CLLocationCoordinate2D(latitude: b.north, longitude: b.east))
+                map.setVisibleCoordinateBounds(bounds, edgePadding: UIEdgeInsets(top: 90, left: 40, bottom: 170, right: 80), animated: !reduceMotion, completionHandler: nil)
+            }
             if c.place != old.place || c.placeName != old.placeName { syncPlace(map, c) }
             if c.selection != old.selection { syncSelection(map, c.selection) }
-            if let cam = c.camera, cam != old.camera {
+            if let cam = c.camera, cam != old.camera, !fitting {
                 let zoom = max(map.zoomLevel, cam.zoom)
                 map.setCenter(CLLocationCoordinate2D(latitude: cam.center.lat, longitude: cam.center.lng), zoomLevel: zoom, animated: !reduceMotion)
             }

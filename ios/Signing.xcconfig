@@ -1,0 +1,8 @@
+// Signing for running StormScope on a device. Committed defaults; your own Apple team (and, if you need it, a
+// different bundle ID) go in Local.xcconfig next to this file, which git ignores, so `xcodegen generate` never
+// wipes them. Example Local.xcconfig:
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = com.yourname.stormscope
+PRODUCT_BUNDLE_IDENTIFIER = app.stormscope.ios
+CODE_SIGN_STYLE = Automatic
+#include? "Local.xcconfig"
