@@ -27,6 +27,8 @@ final class AppModel {
     /// iOS's answer for notifications (denied: the switch can only point to Settings).
     var notificationStatus: UNAuthorizationStatus = .notDetermined
     var recentPlaces: [Place]
+    /// What the user closed on Now (alerts, the alert status card, the summary line); see NowDismissals.
+    var dismissals: NowDismissals { didSet { write(dismissals, Keys.dismissals) } }
     /// Places kept on purpose (More › Saved places), at most `maxSaved`; one tap switches to one.
     private(set) var savedPlaces: [Place]
     static let maxSaved = 8
@@ -64,6 +66,7 @@ final class AppModel {
         static let units = "stormscope.units"
         static let saved = "stormscope.saved"
         static let remember = "stormscope.rememberPlace"
+        static let dismissals = "stormscope.nowDismissals"
     }
     /// The last Now data per place, for an instant (stale-marked) start and for offline use.
     private let offline = OfflineStore()
@@ -77,6 +80,7 @@ final class AppModel {
         units = (UserDefaults.standard.string(forKey: Keys.units)).flatMap(Units.init(rawValue:)) ?? .deviceDefault()
         recentPlaces = Self.read([Place].self, Keys.recent) ?? []
         savedPlaces = Self.read([Place].self, Keys.saved) ?? []
+        dismissals = Self.read(NowDismissals.self, Keys.dismissals) ?? NowDismissals()
         notifyAlerts = SharedStore.shared.notify
         notifyMore = SharedStore.shared.notifyMore
         rememberPlace = UserDefaults.standard.object(forKey: Keys.remember) as? Bool ?? true
@@ -287,6 +291,9 @@ final class AppModel {
             guard place?.lngLat == p, !Task.isCancelled else { return }
             let fr = Freshness(fetchedAt: .now, source: NWS.source, sourceURL: NWS.sourceURL)
             alerts.succeed(a, freshness: fr)
+            var d = dismissals
+            d.prune(active: a.alerts)
+            if d != dismissals { dismissals = d }
             offline.update(p) { $0.alerts = .init(data: a, freshness: fr) }
             shared.alerts = .init(data: a, fetchedAt: fr.fetchedAt)
             if let place { await AlertCheck.notify(a.alerts, place: place, store: shared) }

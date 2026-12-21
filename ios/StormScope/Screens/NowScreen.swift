@@ -116,15 +116,37 @@ struct AlertsCard: View {
         } else if let d = r.data {
             if d.coverage == .outsideUS {
                 status("info.circle", "Alerts unavailable outside the US (NWS covers US territory only)", .secondary)
-            } else if d.alerts.isEmpty {
-                status("checkmark.circle.fill", "No active NWS alerts · \(checked)", .green)
             } else {
+                let shown = model.dismissals.visible(d.alerts)
+                let hidden = model.dismissals.hiddenCount(d.alerts)
+                let key = NowDismissals.statusKey(place: model.place?.name ?? "", alerts: d.alerts)
                 VStack(spacing: 8) {
-                    ForEach(d.alerts.prefix(3)) { AlertRow(alert: $0) }
-                    if d.alerts.count > 3 {
-                        Text("+\(d.alerts.count - 3) more active products").font(.caption).foregroundStyle(.secondary)
+                    ForEach(shown.prefix(3)) { a in
+                        AlertRow(alert: a) { change { $0.hiddenAlerts.insert(a.id) } }
                     }
-                    status("exclamationmark.triangle.fill", "\(d.alerts.count) active NWS alert\(d.alerts.count == 1 ? "" : "s") · \(checked)", .orange)
+                    if shown.count > 3 {
+                        Text("+\(shown.count - 3) more active products").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if model.dismissals.statusKey != key {
+                        if d.alerts.isEmpty {
+                            status("checkmark.circle.fill", "No active NWS alerts · \(checked)", .green) {
+                                change { $0.statusKey = key }
+                            }
+                        } else {
+                            status("exclamationmark.triangle.fill", "\(d.alerts.count) active NWS alert\(d.alerts.count == 1 ? "" : "s") · \(checked)", .orange) {
+                                change { $0.statusKey = key }
+                            }
+                        }
+                    }
+                    // A closed alert is still active: say so, and offer it back, in one small line.
+                    if hidden > 0 {
+                        Button("\(hidden) hidden alert\(hidden == 1 ? "" : "s") still active · Show") {
+                            change { $0.hiddenAlerts.subtract(d.alerts.map(\.id)) }
+                        }
+                        .font(.caption)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 4)
+                    }
                 }
             }
         } else {
@@ -132,25 +154,53 @@ struct AlertsCard: View {
         }
     }
 
+    private func change(_ edit: (inout NowDismissals) -> Void) {
+        withAnimation(.easeOut(duration: 0.2)) { edit(&model.dismissals) }
+    }
+
     private var checked: String {
         let r = model.alerts
         return "checked \(TimeText.ago(r.freshness?.fetchedAt, now: model.now))" + (r.error.map { " · last refresh failed: \($0)" } ?? "")
     }
 
-    private func status(_ icon: String, _ title: String, _ tone: Color) -> some View {
+    private func status(_ icon: String, _ title: String, _ tone: Color, close: (() -> Void)? = nil) -> some View {
         Card {
-            Label {
-                Text(title).font(.subheadline.weight(.semibold))
-            } icon: {
-                Image(systemName: icon).foregroundStyle(tone)
+            HStack(alignment: .top, spacing: 4) {
+                Label {
+                    Text(title).font(.subheadline.weight(.semibold))
+                } icon: {
+                    Image(systemName: icon).foregroundStyle(tone)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                if let close { CloseButton(label: "Close this line", action: close) }
             }
         }
-        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A small × for closing a card or line on Now.
+struct CloseButton: View {
+    let label: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(.secondary)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -6)
+        .padding(.trailing, -6)
+        .accessibilityLabel(label)
     }
 }
 
 struct AlertRow: View {
     let alert: NwsAlert
+    var onHide: (() -> Void)? = nil
     @State private var open = false
 
     private var tint: Color {
@@ -164,25 +214,28 @@ struct AlertRow: View {
 
     var body: some View {
         Card(tint: tint) {
-            DisclosureGroup(isExpanded: $open) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let h = alert.headline { Text(h).font(.subheadline) }
-                    if let d = alert.description {
-                        Text(d.count > 900 ? String(d.prefix(900)) + "…" : d).font(.footnote).foregroundStyle(.secondary)
+            HStack(alignment: .top, spacing: 4) {
+                DisclosureGroup(isExpanded: $open) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let h = alert.headline { Text(h).font(.subheadline) }
+                        if let d = alert.description {
+                            Text(d.count > 900 ? String(d.prefix(900)) + "…" : d).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if let i = alert.instruction {
+                            (Text("What to do: ").bold() + Text(i)).font(.footnote)
+                        }
                     }
-                    if let i = alert.instruction {
-                        (Text("What to do: ").bold() + Text(i)).font(.footnote)
+                    .padding(.top, 6)
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(tint)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(alert.event).font(.headline).foregroundStyle(.primary)
+                            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
-                .padding(.top, 6)
-            } label: {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(tint)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(alert.event).font(.headline).foregroundStyle(.primary)
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
+                if let onHide { CloseButton(label: "Hide this alert", action: onHide) }
             }
         }
     }
@@ -203,14 +256,30 @@ struct SummaryLine: View {
 
     var body: some View {
         if let f = model.conditions.data {
-            let (icon, title, rest, tint) = content(f)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: icon).foregroundStyle(tint)
-                (Text(title).bold() + Text(rest)).font(.subheadline)
+            let alerts = model.alerts.data?.alerts ?? []
+            let summary = NowLogic.summary(forecast: f, alertCount: alerts.count)
+            let key = NowDismissals.summaryKey(summary, place: model.place?.name ?? "", alerts: alerts, day: day(f))
+            if model.dismissals.summaryKey != key {
+                let (icon, title, rest, tint) = content(f)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: icon).foregroundStyle(tint)
+                    (Text(title).bold() + Text(rest)).font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    CloseButton(label: "Close this line") {
+                        withAnimation(.easeOut(duration: 0.2)) { model.dismissals.summaryKey = key }
+                    }
+                }
+                .padding(.horizontal, 4)
             }
-            .padding(.horizontal, 4)
-            .accessibilityElement(children: .combine)
         }
+    }
+
+    /// The place's local date, so a closed "All clear" or "Rain on the way" comes back the next day.
+    private func day(_ f: PlaceForecast) -> String {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = f.timeZone
+        let d = c.dateComponents([.year, .month, .day], from: model.now)
+        return "\(d.year ?? 0)-\(d.month ?? 0)-\(d.day ?? 0)"
     }
 
     private func content(_ f: PlaceForecast) -> (String, String, String, Color) {
