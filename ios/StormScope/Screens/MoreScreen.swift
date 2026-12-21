@@ -48,13 +48,17 @@ struct MoreScreen: View {
         }
     }
 
+    private func freshnessText<T>(_ r: Resource<T>) -> String {
+        if r.data != nil { return TimeText.ago(r.freshness?.fetchedAt, now: model.now) }
+        return r.state == .loading ? "loading…" : "—"
+    }
+
     private func source<T>(_ name: String, _ r: Resource<T>, _ provider: String, _ url: URL, note: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(name)
                 Spacer()
-                Text(r.data == nil ? (r.state == .loading ? "loading…" : "—") : TimeText.ago(r.freshness?.fetchedAt, now: model.now))
-                    .foregroundStyle(.secondary)
+                Text(freshnessText(r)).foregroundStyle(.secondary)
             }
             Link(provider, destination: url).font(.caption)
             if let e = r.error { Text("Last refresh failed: \(e)").font(.caption).foregroundStyle(.red) }

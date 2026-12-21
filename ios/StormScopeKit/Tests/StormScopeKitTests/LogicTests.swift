@@ -124,3 +124,34 @@ let chicago = LngLat(lng: -87.6298, lat: 41.8781)
         #expect(NowLogic.observed(o, place: place, now: now) == nil)
     }
 }
+
+@Suite struct DecodingTests {
+    @Test func snakeKeysKeepDigitParts() {
+        #expect(camelCase("temperature_2m") == "temperature2m")
+        #expect(camelCase("temperature_2m_max") == "temperature2mMax")
+        #expect(camelCase("utc_offset_seconds") == "utcOffsetSeconds")
+        #expect(camelCase("time") == "time")
+    }
+
+    @Test func openMeteoBodyDecodes() throws {
+        let body = #"""
+        {"latitude":41.6,"longitude":-93.6,"timezone":"America/Chicago","utc_offset_seconds":-21600,
+         "current":{"time":1797822000,"is_day":0,"temperature_2m":2.5,"apparent_temperature":-1,"weather_code":0,
+                    "precipitation":0,"relative_humidity_2m":75,"wind_speed_10m":2.2,"wind_direction_10m":315,
+                    "wind_gusts_10m":5,"cloud_cover":0},
+         "hourly":{"time":[1797822000],"is_day":[0],"temperature_2m":[2.5],"apparent_temperature":[-1],"weather_code":[0],
+                   "precipitation":[0],"precipitation_probability":[3],"wind_speed_10m":[2.2],"wind_direction_10m":[315],
+                   "wind_gusts_10m":[5],"cloud_cover":[0]},
+         "daily":{"time":[1797746400],"weather_code":[1],"temperature_2m_max":[10],"temperature_2m_min":[-1],
+                  "precipitation_sum":[0],"precipitation_probability_max":[1],"sunrise":[1797787020],"sunset":[1797820020],
+                  "uv_index_max":[2.1]}}
+        """#
+        let f = try OpenMeteo.parsePlace(Data(body.utf8))
+        #expect(f.current.tempC == 2.5)
+        #expect(f.utcOffsetSec == -21600)
+        #expect(f.hourly.first?.precipProb == 3)
+        #expect(f.daily.first?.maxC == 10)
+        #expect(f.daily.first?.uvMax == 2.1)
+        #expect(f.daily.first?.date == "2026-12-20")
+    }
+}

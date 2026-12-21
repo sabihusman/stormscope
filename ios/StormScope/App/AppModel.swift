@@ -28,7 +28,9 @@ final class AppModel {
 
     private let defaults = UserDefaults.standard
     private enum Keys {
-        static let place = "stormscope.place", recent = "stormscope.recent", units = "stormscope.units"
+        static let place = "stormscope.place"
+        static let recent = "stormscope.recent"
+        static let units = "stormscope.units"
     }
     private var loadTask: Task<Void, Never>?
     /// The place the in-flight load is for, so a second request for the same place does not restart it.
@@ -204,7 +206,7 @@ final class AppModel {
 
     // MARK: - Persistence
 
-    private static func read<T: Decodable>(_ t: T.Type, _ key: String) -> T? {
+    private static func read<T: Decodable>(_: T.Type, _ key: String) -> T? {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
     }
     private func write<T: Encodable>(_ v: T, _ key: String) {

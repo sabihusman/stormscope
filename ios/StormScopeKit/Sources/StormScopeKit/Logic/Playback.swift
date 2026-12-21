@@ -54,7 +54,8 @@ extension TimeText {
     public static func agoLabel(_ t: Date, now: Date) -> String {
         let m = max(0, Int((now.timeIntervalSince(t) / 60).rounded()))
         if m < 60 { return "\(m) min ago" }
-        let h = m / 60, r = m % 60
+        let h = m / 60
+        let r = m % 60
         return r > 0 ? "\(h) h \(r) min ago" : "\(h) h ago"
     }
 
@@ -64,7 +65,8 @@ extension TimeText {
         let sign = min < 0 ? "−" : "+"
         let a = abs(min)
         if a < 60 { return "\(sign)\(a) min" }
-        let h = a / 60, m = a % 60
+        let h = a / 60
+        let m = a % 60
         return m > 0 ? "\(sign)\(h) h \(m) min" : "\(sign)\(h) h"
     }
 }

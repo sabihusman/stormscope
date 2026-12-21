@@ -18,7 +18,15 @@ public enum NWS {
             let severity: String?
             let urgency: String?
             let certainty: String?
-            let headline, description, instruction, onset, ends, expires, senderName, areaDesc, messageType: String?
+            let headline: String?
+            let description: String?
+            let instruction: String?
+            let onset: String?
+            let ends: String?
+            let expires: String?
+            let senderName: String?
+            let areaDesc: String?
+            let messageType: String?
         }
         let features: [Feature]?
     }
@@ -77,8 +85,16 @@ public enum NWS {
         struct Props: Decodable {
             let timestamp: String
             let textDescription: String?
-            let temperature, windDirection, windSpeed, windGust, barometricPressure, seaLevelPressure, relativeHumidity: QV?
-            let precipitationLastHour, precipitationLast3Hours, precipitationLast6Hours: QV?
+            let temperature: QV?
+            let windDirection: QV?
+            let windSpeed: QV?
+            let windGust: QV?
+            let barometricPressure: QV?
+            let seaLevelPressure: QV?
+            let relativeHumidity: QV?
+            let precipitationLastHour: QV?
+            let precipitationLast3Hours: QV?
+            let precipitationLast6Hours: QV?
         }
         let properties: Props
     }

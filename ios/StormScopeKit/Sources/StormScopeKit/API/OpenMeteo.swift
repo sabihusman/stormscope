@@ -44,29 +44,45 @@ public enum OpenMeteo {
     private struct PlaceResponse: Decodable {
         struct Current: Decodable {
             let time: Double
-            let is_day: Int?
-            let temperature_2m, apparent_temperature, precipitation, relative_humidity_2m: Double?
-            let wind_speed_10m, wind_direction_10m, wind_gusts_10m, cloud_cover: Double?
-            let weather_code: Int?
+            let isDay: Int?
+            let temperature2m: Double?
+            let apparentTemperature: Double?
+            let precipitation: Double?
+            let relativeHumidity2m: Double?
+            let windSpeed10m: Double?
+            let windDirection10m: Double?
+            let windGusts10m: Double?
+            let cloudCover: Double?
+            let weatherCode: Int?
         }
         struct Hourly: Decodable {
             let time: [Double]
-            let is_day: [Int?]?
-            let temperature_2m, apparent_temperature, precipitation, precipitation_probability: [Double?]
-            let wind_speed_10m, wind_direction_10m, wind_gusts_10m, cloud_cover: [Double?]
-            let weather_code: [Int?]
+            let isDay: [Int?]?
+            let temperature2m: [Double?]
+            let apparentTemperature: [Double?]
+            let precipitation: [Double?]
+            let precipitationProbability: [Double?]
+            let windSpeed10m: [Double?]
+            let windDirection10m: [Double?]
+            let windGusts10m: [Double?]
+            let cloudCover: [Double?]
+            let weatherCode: [Int?]
         }
         struct Daily: Decodable {
             let time: [Double]
-            let weather_code: [Int?]?
-            let temperature_2m_max, temperature_2m_min, precipitation_sum, precipitation_probability_max: [Double?]?
-            let sunrise, sunset: [Double?]?
-            let uv_index_max: [Double?]?
+            let weatherCode: [Int?]?
+            let temperature2mMax: [Double?]?
+            let temperature2mMin: [Double?]?
+            let precipitationSum: [Double?]?
+            let precipitationProbabilityMax: [Double?]?
+            let sunrise: [Double?]?
+            let sunset: [Double?]?
+            let uvIndexMax: [Double?]?
         }
         let latitude: Double
         let longitude: Double
         let timezone: String?
-        let utc_offset_seconds: Int?
+        let utcOffsetSeconds: Int?
         let current: Current
         let hourly: Hourly
         let daily: Daily?
@@ -83,13 +99,13 @@ public enum OpenMeteo {
             ("timeformat", "unixtime"), ("timezone", "auto"), ("wind_speed_unit", "ms"), ("models", "best_match"),
         ])
         let j = try await OpenMeteoBudget.shared.run(weight: 1) {
-            try await http.json(PlaceResponse.self, from: url, timeout: 20)
+            try await http.json(PlaceResponse.self, from: url, timeout: 20, snakeCase: true)
         }
         return parse(j)
     }
 
     private static func parse(_ j: PlaceResponse) -> PlaceForecast {
-        let offset = j.utc_offset_seconds ?? 0
+        let offset = j.utcOffsetSeconds ?? 0
         let h = j.hourly
         let at = { (a: [Double?]?, i: Int) -> Double? in
             guard let a, i < a.count else { return nil }
@@ -107,10 +123,10 @@ public enum OpenMeteo {
                 let ss = at(d.sunset, i).flatMap { $0 == 0 ? nil : date($0) }
                 daily.append(DayPoint(
                     time: date(t), date: iso.string(from: date(t + Double(offset))),
-                    code: d.weather_code.flatMap { i < $0.count ? $0[i] : nil },
-                    maxC: at(d.temperature_2m_max, i), minC: at(d.temperature_2m_min, i),
-                    precipMm: at(d.precipitation_sum, i), precipProb: at(d.precipitation_probability_max, i),
-                    sunrise: sr, sunset: ss, uvMax: at(d.uv_index_max, i)
+                    code: d.weatherCode.flatMap { i < $0.count ? $0[i] : nil },
+                    maxC: at(d.temperature2mMax, i), minC: at(d.temperature2mMin, i),
+                    precipMm: at(d.precipitationSum, i), precipProb: at(d.precipitationProbabilityMax, i),
+                    sunrise: sr, sunset: ss, uvMax: at(d.uvIndexMax, i)
                 ))
             }
         }
@@ -118,21 +134,21 @@ public enum OpenMeteo {
         var hourly: [HourPoint] = []
         for (i, t) in h.time.enumerated() where t >= hourStart {
             hourly.append(HourPoint(
-                time: date(t), tempC: at(h.temperature_2m, i), apparentC: at(h.apparent_temperature, i),
-                code: i < h.weather_code.count ? h.weather_code[i] : nil,
-                precipMm: at(h.precipitation, i), precipProb: at(h.precipitation_probability, i),
-                windMs: at(h.wind_speed_10m, i), gustMs: at(h.wind_gusts_10m, i), windDirDeg: at(h.wind_direction_10m, i),
-                cloudPct: at(h.cloud_cover, i),
-                isDay: h.is_day.map { i < $0.count ? $0[i] != 0 : true } ?? true
+                time: date(t), tempC: at(h.temperature2m, i), apparentC: at(h.apparentTemperature, i),
+                code: i < h.weatherCode.count ? h.weatherCode[i] : nil,
+                precipMm: at(h.precipitation, i), precipProb: at(h.precipitationProbability, i),
+                windMs: at(h.windSpeed10m, i), gustMs: at(h.windGusts10m, i), windDirDeg: at(h.windDirection10m, i),
+                cloudPct: at(h.cloudCover, i),
+                isDay: h.isDay.map { i < $0.count ? $0[i] != 0 : true } ?? true
             ))
         }
         let c = j.current
         return PlaceForecast(
             lngLat: LngLat(lng: j.longitude, lat: j.latitude),
             current: CurrentConditions(
-                time: date(c.time), tempC: c.temperature_2m, apparentC: c.apparent_temperature, code: c.weather_code,
-                precipMm: c.precipitation, humidityPct: c.relative_humidity_2m, windMs: c.wind_speed_10m,
-                gustMs: c.wind_gusts_10m, windDirDeg: c.wind_direction_10m, cloudPct: c.cloud_cover, isDay: (c.is_day ?? 1) != 0
+                time: date(c.time), tempC: c.temperature2m, apparentC: c.apparentTemperature, code: c.weatherCode,
+                precipMm: c.precipitation, humidityPct: c.relativeHumidity2m, windMs: c.windSpeed10m,
+                gustMs: c.windGusts10m, windDirDeg: c.windDirection10m, cloudPct: c.cloudCover, isDay: (c.isDay ?? 1) != 0
             ),
             hourly: hourly, timezone: j.timezone ?? "UTC", utcOffsetSec: offset, daily: daily
         )
@@ -140,6 +156,6 @@ public enum OpenMeteo {
 
     /// Test hook: parse a saved response body.
     static func parsePlace(_ data: Data) throws -> PlaceForecast {
-        parse(try JSONDecoder().decode(PlaceResponse.self, from: data))
+        parse(try JSONDecoder.api(snakeCase: true).decode(PlaceResponse.self, from: data))
     }
 }

@@ -61,7 +61,7 @@ struct WeatherMapView: UIViewRepresentable {
         return map
     }
 
-    func updateUIView(_ map: MLNMapView, context: Context) {
+    func updateUIView(_: MLNMapView, context: Context) {
         let c = context.coordinator
         c.onTap = onTap
         c.reduceMotion = reduceMotion
@@ -81,7 +81,10 @@ struct WeatherMapView: UIViewRepresentable {
         private var placeMark: PlaceAnnotation?
         private var selectionMark: SelectionAnnotation?
 
-        private static let satAnchor = "sat-anchor", radarAnchor = "radar-anchor", hillshade = "hillshade", placeClear = "place-clear"
+        private static let satAnchor = "sat-anchor"
+        private static let radarAnchor = "radar-anchor"
+        private static let hillshade = "hillshade"
+        private static let placeClear = "place-clear"
         private var placeClearSource: MLNShapeSource?
 
         @objc func tapped(_ g: UITapGestureRecognizer) {
@@ -111,8 +114,11 @@ struct WeatherMapView: UIViewRepresentable {
             }
             // Keep basemap labels out from under the place dot (port of clearLabelsUnder): an invisible icon at the place,
             // on top of the style, that label placement treats as taken. A town's own label otherwise sits on its dot.
-            let w = 150.0, h = 48.0
-            style.setImage(UIGraphicsImageRenderer(size: CGSize(width: w, height: h)).image { _ in }, forName: Self.placeClear)
+            let w = 150.0
+            let h = 48.0
+            style.setImage(UIGraphicsImageRenderer(size: CGSize(width: w, height: h)).image { _ in
+                // Draws nothing: the image is a fully transparent box that only reserves space for label placement.
+            }, forName: Self.placeClear)
             let clearSrc = MLNShapeSource(identifier: Self.placeClear, shape: nil, options: nil)
             style.addSource(clearSrc)
             let clear = MLNSymbolStyleLayer(identifier: Self.placeClear, source: clearSrc)
@@ -223,6 +229,7 @@ struct WeatherMapView: UIViewRepresentable {
     }
 }
 
+/// Marker type: tells the place pin apart from the tapped point in `mapView(_:viewFor:)`.
 final class PlaceAnnotation: MLNPointAnnotation {}
 
 /// The place's dot with its short name beneath (the basemap's own label for it is held off by the place-clear box).
@@ -254,12 +261,13 @@ final class PlaceMarkerView: MLNAnnotationView {
         accessibilityLabel = "Selected location: \(name ?? "")"
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    required init?(coder _: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
+/// Marker type for the tapped point.
 final class SelectionAnnotation: MLNPointAnnotation {}
 
 extension WeatherMapView.Coordinator: @preconcurrency MLNMapViewDelegate {
-    func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+    func mapView(_: MLNMapView, didFinishLoading style: MLNStyle) {
         styleLoaded(style)
     }
 
@@ -285,5 +293,5 @@ extension WeatherMapView.Coordinator: @preconcurrency MLNMapViewDelegate {
         return v
     }
 
-    func mapView(_ mapView: MLNMapView, annotationCanShowCallout annotation: MLNAnnotation) -> Bool { false }
+    func mapView(_: MLNMapView, annotationCanShowCallout _: MLNAnnotation) -> Bool { false }
 }

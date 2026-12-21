@@ -33,7 +33,11 @@ public enum Blocks {
     public static let maxVisibleBlocks = 16
     public static let minBlockZoom = 5.5
 
-    public static func level(forZoom z: Double) -> BlockID.Level { z >= 10.5 ? .fine : z >= 8.5 ? .medium : .coarse }
+    public static func level(forZoom z: Double) -> BlockID.Level {
+        if z >= 10.5 { return .fine }
+        if z >= 8.5 { return .medium }
+        return .coarse
+    }
 
     public static func bbox(_ b: BlockID) -> BBox {
         let d = degrees(b.level)
@@ -53,8 +57,10 @@ public enum Blocks {
     /// Blocks intersecting `bounds`, nearest-to-centre first, capped at `max`; latitude clamped to ±80°.
     public static func blocks(for bounds: BBox, level: BlockID.Level, center c: LngLat, max: Int = maxVisibleBlocks) -> [BlockID] {
         let d = degrees(level)
-        let x0 = Int(floor(bounds.west / d)), x1 = Int(floor(bounds.east / d))
-        let y0 = Int(floor(Swift.max(-80, bounds.south) / d)), y1 = Int(floor(Swift.min(80, bounds.north) / d))
+        let x0 = Int(floor(bounds.west / d))
+        let x1 = Int(floor(bounds.east / d))
+        let y0 = Int(floor(Swift.max(-80, bounds.south) / d))
+        let y1 = Int(floor(Swift.min(80, bounds.north) / d))
         guard x0 <= x1, y0 <= y1 else { return [] }
         var out: [(BlockID, Double)] = []
         for x in x0...x1 {
@@ -68,7 +74,8 @@ public enum Blocks {
 
     /// n×n sample points spanning the block inclusive of its edges.
     public static func gridSpec(_ b: BlockID) -> GridSpec {
-        let bb = bbox(b), n = gridN
+        let bb = bbox(b)
+        let n = gridN
         let round4 = { (v: Double) in (v * 10_000).rounded() / 10_000 }
         var points: [LngLat] = []
         for r in 0..<n {

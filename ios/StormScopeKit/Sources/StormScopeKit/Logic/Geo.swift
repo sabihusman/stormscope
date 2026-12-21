@@ -16,15 +16,19 @@ public enum Geo {
 
     /// Great-circle distance (haversine).
     public static func haversine(_ a: LngLat, _ b: LngLat) -> Double {
-        let p1 = rad(a.lat), p2 = rad(b.lat)
-        let dp = rad(b.lat - a.lat), dl = rad(wrapDeltaLng(b.lng - a.lng))
+        let p1 = rad(a.lat)
+        let p2 = rad(b.lat)
+        let dp = rad(b.lat - a.lat)
+        let dl = rad(wrapDeltaLng(b.lng - a.lng))
         let s = pow(sin(dp / 2), 2) + cos(p1) * cos(p2) * pow(sin(dl / 2), 2)
         return 2 * earthRadiusM * asin(min(1, sqrt(s)))
     }
 
     /// Initial bearing from a to b, degrees clockwise from north.
     public static func bearing(_ a: LngLat, _ b: LngLat) -> Double {
-        let p1 = rad(a.lat), p2 = rad(b.lat), dl = rad(wrapDeltaLng(b.lng - a.lng))
+        let p1 = rad(a.lat)
+        let p2 = rad(b.lat)
+        let dl = rad(wrapDeltaLng(b.lng - a.lng))
         let y = sin(dl) * cos(p2)
         let x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
         return (deg(atan2(y, x)) + 360).truncatingRemainder(dividingBy: 360)
@@ -32,8 +36,10 @@ public enum Geo {
 
     /// Destination point given start, bearing (deg) and distance (m).
     public static func destination(_ start: LngLat, bearing b: Double, distance d: Double) -> LngLat {
-        let delta = d / earthRadiusM, theta = rad(b)
-        let p1 = rad(start.lat), l1 = rad(start.lng)
+        let delta = d / earthRadiusM
+        let theta = rad(b)
+        let p1 = rad(start.lat)
+        let l1 = rad(start.lng)
         let sinp2 = sin(p1) * cos(delta) + cos(p1) * sin(delta) * cos(theta)
         let p2 = asin(sinp2)
         let y = sin(theta) * sin(delta) * cos(p1)

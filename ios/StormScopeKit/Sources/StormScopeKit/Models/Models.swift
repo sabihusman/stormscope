@@ -12,7 +12,10 @@ public struct LngLat: Codable, Hashable, Sendable {
 }
 
 public struct BBox: Codable, Hashable, Sendable {
-    public var west: Double, south: Double, east: Double, north: Double
+    public var west: Double
+    public var south: Double
+    public var east: Double
+    public var north: Double
     public init(west: Double, south: Double, east: Double, north: Double) {
         self.west = west
         self.south = south
@@ -132,7 +135,10 @@ public struct PlaceForecast: Sendable, Hashable {
 public struct StationObs: Sendable, Hashable {
     public enum Provider: String, Sendable { case weatherGov = "weather.gov", openMeteo = "open-meteo" }
     public struct Precip: Sendable, Hashable {
-        public var lastHourMm: Double?, last3hMm: Double?, last6hMm: Double?, last24hMm: Double?
+        public var lastHourMm: Double?
+        public var last3hMm: Double?
+        public var last6hMm: Double?
+        public var last24hMm: Double?
     }
     public var stationId: String
     public var name: String

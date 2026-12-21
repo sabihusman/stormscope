@@ -228,7 +228,8 @@ struct ConditionsCard: View {
 
     @ViewBuilder
     private func loaded(_ f: PlaceForecast, _ r: Resource<PlaceForecast>) -> some View {
-        let c = f.current, u = model.units
+        let c = f.current
+        let u = model.units
         let w = WMO.describe(c.code, isDay: c.isDay)
         let stamp = model.now.formatted(Date.FormatStyle(timeZone: f.timeZone).weekday(.abbreviated).day().month(.abbreviated).hour().minute())
         Text("Now · \(stamp)").font(.caption).foregroundStyle(.secondary)
@@ -300,7 +301,8 @@ struct HourlyCard: View {
     }
 
     private func strip(_ f: PlaceForecast) -> some View {
-        let tz = f.timeZone, u = model.units
+        let tz = f.timeZone
+        let u = model.units
         let hours = f.hourly.prefix(span).filter { $0.tempC != nil || $0.code != nil }
         let firstDay = hours.first.map { TimeText.localDate($0.time, in: tz) } ?? ""
         return ScrollView(.horizontal, showsIndicators: false) {

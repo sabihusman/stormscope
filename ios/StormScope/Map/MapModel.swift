@@ -29,7 +29,9 @@ final class MapModel {
         didSet { UserDefaults.standard.set(terrain, forKey: Keys.terrain) }
     }
     private enum Keys {
-        static let background = "stormscope.map.background", satProduct = "stormscope.map.satProduct", terrain = "stormscope.map.terrain"
+        static let background = "stormscope.map.background"
+        static let satProduct = "stormscope.map.satProduct"
+        static let terrain = "stormscope.map.terrain"
     }
 
     var radar = Resource<RadarData>()

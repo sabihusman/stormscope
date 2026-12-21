@@ -20,7 +20,9 @@ private func isOpenMeteo(_ url: URL) -> Bool { url.host?.hasSuffix("open-meteo.c
 public func limitTier(_ error: Error) -> LimitTier? {
     guard let e = error as? HTTPError, e.status == 429, isOpenMeteo(e.url) else { return nil }
     let r = (e.reason ?? "").lowercased()
-    return r.contains("daily") ? .day : r.contains("hourly") ? .hour : .minute
+    if r.contains("daily") { return .day }
+    if r.contains("hourly") { return .hour }
+    return .minute
 }
 
 /// Identifies this app to APIs that ask for a User-Agent with contact (api.weather.gov, Nominatim).
@@ -48,10 +50,12 @@ public struct HTTP: Sendable {
     }
 
     /// Decodes JSON; an OK status with a non-JSON body is reported as a throttling/error page.
-    public func json<T: Decodable>(_ type: T.Type, from url: URL, headers: [String: String] = [:], timeout: TimeInterval = 15) async throws -> T {
+    /// `snakeCase`: the service's keys are snake_case (`temperature_2m`), read into camelCase properties (`temperature2m`).
+    public func json<T: Decodable>(_: T.Type, from url: URL, headers: [String: String] = [:], timeout: TimeInterval = 15,
+                                   snakeCase: Bool = false) async throws -> T {
         let d = try await data(url, headers: headers, timeout: timeout)
         do {
-            return try JSONDecoder().decode(T.self, from: d)
+            return try JSONDecoder.api(snakeCase: snakeCase).decode(T.self, from: d)
         } catch {
             if (try? JSONSerialization.jsonObject(with: d)) == nil {
                 throw HTTPError(status: 200, url: url, nonJSON: true)
@@ -86,6 +90,36 @@ public func describeError(_ error: Error) -> String {
     if error is CancellationError { return "Cancelled" }
     if error is DecodingError { return "Unexpected response format" }
     return (error as NSError).localizedDescription
+}
+
+extension JSONDecoder {
+    /// A decoder for API responses. Foundation's `.convertFromSnakeCase` turns `temperature_2m` into `temperature2M`;
+    /// this one leaves a part that starts with a digit as it is (`temperature2m`, `windSpeed10m`).
+    static func api(snakeCase: Bool) -> JSONDecoder {
+        let d = JSONDecoder()
+        if snakeCase {
+            d.keyDecodingStrategy = .custom { path in
+                APIKey(stringValue: camelCase(path.last!.stringValue))
+            }
+        }
+        return d
+    }
+}
+
+/// `temperature_2m_max` → `temperature2mMax`.
+func camelCase(_ snake: String) -> String {
+    let parts = snake.split(separator: "_", omittingEmptySubsequences: true)
+    guard let first = parts.first else { return snake }
+    return String(first) + parts.dropFirst().map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
+}
+
+private struct APIKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { nil }
+    init(stringValue: String) {
+        self.stringValue = stringValue
+    }
+    init?(intValue: Int) { nil }
 }
 
 extension URL {

@@ -294,7 +294,7 @@ struct PointChip: View {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: "mappin.circle.fill").font(.title2).foregroundStyle(.orange).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(PointText.where_(p, place: app.place, units: app.units)).font(.caption).foregroundStyle(.secondary)
+                    Text(PointText.location(p, place: app.place, units: app.units)).font(.caption).foregroundStyle(.secondary)
                     Text(PointText.headline(map.pointForecast, units: app.units)).font(.subheadline.weight(.semibold)).lineLimit(2)
                 }
                 Spacer(minLength: 4)
@@ -315,7 +315,7 @@ struct PointChip: View {
 
 enum PointText {
     /// "12 mi NE of Des Moines", "at Des Moines", or the coordinates when no place is set.
-    static func where_(_ p: LngLat, place: Place?, units: Units) -> String {
+    static func location(_ p: LngLat, place: Place?, units: Units) -> String {
         guard let place else { return String(format: "%.3f, %.3f", p.lat, p.lng) }
         let name = place.name.components(separatedBy: ",")[0]
         let d = Geo.haversine(place.lngLat, p)
@@ -344,7 +344,7 @@ struct PointDetails: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let p = map.selection, let f = map.pointForecast.data {
-                        Text(PointText.where_(p, place: app.place, units: app.units)).foregroundStyle(.secondary)
+                        Text(PointText.location(p, place: app.place, units: app.units)).foregroundStyle(.secondary)
                         Text(PointText.headline(map.pointForecast, units: app.units)).font(.title3.weight(.semibold))
                         let rain = f.hourly.prefix(24).reduce(0) { $0 + ($1.precipMm ?? 0) }
                         Text("Rain next 24 h: \(app.units.precip(rain))").font(.subheadline)
