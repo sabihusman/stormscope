@@ -10,7 +10,11 @@ public enum Units: String, Codable, Sendable, CaseIterable {
         locale.region?.identifier == "US" ? .imperial : .metric
     }
 
-    private func f(_ v: Double, _ digits: Int) -> String { String(format: "%.\(digits)f", v) }
+    /// Fixed digits; a value that rounds to zero has no minus sign ("0°", never "-0°").
+    private func f(_ v: Double, _ digits: Int) -> String {
+        let s = String(format: "%.\(digits)f", v)
+        return s.hasPrefix("-") && (Double(s) ?? 1) == 0 ? String(s.dropFirst()) : s
+    }
 
     public func temp(_ c: Double?, digits: Int = 0) -> String {
         guard let c else { return "—" }
@@ -36,6 +40,12 @@ public enum Units: String, Codable, Sendable, CaseIterable {
     public func precip(_ mm: Double?, digits: Int? = nil) -> String {
         guard let mm else { return "—" }
         return self == .imperial ? "\(f(mm / 25.4, digits ?? 2)) in" : "\(f(mm, digits ?? 1)) mm"
+    }
+
+    /// Snowfall depth: Open-Meteo gives centimetres of snow.
+    public func snow(_ cm: Double?) -> String {
+        guard let cm else { return "—" }
+        return self == .imperial ? "\(f(cm / 2.54, 1)) in" : "\(f(cm, 1)) cm"
     }
 
     public func distance(_ m: Double?) -> String {

@@ -33,6 +33,7 @@ struct SettingsPage: View {
             } footer: {
                 Text("The same choice as the sun-and-moon switch at the top right. \(reduceMotion ? "Motion: reduced (from your phone's setting) — animations are simplified." : "Motion: full — turn on Reduce Motion in the phone's Accessibility settings to simplify animations.")")
             }
+            AlertNotificationsSection()
             Section {
                 if let p = app.place {
                     LabeledContent("Current place", value: p.name)
@@ -71,5 +72,38 @@ struct SettingsPage: View {
             storedTheme = ""
             eclipse.follow(dark: RootView.systemScheme == .dark)
         }
+    }
+}
+
+/// Settings › Alert notifications: warnings for the place, checked on this phone (there is no push server), with
+/// what that means for timing said plainly.
+struct AlertNotificationsSection: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        @Bindable var app = app
+        Section {
+            Toggle(isOn: Binding(get: { app.notifyAlerts }, set: { on in Task { await app.setNotifyAlerts(on) } })) {
+                Text("Notify me of warnings\(app.place.map { " for \($0.name.components(separatedBy: ",")[0])" } ?? "")")
+            }
+            .disabled(app.place == nil || app.notificationStatus == .denied)
+            if app.notifyAlerts {
+                Toggle("Also watches and flood and winter storm warnings", isOn: $app.notifyMore)
+            }
+            if app.notificationStatus == .denied {
+                Button("Allow notifications in Settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                }
+            }
+        } header: {
+            Text("Alert notifications")
+        } footer: {
+            Text("""
+            Always: \(AlertNotifier.warnings.joined(separator: ", ")). \
+            StormScope checks the National Weather Service on this phone when iOS lets it run in the background (often every 15 minutes to a few hours, never while Background App Refresh is off) and whenever its widget refreshes, so a notification can come late or not at all. It does not replace your phone's Emergency Alerts or a weather radio. Nothing is sent to a server.
+            """)
+        }
+        .task { await app.refreshNotificationStatus() }
     }
 }

@@ -27,6 +27,12 @@ targets:
     dependencies:
       - package: StormScopeKit
       - package: MapLibre
+      - target: StormScopeWidget
+    # Shared with the widget: the place, the last forecast and alerts, the notification choices.
+    entitlements:
+      path: StormScope/StormScope.entitlements
+      properties:
+        com.apple.security.application-groups: [$(APP_GROUP)]
     info:
       path: StormScope/Resources/Info.plist
       properties:
@@ -38,6 +44,10 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocationWhenInUseUsageDescription: StormScope uses your location to show the weather, alerts and radar where you are. It is not stored on any server.
+        AppGroup: $(APP_GROUP)
+        # The background alert check (iOS decides when it runs).
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [$(APP_BUNDLE_ID).alerts]
     # Bundle ID and signing team come from Config/Signing.xcconfig (and your git-ignored Config/Local.xcconfig).
     configFiles:
       Debug: Config/Signing.xcconfig
@@ -48,3 +58,32 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
+  StormScopeWidget:
+    type: app-extension
+    platform: iOS
+    # WeatherIcon is shared with the app.
+    sources: [StormScopeWidget, StormScope/Shared]
+    dependencies:
+      - package: StormScopeKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: StormScopeWidget/StormScopeWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [$(APP_GROUP)]
+    info:
+      path: StormScopeWidget/Info.plist
+      properties:
+        CFBundleDisplayName: StormScope
+        AppGroup: $(APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES

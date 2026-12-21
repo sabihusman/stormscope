@@ -120,6 +120,18 @@ public struct DayPoint: Codable, Sendable, Hashable, Identifiable {
     public var sunrise: Date?
     public var sunset: Date?
     public var uvMax: Double?
+    /// Feels-like high and low.
+    public var apparentMaxC: Double?
+    public var apparentMinC: Double?
+    /// Rain (mm) and snowfall (cm, as snow) within `precipMm`, the water total.
+    public var rainMm: Double?
+    public var snowCm: Double?
+    /// Hours with precipitation.
+    public var precipHours: Double?
+    public var windMaxMs: Double?
+    public var gustMaxMs: Double?
+    /// The day's dominant wind direction (degrees, from).
+    public var windDirDeg: Double?
 }
 
 public struct PlaceForecast: Codable, Sendable, Hashable {

@@ -1,6 +1,8 @@
 import Foundation
 import Observation
 import StormScopeKit
+import UserNotifications
+import WidgetKit
 
 /// App state and data loading: the iOS counterpart of src/state/store.ts + DataController.tsx (Now-screen slice).
 @MainActor @Observable
@@ -9,7 +11,21 @@ final class AppModel {
 
     var tab: Tab = .now
     var place: Place? { didSet { placeChanged(from: oldValue) } }
-    var units: Units { didSet { defaults.set(units.rawValue, forKey: Keys.units) } }
+    var units: Units {
+        didSet {
+            defaults.set(units.rawValue, forKey: Keys.units)
+            shared.units = units
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+    /// What the widget and the background alert check read (the App Group).
+    let shared = SharedStore.shared
+    /// Alert notifications: on only after the person turns them on and iOS allows them.
+    var notifyAlerts: Bool { didSet { shared.notify = notifyAlerts } }
+    /// Also the watches and the flood and winter warnings.
+    var notifyMore: Bool { didSet { shared.notifyMore = notifyMore } }
+    /// iOS's answer for notifications (denied: the switch can only point to Settings).
+    var notificationStatus: UNAuthorizationStatus = .notDetermined
     var recentPlaces: [Place]
     /// Places kept on purpose (More › Saved places), at most `maxSaved`; one tap switches to one.
     private(set) var savedPlaces: [Place]
@@ -61,8 +77,12 @@ final class AppModel {
         units = (UserDefaults.standard.string(forKey: Keys.units)).flatMap(Units.init(rawValue:)) ?? .deviceDefault()
         recentPlaces = Self.read([Place].self, Keys.recent) ?? []
         savedPlaces = Self.read([Place].self, Keys.saved) ?? []
+        notifyAlerts = SharedStore.shared.notify
+        notifyMore = SharedStore.shared.notifyMore
         rememberPlace = UserDefaults.standard.object(forKey: Keys.remember) as? Bool ?? true
         place = Self.read(Place.self, Keys.place)
+        shared.units = units
+        if shared.place?.lngLat != place?.lngLat { shared.place = place }
         restoreOffline()
         // First run: no place yet, so the picker is the first screen.
         pickerOpen = place == nil
@@ -81,6 +101,30 @@ final class AppModel {
         }
         place = p
         pickerOpen = false
+    }
+
+    // MARK: - Alert notifications
+
+    func refreshNotificationStatus() async {
+        notificationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        // Turned off in the phone's Settings: the app's switch says so too.
+        if notificationStatus == .denied { notifyAlerts = false }
+    }
+
+    /// Turn alert notifications on (asking iOS the first time) or off.
+    func setNotifyAlerts(_ on: Bool) async {
+        guard on else { notifyAlerts = false; return }
+        let center = UNUserNotificationCenter.current()
+        if await center.notificationSettings().authorizationStatus == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
+        await refreshNotificationStatus()
+        notifyAlerts = notificationStatus == .authorized || notificationStatus == .provisional
+        if notifyAlerts {
+            // Alerts already in effect when notifications are turned on are not announced afterwards as if new.
+            if let a = alerts.data?.alerts { shared.notified = AlertNotifier.remember(a.map(\.id), in: shared.notified) }
+            BackgroundAlerts.schedule()
+        }
     }
 
     /// Keep or stop keeping a place (by name, as on the web).
@@ -163,6 +207,8 @@ final class AppModel {
         defaults.removeObject(forKey: Keys.recent)
         defaults.removeObject(forKey: Keys.saved)
         offline.clear()
+        shared.forget()
+        WidgetCenter.shared.reloadAllTimelines()
         recentPlaces = []
         savedPlaces = []
         trip.clear()
@@ -176,6 +222,13 @@ final class AppModel {
 
     private func placeChanged(from old: Place?) {
         guard place != old else { return }
+        // The widget and the background check follow the place (a new place's old data is not theirs).
+        if shared.place?.lngLat != place?.lngLat {
+            shared.forecast = nil
+            shared.alerts = nil
+        }
+        shared.place = place
+        WidgetCenter.shared.reloadAllTimelines()
         if let place, rememberPlace { write(place, Keys.place) }
         trip.placeChanged(place?.lngLat)
         // A different place: drop the old place's data so no card shows another place's numbers.
@@ -219,6 +272,8 @@ final class AppModel {
             let fr = Freshness(fetchedAt: .now, dataTime: f.current.time, source: OpenMeteo.source, sourceURL: OpenMeteo.sourceURL)
             conditions.succeed(f, freshness: fr)
             offline.update(p) { $0.conditions = .init(data: f, freshness: fr) }
+            shared.forecast = .init(data: f, fetchedAt: fr.fetchedAt)
+            WidgetCenter.shared.reloadAllTimelines()
         } catch {
             guard place?.lngLat == p, !Task.isCancelled else { return }
             conditions.fail(describeError(error))
@@ -233,6 +288,8 @@ final class AppModel {
             let fr = Freshness(fetchedAt: .now, source: NWS.source, sourceURL: NWS.sourceURL)
             alerts.succeed(a, freshness: fr)
             offline.update(p) { $0.alerts = .init(data: a, freshness: fr) }
+            shared.alerts = .init(data: a, fetchedAt: fr.fetchedAt)
+            if let place { await AlertCheck.notify(a.alerts, place: place, store: shared) }
         } catch {
             guard place?.lngLat == p, !Task.isCancelled else { return }
             alerts.fail(describeError(error))
@@ -282,6 +339,7 @@ final class AppModel {
     func becameActive() {
         now = .now
         if let t = conditions.freshness?.fetchedAt, now.timeIntervalSince(t) > 600 { reload() }
+        Task { await refreshNotificationStatus() }
     }
 
     /// The place's last saved data, shown marked stale until the refresh lands (or with no connection).
