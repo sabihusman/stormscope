@@ -10,6 +10,8 @@ struct MapScreen: View {
     @State private var layersOpen = false
     @State private var confirming = false
     @State private var reconcileTask: Task<Void, Never>?
+    /// The "zoom in" hint was closed; it comes back when the user picks another forecast overlay.
+    @State private var zoomHintClosed = false
 
     var body: some View {
         @Bindable var map = map
@@ -63,7 +65,10 @@ struct MapScreen: View {
             scheduleReconcile()
             Task { await loadPoints(force: true) }
         }
-        .onChange(of: map.overlay) { scheduleReconcile(after: 0) }
+        .onChange(of: map.overlay) {
+            zoomHintClosed = false
+            scheduleReconcile(after: 0)
+        }
         // A new trip route: fit it into view once (now, or when the map next appears).
         .onChange(of: app.trip.routeVersion) { fitTripIfNew() }
         .onChange(of: map.rainHorizon) { scheduleReconcile(after: 0) }
@@ -205,8 +210,9 @@ struct MapScreen: View {
             }
             .padding(.trailing, 12)
             .padding(.top, 8)
-            if map.overlay != .none { forecastStatus }
             Spacer()
+            // The forecast status sits low, just above the bottom controls, so it never covers the map's middle.
+            if map.overlay != .none { forecastStatus }
             if map.selection != nil { SelectionChip() }
             if map.animates {
                 PlaybackControl(alwaysExpanded: hSize == .regular)
@@ -215,18 +221,10 @@ struct MapScreen: View {
         .padding(.bottom, 8)
     }
 
-    /// "Zoom in to see the forecast" below forecast zoom (with a jump to the place), or the blocks loading.
+    /// Below forecast zoom: a small one-line pill (tap it to zoom to the place, or close it); or the blocks loading.
     @ViewBuilder private var forecastStatus: some View {
         if map.forecast.belowForecastZoom {
-            HStack(spacing: 10) {
-                Text("Zoom in to see the forecast").font(.subheadline.weight(.semibold))
-                if let p = app.place {
-                    Button("Zoom to \(p.name.components(separatedBy: ",")[0])") { map.fly(to: p.lngLat, zoom: 9) }
-                        .buttonStyle(.borderedProminent).controlSize(.small)
-                }
-            }
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(.regularMaterial, in: Capsule())
+            if !zoomHintClosed { zoomHint }
         } else if map.forecast.loadingCount > 0 {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -238,6 +236,39 @@ struct MapScreen: View {
             Text("Forecast unavailable — \(e)").font(.caption).padding(.horizontal, 12).padding(.vertical, 6)
                 .background(.regularMaterial, in: Capsule())
         }
+    }
+
+    private var zoomHint: some View {
+        HStack(spacing: 0) {
+            Button {
+                if let p = app.place { map.fly(to: p.lngLat, zoom: 9) }
+            } label: {
+                Label(zoomHintText, systemImage: "plus.magnifyingglass")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(app.place == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
+                    .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 7)
+            }
+            .disabled(app.place == nil)
+            .accessibilityHint(app.place == nil ? "" : "Zooms the map in so the forecast shows")
+            Button {
+                zoomHintClosed = true
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 7)
+                    .frame(minWidth: 36, minHeight: 32)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Close")
+        }
+        .buttonStyle(.plain)
+        .background(.regularMaterial, in: Capsule())
+    }
+
+    private var zoomHintText: String {
+        guard let p = app.place else { return "Zoom in to see the forecast" }
+        return "Zoom to \(p.name.components(separatedBy: ",")[0]) for the forecast"
     }
 
     private var pickOverlay: some View {

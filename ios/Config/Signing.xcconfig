@@ -2,7 +2,10 @@
 // different bundle ID) go in Local.xcconfig in this same Config folder, which git ignores, so `xcodegen generate` never
 // wipes them. Example Local.xcconfig:
 //   DEVELOPMENT_TEAM = ABCDE12345
-//   PRODUCT_BUNDLE_IDENTIFIER = com.yourname.stormscope
-PRODUCT_BUNDLE_IDENTIFIER = app.stormscope.ios
+//   APP_BUNDLE_ID = com.yourname.stormscope
+// The widget's bundle ID and the App Group the app and widget share follow APP_BUNDLE_ID.
+APP_BUNDLE_ID = app.stormscope.ios
 CODE_SIGN_STYLE = Automatic
 #include? "Local.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_ID)
+APP_GROUP = group.$(APP_BUNDLE_ID)

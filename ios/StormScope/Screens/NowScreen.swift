@@ -10,7 +10,9 @@ struct NowScreen: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                // Lazy: only the cards on screen are built, so the light/dark swap at the eclipse's totality re-draws
+                // those alone (the rest are built in the new theme when scrolled to).
+                LazyVStack(alignment: .leading, spacing: 12) {
                     if model.place != nil {
                         // Active alerts stay first; the calm status lines ("No active NWS alerts", "All clear")
                         // sit below the forecast cards.
@@ -344,7 +346,8 @@ struct HourlyCard: View {
         let hours = f.hourly.prefix(span).filter { $0.tempC != nil || $0.code != nil }
         let firstDay = hours.first.map { TimeText.localDate($0.time, in: tz) } ?? ""
         return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
+            // Lazy: up to 48 columns of icons and text, of which only the visible ones are built.
+            LazyHStack(spacing: 14) {
                 ForEach(Array(hours.enumerated()), id: \.element.time) { i, h in
                     // The "Now" card is the headline's own reading, not the top of the hour.
                     let cur = i == 0 ? f.current : nil
@@ -373,6 +376,8 @@ struct HourlyCard: View {
 
 struct DailyCard: View {
     @Environment(AppModel.self) private var model
+    /// The day whose card is open (its index in the 7 days), or nil.
+    @State private var openDay: Int?
 
     var body: some View {
         let r = model.conditions
@@ -383,7 +388,12 @@ struct DailyCard: View {
                     RetryLine(text: "7-day forecast unavailable — no daily data in the response") { model.reload() }
                 } else {
                     let today = TimeText.localDate(model.now, in: f.timeZone)
-                    ForEach(f.daily.prefix(7)) { d in row(d, today: today) }
+                    let days = Array(f.daily.prefix(7))
+                    ForEach(Array(days.enumerated()), id: \.element.date) { i, d in
+                        Button { openDay = i } label: { row(d, today: today) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens this day's forecast")
+                    }
                     Text("Open-Meteo daily · days in \(f.timezone.replacingOccurrences(of: "_", with: " ")) time")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
@@ -393,23 +403,31 @@ struct DailyCard: View {
                 Text("Loading the 7-day forecast…").font(.caption).foregroundStyle(.secondary)
             }
         }
+        .sheet(item: Binding(get: { openDay.map(DayIndex.init) }, set: { openDay = $0?.id })) { start in
+            DayCardsSheet(start: start.id)
+        }
     }
+
+    private struct DayIndex: Identifiable { let id: Int }
 
     private func row(_ d: DayPoint, today: String) -> some View {
         let u = model.units
         let w = WMO.describe(d.code)
         return HStack {
-            Text(dayLabel(d, today: today)).frame(width: 84, alignment: .leading)
+            Text(Self.dayLabel(d, today: today)).frame(width: 84, alignment: .leading)
             WeatherIcon(code: w).frame(width: 28)
             Text(d.precipProb.map { "\(Int($0.rounded())) %" } ?? "").font(.caption).foregroundStyle(.blue).frame(width: 40, alignment: .trailing)
             Spacer()
             Text(u.tempShort(d.minC)).foregroundStyle(.secondary)
             Text(u.tempShort(d.maxC)).bold().frame(width: 40, alignment: .trailing)
+            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
         }
         .font(.subheadline)
+        .contentShape(Rectangle())
     }
 
-    private func dayLabel(_ d: DayPoint, today: String) -> String {
+    /// "Today", "Tomorrow" or the weekday ("Wed").
+    static func dayLabel(_ d: DayPoint, today: String) -> String {
         if d.date == today { return "Today" }
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
@@ -417,29 +435,5 @@ struct DailyCard: View {
         guard let day = f.date(from: d.date), let t = f.date(from: today) else { return d.date }
         if day.timeIntervalSince(t) == 86_400 { return "Tomorrow" }
         return day.formatted(Date.FormatStyle(timeZone: .gmt).weekday(.abbreviated))
-    }
-}
-
-// MARK: - Weather icon
-
-/// An SF Symbol for a WMO code, tinted by kind. Multicolor draws clouds and the moon white, which vanish on light cards.
-struct WeatherIcon: View {
-    let code: WeatherCode
-    var body: some View {
-        Image(systemName: code.symbol)
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(tint)
-            .accessibilityLabel(code.label)
-    }
-
-    private var tint: Color {
-        let s = code.symbol
-        if s.contains("bolt") { return .purple }
-        if s.contains("snow") || s.contains("sleet") { return .cyan }
-        if s.contains("rain") || s.contains("drizzle") { return .blue }
-        if s.contains("moon") { return .indigo }
-        if s.hasPrefix("sun") { return .orange }
-        if s.contains("sun") { return .orange }
-        return .gray
     }
 }

@@ -96,6 +96,14 @@ public enum OpenMeteo {
             let sunrise: [Double?]?
             let sunset: [Double?]?
             let uvIndexMax: [Double?]?
+            let apparentTemperatureMax: [Double?]?
+            let apparentTemperatureMin: [Double?]?
+            let rainSum: [Double?]?
+            let snowfallSum: [Double?]?
+            let precipitationHours: [Double?]?
+            let windSpeed10mMax: [Double?]?
+            let windGusts10mMax: [Double?]?
+            let windDirection10mDominant: [Double?]?
         }
         let latitude: Double
         let longitude: Double
@@ -106,14 +114,16 @@ public enum OpenMeteo {
         let daily: Daily?
     }
 
-    /// Current conditions + 48 h hourly + 7 daily for one place, in one call (one location against the budget).
+    /// Current conditions, hourly to the end of the 7th day and 7 daily for one place, in one call (one location against
+    /// the budget). The hourly reaches every day so each day's card has its hours.
     public static func placeForecast(_ p: LngLat, http: HTTP = .shared) async throws -> PlaceForecast {
         let url = URL.make(forecastURL, [
             ("latitude", fixed(p.lat, 4)), ("longitude", fixed(p.lng, 4)),
             ("current", "temperature_2m,apparent_temperature,weather_code,precipitation,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,is_day"),
             ("hourly", "temperature_2m,apparent_temperature,weather_code,precipitation,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,is_day"),
-            ("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max"),
-            ("forecast_days", "7"), ("forecast_hours", "48"), ("past_hours", "1"),
+            ("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max,"
+                + "apparent_temperature_max,apparent_temperature_min,rain_sum,snowfall_sum,precipitation_hours,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant"),
+            ("forecast_days", "7"), ("past_hours", "1"),
             ("timeformat", "unixtime"), ("timezone", "auto"), ("wind_speed_unit", "ms"), ("models", "best_match"),
         ])
         let j = try await OpenMeteoBudget.shared.run(weight: 1) {
@@ -144,7 +154,10 @@ public enum OpenMeteo {
                     code: d.weatherCode.flatMap { i < $0.count ? $0[i] : nil },
                     maxC: at(d.temperature2mMax, i), minC: at(d.temperature2mMin, i),
                     precipMm: at(d.precipitationSum, i), precipProb: at(d.precipitationProbabilityMax, i),
-                    sunrise: sr, sunset: ss, uvMax: at(d.uvIndexMax, i)
+                    sunrise: sr, sunset: ss, uvMax: at(d.uvIndexMax, i),
+                    apparentMaxC: at(d.apparentTemperatureMax, i), apparentMinC: at(d.apparentTemperatureMin, i),
+                    rainMm: at(d.rainSum, i), snowCm: at(d.snowfallSum, i), precipHours: at(d.precipitationHours, i),
+                    windMaxMs: at(d.windSpeed10mMax, i), gustMaxMs: at(d.windGusts10mMax, i), windDirDeg: at(d.windDirection10mDominant, i)
                 ))
             }
         }
