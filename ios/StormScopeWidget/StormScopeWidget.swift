@@ -35,14 +35,14 @@ struct NowProvider: TimelineProvider {
     /// Refresh about this often; iOS may stretch it to save battery.
     static let refresh: TimeInterval = 30 * 60
 
-    func placeholder(in context: Context) -> NowEntry { NowEntry(date: .now, placeholder: true) }
+    func placeholder(in _: Context) -> NowEntry { NowEntry(date: .now, placeholder: true) }
 
-    func getSnapshot(in context: Context, completion: @escaping (NowEntry) -> Void) {
+    func getSnapshot(in _: Context, completion: @escaping (NowEntry) -> Void) {
         let s = SharedStore.shared
         completion(NowEntry(date: .now, place: s.place, units: s.units, forecast: s.forecast, alerts: s.alerts))
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<NowEntry>) -> Void) {
+    func getTimeline(in _: Context, completion: @escaping (Timeline<NowEntry>) -> Void) {
         // WidgetKit calls this once and waits for exactly one completion; handing it to the task is safe.
         nonisolated(unsafe) let completion = completion
         Task {
