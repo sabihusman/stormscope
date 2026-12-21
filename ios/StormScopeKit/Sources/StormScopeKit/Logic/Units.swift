@@ -27,6 +27,9 @@ public enum Units: String, Codable, Sendable, CaseIterable {
         return "\(f(self == .imperial ? c * 9 / 5 + 32 : c, 0))°"
     }
 
+    /// The temperature as a number in these units, for charts.
+    public func tempValue(_ c: Double) -> Double { self == .imperial ? c * 9 / 5 + 32 : c }
+
     public func speed(_ ms: Double?) -> String {
         guard let ms else { return "—" }
         return self == .imperial ? "\(f(ms * 2.23694, 0)) mph" : "\(f(ms * 3.6, 0)) km/h"
