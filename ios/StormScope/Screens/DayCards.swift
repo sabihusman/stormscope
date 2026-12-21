@@ -136,10 +136,13 @@ struct DayCard: View {
 
     private func chartCard(_ u: Units, _ tz: TimeZone, _ hours: [HourPoint]) -> some View {
         let temps = hours.compactMap(\.tempC).map(u.tempValue)
-        let hi = temps.max() ?? 0, lo = temps.min() ?? 0
+        let hi = temps.max() ?? 0
+        let lo = temps.min() ?? 0
         let span = max(hi - lo, 6)
         // The chance-of-rain bars fill the band below the temperature line (0 % at the bottom, 100 % at band top).
-        let top = hi + span * 0.15, base = lo - span * 0.75, band = span * 0.6
+        let top = hi + span * 0.15
+        let base = lo - span * 0.75
+        let band = span * 0.6
         let focus = focusHour(hours)
         // Every 6 hours on a whole day; every 3 when only a few hours are left (today, late on).
         let step = hours.count <= 12 ? 3 : 6
@@ -229,7 +232,8 @@ struct DayCard: View {
         let snow = day.snowCm ?? 0
         let wind = [day.windDirDeg.map { "from \(compass($0))" }, day.gustMaxMs.map { "gusts \(u.speed($0))" }]
             .compactMap { $0 }.joined(separator: " · ")
-        var sun = "—", sunTimes = "no sunrise or sunset"
+        var sun = "—"
+        var sunTimes = "no sunrise or sunset"
         if let r = day.sunrise, let s = day.sunset, s > r {
             let mins = Int(s.timeIntervalSince(r) / 60)
             sun = "\(mins / 60) h \(mins % 60) min"
