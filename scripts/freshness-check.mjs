@@ -44,7 +44,8 @@ const rowWithin = (text) => { const m = text.match(/Everything on Now checked (j
     const kids = [...document.querySelector('.screen.now').children].filter((e) => !e.classList.contains('now-head') && !e.classList.contains('banner'))
     const row = document.querySelector('.status-row')
     const r = row?.getBoundingClientRect()
-    return { first: kids[0]?.className ?? '', tag: row?.tagName, h: r && Math.round(r.height), w: r && Math.round(r.width), text: row?.innerText ?? '' }
+    // The row sits in a wrapper with its close button.
+    return { first: (kids[0]?.querySelector(':scope > .status-row') ?? kids[0])?.className ?? '', tag: row?.tagName, h: r && Math.round(r.height), w: r && Math.round(r.width), text: row?.innerText ?? '' }
   })
   check('No alerts: the first card on Now is the status row, a full-width button at least 44 px tall', /status-row/.test(first.first) && first.tag === 'BUTTON' && first.h >= 44 && first.w >= 350, first)
   check('It reads "No active NWS alerts · checked …" and "Everything on Now checked …"', /No active NWS alerts · checked (just now|\d+)/.test(first.text) && rowWithin(first.text) != null, oneLine(first.text))
@@ -132,6 +133,29 @@ const rowWithin = (text) => { const m = text.match(/Everything on Now checked (j
   })
   check('An active alert is the first thing on Now, full width, and the status row follows it ("1 active NWS alert · checked …", "Everything on Now checked …")', /now-alerts/.test(order.first) && /Flood Warning/.test(order.alertText) && order.alertW >= 350 && order.iconInset >= 10 && order.rowAfter && /1 active NWS alert · checked/.test(order.row) && rowWithin(order.row) != null, { ...order, row: oneLine(order.row) })
   await page.screenshot({ path: `${OUT}/alert.png` })
+  done()
+  await ctx.close()
+}
+
+// 8. Alert times name the day, and alerts, the status row and the summary line can be closed.
+{
+  const at = (h) => new Date(Date.now() + h * 3_600_000).toISOString()
+  const { ctx, page, done } = await openApp({ alerts: [{ event: 'Winter Storm Warning', onset: at(30), ends: at(60), expires: at(60) }, { event: 'Flood Warning', ends: at(1), expires: at(1) }] })
+  const read = () => page.evaluate(() => ({ alerts: [...document.querySelectorAll('.now-card.alert summary')].map((e) => e.innerText.replace(/\n/g, ' | ')), hidden: document.querySelector('.hidden-alerts')?.innerText ?? '', row: !!document.querySelector('.status-row'), summary: !!document.querySelector('.now-summary:not(.placeholder)') }))
+  const a = await read()
+  // "Wed 12:00 AM" within six days; a bare time only for today (an alert ending within the hour can cross midnight).
+  const day = '(?:[A-Z][a-z]{2} )?'
+  check('An alert that has not started says from when until when, each with its day; one in effect says until when', new RegExp(`Winter Storm Warning \\| From [A-Z][a-z]{2} \\d+:\\d\\d [AP]M until [A-Z][a-z]{2} \\d+:\\d\\d [AP]M \\| NWS`).test(a.alerts[0] ?? '') && new RegExp(`Flood Warning \\| Until ${day}\\d+:\\d\\d [AP]M \\| NWS`).test(a.alerts[1] ?? ''), a.alerts)
+  const box = await page.locator('.closable:has(.now-card.alert) .close-x').first().boundingBox()
+  await page.locator('.closable:has(.now-card.alert) .close-x').first().tap()
+  await page.locator('.closable:has(.status-row) .close-x').tap()
+  await page.locator('.now-summary .close-x').tap()
+  const b = await read()
+  check('Each alert, the status row and the summary line close with a × at least 44 px across; a closed alert is still counted ("1 hidden alert still active · Show")', box && box.width >= 44 && box.height >= 44 && b.alerts.length === 1 && /Flood Warning/.test(b.alerts[0]) && /^1 hidden alert still active · Show$/.test(b.hidden) && !b.row && !b.summary, { box, ...b })
+  await page.locator('.hidden-alerts').tap()
+  const d = await read()
+  check('"Show" brings the hidden alert back', d.alerts.length === 2 && !d.hidden, d)
+  await page.screenshot({ path: `${OUT}/closed.png` })
   done()
   await ctx.close()
 }

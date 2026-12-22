@@ -86,8 +86,9 @@ interface IemCurrentRow {
 }
 
 /** Latest observation for every RWIS station in the given state networks. */
-export async function fetchRwisCurrent(states: string[], signal?: AbortSignal): Promise<RwisStation[]> {
+export async function fetchRwisCurrent(states: string[], signal?: AbortSignal): Promise<{ stations: RwisStation[]; failed: string[] }> {
   const out: RwisStation[] = []
+  const failed: string[] = []
   await Promise.all(
     states.map(async (st) => {
       const net = `${st}_RWIS`
@@ -95,7 +96,9 @@ export async function fetchRwisCurrent(states: string[], signal?: AbortSignal): 
       try {
         j = await fetchJSON<{ data: IemCurrentRow[] }>(`${IEM_CURRENTS}?network=${net}`, { signal, timeoutMs: 25_000 })
       } catch {
-        return // state without an RWIS network on IEM
+        // A state without sensors answers with an empty list; a request that fails is reported, never read as "no sensors".
+        failed.push(st)
+        return
       }
       for (const r of j.data ?? []) {
         if (typeof r.lon !== 'number' || typeof r.lat !== 'number') continue
@@ -115,7 +118,7 @@ export async function fetchRwisCurrent(states: string[], signal?: AbortSignal): 
       }
     }),
   )
-  return out
+  return { stations: out, failed: failed.sort() }
 }
 
 /**

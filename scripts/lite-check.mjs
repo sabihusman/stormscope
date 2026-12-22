@@ -90,7 +90,8 @@ let liteOpen, fullOpen
 
   // ---------- 2. The home ----------
   const home = await page.evaluate(() => {
-    const kids = [...document.querySelector('.lite-home').children].map((e) => e.className.split(' ').find((c) => /status-row|conditions|now-summary|hourly|daily|lite-rain|lite-map|lite-more|lite-foot|now-head/.test(c)) ?? e.className)
+    // A closable row sits in a wrapper with its ×.
+    const kids = [...document.querySelector('.lite-home').children].map((e) => (e.className === 'closable' ? e.firstElementChild : e)).map((e) => e.className.split(' ').find((c) => /status-row|conditions|now-summary|hourly|daily|lite-rain|lite-map|lite-more|lite-foot|now-head/.test(c)) ?? e.className)
     const lm = window.__liteMap
     return {
       order: kids,

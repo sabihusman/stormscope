@@ -7,6 +7,8 @@
  */
 import { distancePointToPolyline, type LngLat } from './geo'
 import type { JourneySample } from './journey'
+import { plainName } from './hazardNames'
+export { plainName }
 
 export type HazardTier = 'warning' | 'watch' | 'advisory' | 'outlook' | 'statement'
 
@@ -124,15 +126,27 @@ export function evaluateHazards(
 }
 
 /** Human summary that never claims a clear route. */
+/** One row per kind of alert: each NWS office issues its own product for the same storm. */
+export function groupHits(hits: HazardHit[]): HazardHit[][] {
+  const groups = new Map<string, HazardHit[]>()
+  for (const h of hits) {
+    const k = `${h.hazard.tier}|${plainName(h.hazard)}`
+    groups.set(k, [...(groups.get(k) ?? []), h])
+  }
+  return [...groups.values()].map((g) => g.sort((a, b) => a.firstEta - b.firstEta))
+}
+
+const names = (hits: HazardHit[]) => [...new Set(hits.map((h) => plainName(h.hazard)))].join(', ')
+
 export function summarize(r: HazardReport): { headline: string; tone: 'severe' | 'caution' | 'info' | 'unknown' } {
   const anyUnavailable = Object.values(r.sources).some((s) => s.state === 'unavailable')
   const warn = r.hits.filter((h) => h.hazard.tier === 'warning')
   const watch = r.hits.filter((h) => h.hazard.tier === 'watch')
   const outlook = r.hits.filter((h) => h.hazard.tier === 'outlook')
-  if (warn.length) return { headline: `${warn.length} warning${warn.length > 1 ? 's' : ''} in effect where you'll be — ${warn.map((h) => h.hazard.event).join(', ')}`, tone: 'severe' }
-  if (watch.length) return { headline: `No warnings at your ETAs, but ${watch.map((h) => h.hazard.event).join(', ')} covers the route`, tone: 'caution' }
+  if (warn.length) return { headline: `${groupHits(warn).length} warning${groupHits(warn).length > 1 ? 's' : ''} in effect where you'll be — ${names(warn)}`, tone: 'severe' }
+  if (watch.length) return { headline: `No warnings at your ETAs, but ${names(watch)} covers the route`, tone: 'caution' }
   if (anyUnavailable) return { headline: 'Some hazard sources are unavailable — this is not an all-clear', tone: 'unknown' }
-  if (outlook.length) return { headline: `No warnings or watches at your ETAs; SPC outlook: ${outlook.map((h) => h.hazard.event).join(', ')}`, tone: 'caution' }
+  if (outlook.length) return { headline: `No warnings or watches at your ETAs; storm outlook: ${names(outlook)}`, tone: 'caution' }
   if (r.sources.warnings.state === 'not-applicable') return { headline: 'Official hazard alerts are only checked inside the US', tone: 'unknown' }
   return { headline: 'No warnings, watches or SPC outlook risk at your ETAs right now — conditions can change; re-check before leaving', tone: 'info' }
 }

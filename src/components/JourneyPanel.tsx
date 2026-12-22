@@ -4,7 +4,7 @@ import { clock, dayClock, timeAgo } from '../lib/time'
 import { U } from '../lib/units'
 import { isCapped, SEVERITY_COLORS, type JourneySample } from '../lib/journey'
 import { clearJourney, selectRoute, setDeparture, setJourneyTo, store, useApp } from '../state/store'
-import { summarize, type HazardHit, type HazardReport, type SourceStatus } from '../lib/hazardEngine'
+import { groupHits, plainName, summarize, type HazardHit, type HazardReport, type SourceStatus } from '../lib/hazardEngine'
 import { condText, effectiveCondition, type RoadReport, type RoadSample } from '../lib/roadIce'
 import { PlaceSearch } from './PlaceSearch'
 import { startPickOnMap } from '../state/store'
@@ -250,17 +250,27 @@ function SourceLine({ name, s }: { name: string; s: SourceStatus }) {
   )
 }
 
-function HitRow({ h, units }: { h: HazardHit; units: ReturnType<typeof store.get>['units'] }) {
+/** One kind of alert on the route: the products of several NWS offices for the same storm read as one row. */
+function HitRow({ hits, units }: { hits: HazardHit[]; units: ReturnType<typeof store.get>['units'] }) {
+  const h = hits[0]
+  const name = plainName(h.hazard)
+  const tags = [...new Set(hits.flatMap((x) => x.hazard.tags ?? []))]
+  const firstEta = Math.min(...hits.map((x) => x.firstEta))
+  const lastEta = Math.max(...hits.map((x) => x.lastEta))
+  const firstDist = Math.min(...hits.map((x) => x.firstDistM))
+  const lastDist = Math.max(...hits.map((x) => x.lastDistM))
+  const validTo = Math.max(...hits.map((x) => x.hazard.validTo))
   return (
     <li className={`hazard-hit tier-${h.hazard.tier}`}>
-      <button type="button" className="row-open" aria-label={`Details: ${h.hazard.event}`} onClick={() => store.set({ selection: { kind: 'journey', lngLat: { lng: 0, lat: 0 }, title: h.hazard.event, lines: [] }, sheet: 'peek' })} />
+      <button type="button" className="row-open" aria-label={`Details: ${name}`} onClick={() => store.set({ selection: { kind: 'journey', lngLat: { lng: 0, lat: 0 }, title: name, lines: [] }, sheet: 'peek' })} />
       <span className="hazard-tier">{TIER_LABEL[h.hazard.tier]}</span>
       <div className="hazard-main">
-        <strong>{h.hazard.event}</strong>
-        {h.hazard.tags?.length ? <small> · {h.hazard.tags.join(' · ')}</small> : null}
+        <strong>{name}</strong>
+        {tags.length ? <small> · {tags.join(' · ')}</small> : null}
         <br />
         <small className="muted">
-          You'd be inside it {clock(h.firstEta)}–{clock(h.lastEta)} ({U.distance(h.firstDistM, units)}–{U.distance(h.lastDistM, units)} into the trip) · valid until {dayClock(h.hazard.validTo)} · {h.hazard.source}
+          You'd be inside it {clock(firstEta)}–{clock(lastEta)} ({U.distance(firstDist, units)}–{U.distance(lastDist, units)} into the trip) · valid until {dayClock(validTo)} · {h.hazard.source}
+          {hits.length > 1 ? ` · ${hits.length} products` : ''}
         </small>
       </div>
     </li>
@@ -290,15 +300,15 @@ function HazardsSection({ r, units }: { r: ReturnType<typeof store.get>['journey
       <div className={`hazard-summary tone-${sum.tone}`}>{sum.headline}</div>
       {warn.length > 0 && (
         <ul className="hazard-list">
-          {warn.map((h) => (
-            <HitRow key={h.hazard.id} h={h} units={units} />
+          {groupHits(warn).map((g) => (
+            <HitRow key={g[0].hazard.id} hits={g} units={units} />
           ))}
         </ul>
       )}
       {outlooks.length > 0 && (
         <ul className="hazard-list outlooks">
-          {outlooks.map((h) => (
-            <HitRow key={h.hazard.id} h={h} units={units} />
+          {groupHits(outlooks).map((g) => (
+            <HitRow key={g[0].hazard.id} hits={g} units={units} />
           ))}
         </ul>
       )}
@@ -310,7 +320,7 @@ function HazardsSection({ r, units }: { r: ReturnType<typeof store.get>['journey
           <ul>
             {d.nearby.map((n) => (
               <li key={n.hazard.id}>
-                {n.hazard.event} — {n.reason === 'expired-before-eta' ? 'expired before you would get there' : 'starts after you would have passed'} (valid {clock(n.hazard.validFrom)}–{clock(n.hazard.validTo)})
+                {plainName(n.hazard)} — {n.reason === 'expired-before-eta' ? 'expired before you would get there' : 'starts after you would have passed'} (valid {clock(n.hazard.validFrom)}–{clock(n.hazard.validTo)})
               </li>
             ))}
           </ul>
@@ -344,7 +354,15 @@ function RoadSection({ r, replay }: { r: ReturnType<typeof store.get>['journey']
       ) : (
         <>
           {r.error && <p className="muted">{r.error}</p>}
-          {d.stations.length === 0 ? (
+          {d.failed?.length ? (
+            <p className="muted road-failed">
+              Couldn't read the road sensors in {d.failed.join(', ')}{d.stations.length ? ' (the others are below)' : ''}. This is not an all-clear.{' '}
+              <button className="btn small" onClick={() => store.set((x) => ({ refreshNonce: x.refreshNonce + 1 }))}>
+                Retry
+              </button>
+            </p>
+          ) : null}
+          {d.stations.length === 0 && d.failed?.length ? null : d.stations.length === 0 ? (
             <p className="muted">No pavement sensor within {U.distance(5_000, units)} of this route — ice can only be "possible" (forecast), never confirmed.</p>
           ) : (
             <ul className="station-chips">

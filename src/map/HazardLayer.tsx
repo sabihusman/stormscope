@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { plainName } from '../lib/hazardNames'
 import type { GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl'
 import { clock, dayClock } from '../lib/time'
 import { store, useApp } from '../state/store'
@@ -21,7 +22,7 @@ export function HazardLayer() {
         .map((h) => ({
           type: 'Feature' as const,
           geometry: h.hazard.geometry!,
-          properties: { id: h.hazard.id, tier: h.hazard.tier, color: TIER_COLOR[h.hazard.tier], event: h.hazard.event, from: h.hazard.validFrom, to: h.hazard.validTo, firstEta: h.firstEta, lastEta: h.lastEta, tags: (h.hazard.tags ?? []).join(' · '), outlook: h.hazard.tier === 'outlook' ? 1 : 0 },
+          properties: { id: h.hazard.id, tier: h.hazard.tier, color: TIER_COLOR[h.hazard.tier], event: plainName(h.hazard), from: h.hazard.validFrom, to: h.hazard.validTo, firstEta: h.firstEta, lastEta: h.lastEta, tags: (h.hazard.tags ?? []).join(' · '), outlook: h.hazard.tier === 'outlook' ? 1 : 0 },
         })),
     }),
     [report],
@@ -31,7 +32,7 @@ export function HazardLayer() {
       type: 'FeatureCollection',
       features: (report?.nearby ?? [])
         .filter((h) => h.hazard.geometry && h.hazard.tier !== 'outlook')
-        .map((h) => ({ type: 'Feature' as const, geometry: h.hazard.geometry!, properties: { id: h.hazard.id, event: h.hazard.event, reason: h.reason, from: h.hazard.validFrom, to: h.hazard.validTo } })),
+        .map((h) => ({ type: 'Feature' as const, geometry: h.hazard.geometry!, properties: { id: h.hazard.id, event: plainName(h.hazard), reason: h.reason, from: h.hazard.validFrom, to: h.hazard.validTo } })),
     }),
     [report],
   )

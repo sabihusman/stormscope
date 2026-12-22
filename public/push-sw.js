@@ -13,6 +13,14 @@ async function placeFor(zones) {
   }
 }
 
+/** "6:00 PM" today, "Thu 6:00 AM" on another day, the date from six days away: a bare time read as today. */
+function when(ts) {
+  const d = new Date(ts)
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  if (d.toDateString() === new Date().toDateString()) return time
+  return `${Math.abs(ts - Date.now()) < 6 * 86400000 ? d.toLocaleDateString([], { weekday: 'short' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`
+}
+
 self.addEventListener('push', (event) => {
   let d = {}
   try {
@@ -23,7 +31,7 @@ self.addEventListener('push', (event) => {
   const zones = Array.isArray(d.zones) ? d.zones : []
   event.waitUntil(
     placeFor(zones).then((place) => {
-      const until = d.ends ? ` until ${new Date(d.ends).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''
+      const until = d.ends ? ` until ${when(d.ends)}` : ''
       const where = place ? place.name.split(',')[0].trim() : 'a place you follow'
       return self.registration.showNotification(d.event || 'Weather alert', {
         body: `For ${where}${until}. Open StormScope for the details.`,

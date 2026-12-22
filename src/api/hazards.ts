@@ -1,4 +1,4 @@
-import { fetchJSON, describeError } from '../lib/fetch'
+import { fetchJSON, describeError, pLimitAll } from '../lib/fetch'
 import type { BBox } from '../lib/geo'
 import type { Hazard, HazardTier, SourceStatus } from '../lib/hazardEngine'
 
@@ -111,24 +111,36 @@ export async function fetchNwsHazards(states: string[], signal?: AbortSignal): P
 }
 
 // ---- zone geometry for county/zone-based products (fetched lazily, cached) ----
-const zoneCache = new Map<string, Promise<GeoJSON.Polygon | GeoJSON.MultiPolygon | null>>()
+type ZoneGeometry = GeoJSON.Polygon | GeoJSON.MultiPolygon | null
+const zoneCache = new Map<string, Promise<ZoneGeometry>>()
 export function fetchZoneGeometry(zone: string, signal?: AbortSignal) {
   // zone like "county/IAC001" or "forecast/IAZ060"
   let p = zoneCache.get(zone)
   if (!p) {
-    p = fetchJSON<{ geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon | null }>(`https://api.weather.gov/zones/${zone}`, { signal, timeoutMs: 20_000 })
-      .then((z) => z.geometry)
-      .catch(() => null)
+    const ask = () => fetchJSON<{ geometry: ZoneGeometry }>(`https://api.weather.gov/zones/${zone}`, { signal, timeoutMs: 20_000 }).then((z) => z.geometry)
+    // Tried twice. A lookup that still fails is not remembered, so the next check asks again (a remembered
+    // failure left real warnings unchecked until the page was reloaded).
+    p = ask()
+      .catch(ask)
+      .catch(() => {
+        zoneCache.delete(zone)
+        return null
+      })
     zoneCache.set(zone, p)
   }
   return p
 }
+/** How many of these zones have not been asked for yet (the ones a check would have to fetch). */
+export function zonesToFetch(zones: string[]): number {
+  return zones.filter((z) => !zoneCache.has(z)).length
+}
 /** Merge the zones of a zone-based hazard into one MultiPolygon (capped so one busy day can't trigger hundreds of fetches). */
-export async function resolveZones(h: Hazard, maxZones = 30, signal?: AbortSignal): Promise<Hazard> {
+export async function resolveZones(h: Hazard, maxZones = 80, signal?: AbortSignal): Promise<Hazard> {
   if (h.geometry || !h.zones?.length) return h
   const polys: GeoJSON.Position[][][] = []
-  for (const z of h.zones.slice(0, maxZones)) {
-    const g = await fetchZoneGeometry(z, signal)
+  const got = await pLimitAll(h.zones.slice(0, maxZones).map((z) => () => fetchZoneGeometry(z, signal)), 8)
+  for (const r of got) {
+    const g = r.status === 'fulfilled' ? r.value : null
     if (!g) continue
     if (g.type === 'Polygon') polys.push(g.coordinates)
     else polys.push(...g.coordinates)
