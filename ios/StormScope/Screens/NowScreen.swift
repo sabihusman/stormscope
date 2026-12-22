@@ -202,6 +202,7 @@ struct CloseButton: View {
 }
 
 struct AlertRow: View {
+    @Environment(AppModel.self) private var model
     let alert: NwsAlert
     var onHide: (() -> Void)? = nil
     @State private var open = false
@@ -234,7 +235,12 @@ struct AlertRow: View {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(tint)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(alert.event).font(.headline).foregroundStyle(.primary)
-                            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                            // `Color.secondary`: the plain style would take the disclosure label's tint.
+                            Group {
+                                if let when { Text(when.prefix(1).uppercased() + when.dropFirst()) }
+                                if let sender = alert.senderName { Text(sender) }
+                            }
+                            .font(.caption).foregroundStyle(Color.secondary).multilineTextAlignment(.leading)
                         }
                     }
                 }
@@ -243,12 +249,8 @@ struct AlertRow: View {
         }
     }
 
-    private var subtitle: String {
-        var s = ""
-        if let e = alert.ends { s = "until \(e.formatted(date: .omitted, time: .shortened))" }
-        else if let e = alert.expires { s = "expires \(e.formatted(date: .omitted, time: .shortened))" }
-        if let sender = alert.senderName { s += (s.isEmpty ? "" : " · ") + sender }
-        return s
+    private var when: String? {
+        alert.when(now: model.now, in: model.conditions.data?.timeZone ?? .current)
     }
 }
 
