@@ -123,7 +123,7 @@ struct MapScreen: View {
         c.tripKey = [
             "\(trip.routeVersion)", "\(trip.selected)", trip.to?.name ?? "",
             "\(trip.weather.data?.fetchedAt.timeIntervalSince1970 ?? 0)", "\(trip.road.data?.evaluatedAt.timeIntervalSince1970 ?? 0)",
-            "\(trip.hazards.data?.evaluatedAt.timeIntervalSince1970 ?? 0)", app.units.rawValue,
+            "\(trip.hazards.data?.evaluatedAt.timeIntervalSince1970 ?? 0)", "\(trip.outdated)", app.units.rawValue,
         ].joined(separator: "|")
         c.units = app.units
         c.fitRoute = map.fit
@@ -212,6 +212,7 @@ struct MapScreen: View {
             .padding(.top, 8)
             Spacer()
             // The forecast status sits low, just above the bottom controls, so it never covers the map's middle.
+            if app.trip.routeOnMap && app.trip.route != nil { TripPill() }
             if map.overlay != .none { forecastStatus }
             if map.selection != nil { SelectionChip() }
             if map.animates {
@@ -224,7 +225,8 @@ struct MapScreen: View {
     /// Below forecast zoom: a small one-line pill (tap it to zoom to the place, or close it); or the blocks loading.
     @ViewBuilder private var forecastStatus: some View {
         if map.forecast.belowForecastZoom {
-            if !zoomHintClosed { zoomHint }
+            // The trip is what the map is for while its route shows.
+            if !zoomHintClosed && !(app.trip.routeOnMap && app.trip.route != nil) { zoomHint }
         } else if map.forecast.loadingCount > 0 {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -378,6 +380,38 @@ enum TripMapText {
         var lines = ["\(h.hazard.tier.rawValue.capitalized) · valid \(TripText.dayClock(h.hazard.validFrom)) → \(TripText.dayClock(h.hazard.validTo))"]
         lines.append("You'd be inside it \(TripText.clock(h.firstEta))–\(TripText.clock(h.lastEta)) (\(u.distance(h.firstDistM))–\(u.distance(h.lastDistM)) into the trip)")
         if !h.hazard.tags.isEmpty { lines.append(h.hazard.tags.joined(separator: " · ")) }
-        return .cell(title: h.hazard.event, lines: lines, source: h.hazard.source)
+        return .cell(title: h.hazard.plainName, lines: lines, source: h.hazard.source)
+    }
+}
+
+/// The trip while its route is on the map: tap it to go back to the trip, or close it to take the route off.
+private struct TripPill: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        let trip = app.trip
+        HStack(spacing: 0) {
+            Button { app.tab = .trip } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "car.fill").foregroundStyle(.tint)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Trip to \(trip.to?.shortName ?? "")").font(.subheadline.weight(.semibold))
+                        if let h = trip.outdated ? "Not updated for the new time yet" : TripStory.headline(trip.stretches) {
+                            Text(h).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .accessibilityHint("Goes back to the trip")
+            Button { trip.routeOnMap = false } label: {
+                Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(.secondary)
+                    .frame(width: 40, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Take the route off the map")
+        }
+        .buttonStyle(.plain)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }

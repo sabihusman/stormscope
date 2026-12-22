@@ -163,6 +163,31 @@ public enum Journey {
         return evaluate(r, idx: idx, points: pts, locs: locs, departure: departure)
     }
 
+    /// The drive at several departure times, from one request: the same points of the route with the hourly forecast
+    /// over the whole span. Alerts already found on the route are checked against each departure too.
+    public static func compare(_ r: RouteResult, departures: [Date], hazards: HazardReport?, units: Units, http: HTTP = .shared) async throws -> [DepartureOption] {
+        guard let first = departures.min(), let last = departures.max() else { return [] }
+        let idx = sample(r)
+        let pts = idx.map { LngLat(lng: r.coords[$0][0], lat: r.coords[$0][1]) }
+        let hour: (Date) -> String = { String($0.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).prefix(16)) }
+        let url = URL.make(OpenMeteo.forecastURL, [
+            ("latitude", pts.map { fixed($0.lat, 4) }.joined(separator: ",")),
+            ("longitude", pts.map { fixed($0.lng, 4) }.joined(separator: ",")),
+            ("hourly", "temperature_2m,precipitation,rain,snowfall,wind_gusts_10m,visibility,weather_code,cloud_cover,is_day"),
+            ("start_hour", hour(first.addingTimeInterval(-3600))),
+            ("end_hour", hour(last.addingTimeInterval(min(r.durationS, tripCapS) + 3600))),
+            ("timeformat", "unixtime"), ("timezone", "GMT"),
+        ])
+        let locs = try await OpenMeteoBudget.shared.run(weight: pts.count) {
+            try await http.json(Points.self, from: url, timeout: 60, snakeCase: true).list
+        }
+        guard locs.count == pts.count else { throw URLError(.cannotParseResponse) }
+        return departures.sorted().map { d in
+            Departures.option(evaluate(r, idx: idx, points: pts, locs: locs, departure: d).samples, arrival: d.addingTimeInterval(r.durationS),
+                              departure: d, hazards: hazards, units: units)
+        }
+    }
+
     /// One location answers as an object, several as an array.
     struct Points: Decodable {
         let list: [Point]

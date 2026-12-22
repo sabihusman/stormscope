@@ -91,4 +91,16 @@ public enum Geocode {
         if let town { return region.map { "\(town), \($0)" } ?? town }
         return j.displayName?.components(separatedBy: ", ").prefix(2).joined(separator: ", ")
     }
+
+    /// The town a point on the road is by: a city within 12 km, else the nearest town within 30 km.
+    public static func nearestTown(_ p: LngLat, http: HTTP = .shared) async -> String? {
+        let url = URL.make("https://photon.komoot.io/reverse", [("lat", fixed(p.lat, 4)), ("lon", fixed(p.lng, 4)), ("radius", "30"), ("limit", "8"), ("lang", "en"),
+                                                               ("osm_tag", "place:city"), ("osm_tag", "place:town")])
+        guard let j = try? await http.json(PhotonResponse.self, from: url, timeout: 8, snakeCase: true) else { return nil }
+        let near = (j.features ?? []).compactMap { f -> (name: String, city: Bool, d: Double)? in
+            guard let n = f.properties.name, let c = f.geometry?.coordinates, c.count == 2 else { return nil }
+            return (n, f.properties.osmValue == "city", Geo.haversine(p, LngLat(lng: c[0], lat: c[1])))
+        }.sorted { $0.d < $1.d }
+        return (near.first { $0.city && $0.d <= 12_000 } ?? near.first)?.name
+    }
 }
