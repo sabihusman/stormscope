@@ -765,7 +765,7 @@ export function DataController() {
     const gen = s.journey.gen
     patchJourney({ hazards: loading(s.journey.hazards) })
     try {
-      const { loadReplayHazards, evaluateHazards, statesForBBox, fetchNwsHazards, fetchWatches, fetchOutlooks, resolveZones } = await loadJourney()
+      const { loadReplayHazards, evaluateHazards, statesForBBox, fetchNwsHazards, fetchWatches, fetchOutlooks, resolveZones, zonesToFetch } = await loadJourney()
       let report: HazardReport
       if (s.replay) {
         const { hazards, sources } = await loadReplayHazards(s.replay)
@@ -796,8 +796,9 @@ export function DataController() {
           if (nws.status === 'fulfilled') {
             // IEM already gave SPC watch polygons; drop NWS's zone-based copies unless IEM failed.
             const list = watches.status === 'fulfilled' ? nws.value.filter((h) => !/^(Tornado|Severe Thunderstorm) Watch/.test(h.event)) : nws.value
-            // Resolve zone geometry for county/zone-based products (capped).
-            let zoneBudget = 60
+            // Resolve zone geometry for county/zone-based products. The cap counts only zones not asked for yet:
+            // at 60 zones in all, a winter storm's warnings ran it out and the rest went unchecked.
+            let zoneBudget = 250
             let zoneFailures = 0
             for (const h of list) {
               if (h.geometry || !h.zones?.length || zoneBudget <= 0) {
@@ -807,13 +808,14 @@ export function DataController() {
               // A zone lookup that fails must not discard the whole check: keep the product without
               // geometry (the engine reports it as unresolved) and say so on the source line.
               try {
-                const resolved = await resolveZones(h, Math.min(30, zoneBudget))
+                const need = zonesToFetch(h.zones)
+                const resolved = await resolveZones(h)
                 hazards.push(resolved)
+                zoneBudget -= need
               } catch {
                 zoneFailures++
                 hazards.push(h)
               }
-              zoneBudget -= Math.min(h.zones.length, 30)
             }
             sources.warnings = { state: 'ok', count: list.length, fetchedAt: now, ...(zoneFailures ? { note: `${zoneFailures} zone lookup${zoneFailures > 1 ? 's' : ''} failed — those products are listed as unresolved` } : {}) }
           } else sources.warnings = { state: 'unavailable', reason: describeError(nws.reason) }
@@ -883,8 +885,9 @@ export function DataController() {
           patchJourney({ road: { ...ready(evaluateRoadIce(w.samples, [], { now: Date.now(), mode: 'live' }), 'IEM RWIS', 'https://mesonet.agron.iastate.edu/RWIS/'), error: 'RWIS pavement sensors are US-only' } }, gen)
           return
         }
-        const stations = await fetchRwisCurrent(states)
-        const report = evaluateRoadIce(w.samples, stations, { now: Date.now(), mode: 'live' })
+        const { stations, failed } = await fetchRwisCurrent(states)
+        // A request that failed is said so: it must not read as "no sensor near the route".
+        const report = { ...evaluateRoadIce(w.samples, stations, { now: Date.now(), mode: 'live' }), failed }
         patchJourney({ road: ready(report, `IEM RWIS (${states.map((x) => x + '_RWIS').join(', ')})`, 'https://mesonet.agron.iastate.edu/RWIS/', report.evaluatedAt) }, gen)
       }
     } catch (e) {

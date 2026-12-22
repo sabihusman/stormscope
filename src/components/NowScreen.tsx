@@ -8,12 +8,13 @@ import { AIRNOW_CREDIT, isServiceNotConfigured, type MonitorParameter } from '..
 import { aqiCategory } from '../lib/aqi'
 import { nearestMeasured } from '../lib/airnowHere'
 import { floodHere, floodKeyFor, riskWord } from '../lib/floodHere'
-import { clock, readingAge, timeAgo } from '../lib/time'
+import { alertWhen, clock, readingAge, timeAgo } from '../lib/time'
+import { pruneClosed, statusKey, summaryKey } from '../lib/nowClosed'
 import { U, type Units } from '../lib/units'
 import { currentUsgsOnly, reportingNoaa } from '../lib/rivers'
 import { wmo } from '../lib/wmo'
 import { compass } from '../lib/wind'
-import { endFullLook, go, setHourlySpan, setLayer, setUnits, startPickOnMap, store, useApp, wantFlood, type HourlySpan } from '../state/store'
+import { endFullLook, go, setHourlySpan, setLayer, setNowClosed, setUnits, startPickOnMap, store, useApp, wantFlood, type HourlySpan } from '../state/store'
 import { REPLAY_IN_URL } from '../state/DataController'
 import type { DayPoint, NwsAlert } from '../types'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -133,7 +134,27 @@ const SEV_CLASS: Record<NwsAlert['severity'], string> = { Extreme: 'sev-extreme'
  * text): what NWS says, when it was checked, and when everything else on Now was — the oldest of their checks, so
  * no card below shows an older one. A tap opens Sources & freshness, which lists each of them with its own time.
  */
-function StatusRow({ icon, title, tone, busy = false }: { icon: string; title: string; tone: 'ok' | 'quiet' | 'warn'; busy?: boolean }) {
+function StatusRow({ icon, title, tone, busy = false, onClose }: { icon: string; title: string; tone: 'ok' | 'quiet' | 'warn'; busy?: boolean; onClose?: () => void }) {
+  const row = <StatusButton icon={icon} title={title} tone={tone} busy={busy} />
+  if (!onClose) return row
+  return (
+    <div className="closable">
+      {row}
+      <CloseX label="Hide this line" onClick={onClose} />
+    </div>
+  )
+}
+
+/** A small × that closes a card or line on Now (it sits over the card's top right corner). */
+function CloseX({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="close-x" aria-label={label} onClick={onClick}>
+      <span aria-hidden="true">×</span>
+    </button>
+  )
+}
+
+function StatusButton({ icon, title, tone, busy }: { icon: string; title: string; tone: 'ok' | 'quiet' | 'warn'; busy: boolean }) {
   const now = useNow()
   const line = nowCheckedLine(useNowSources(), now)
   return (
@@ -154,37 +175,60 @@ function StatusRow({ icon, title, tone, busy = false }: { icon: string; title: s
 
 export function AlertsCard() {
   const r = useApp((s) => s.alerts)
+  const closed = useApp((s) => s.nowClosed)
+  const placeName = useApp((s) => s.place?.name ?? '')
+  // Times are the place's own (the forecast names its zone); the device's until the forecast lands.
+  const zone = useApp((s) => s.conditions.data?.timezone)
   const now = useNow()
   const retry = () => store.set((x) => ({ refreshNonce: x.refreshNonce + 1 }))
+  const active = r.data?.alerts
+  // An alert that ended (or was replaced by an update) is forgotten, so the stored list never grows.
+  useEffect(() => {
+    if (active) setNowClosed((c) => pruneClosed(c, active.map((a) => a.id)))
+  }, [active])
   if (r.state === 'loading' && !r.data) return <StatusRow icon="…" title="Checking NWS alerts…" tone="quiet" busy />
   if (!r.data) return <div className="card now-card alerts err">Alerts unavailable — {r.error ?? 'not loaded'} <button className="btn small" onClick={retry}>Retry</button></div>
   if (r.data.coverage === 'outside-us') return <StatusRow icon="ℹ" title="Alerts unavailable outside the US (NWS covers US territory only)" tone="quiet" />
   const list = r.data.alerts
   const checked = `checked ${timeAgo(r.freshness?.fetchedAt, now)}${r.error ? ` · last refresh failed: ${r.error}` : ''}`
-  if (!list.length) return <StatusRow icon="✓" title={`No active NWS alerts · ${checked}`} tone="ok" />
+  const key = statusKey(placeName, list.map((a) => a.id))
+  const closeRow = () => setNowClosed((c) => ({ ...c, statusKey: key }))
+  if (!list.length) return closed.statusKey === key ? null : <StatusRow icon="✓" title={`No active NWS alerts · ${checked}`} tone="ok" onClose={closeRow} />
+  const shown = list.filter((a) => !closed.alerts.includes(a.id))
+  const hidden = list.length - shown.length
   return (
     <div className="now-alerts" role="region" aria-label="Active alerts">
-      {list.slice(0, 3).map((a) => (
-        <details key={a.id} className={`card now-card alert ${SEV_CLASS[a.severity]}`}>
-          <summary>
-            <span className="alert-icon" aria-hidden="true">
-              ⚠
-            </span>
-            <span className="alert-main">
-              <strong>{a.event}</strong>
-              <small>
-                {a.ends ? `until ${clock(a.ends)}` : a.expires ? `expires ${clock(a.expires)}` : ''}
-                {a.senderName ? ` · ${a.senderName.replace(/^NWS /, 'NWS ')}` : ''}
-              </small>
-            </span>
-          </summary>
-          <p className="alert-body">{a.headline}</p>
-          {a.description && <p className="alert-body muted">{a.description.slice(0, 900)}{a.description.length > 900 ? '…' : ''}</p>}
-          {a.instruction && <p className="alert-body"><strong>What to do:</strong> {a.instruction}</p>}
-        </details>
-      ))}
-      {list.length > 3 && <small className="muted">+{list.length - 3} more active products</small>}
-      <StatusRow icon="⚠" title={`${list.length} active NWS alert${list.length === 1 ? '' : 's'} · ${checked}`} tone="warn" />
+      {shown.slice(0, 3).map((a) => {
+        const when = alertWhen(a, now, zone)
+        return (
+          <div key={a.id} className="closable">
+            <details className={`card now-card alert ${SEV_CLASS[a.severity]}`}>
+              <summary>
+                <span className="alert-icon" aria-hidden="true">
+                  ⚠
+                </span>
+                <span className="alert-main">
+                  <strong>{a.event}</strong>
+                  {when && <small>{when[0].toUpperCase() + when.slice(1)}</small>}
+                  {a.senderName && <small>{a.senderName}</small>}
+                </span>
+              </summary>
+              <p className="alert-body">{a.headline}</p>
+              {a.description && <p className="alert-body muted">{a.description.slice(0, 900)}{a.description.length > 900 ? '…' : ''}</p>}
+              {a.instruction && <p className="alert-body"><strong>What to do:</strong> {a.instruction}</p>}
+            </details>
+            <CloseX label={`Hide this alert: ${a.event}`} onClick={() => setNowClosed((c) => ({ ...c, alerts: [...c.alerts, a.id] }))} />
+          </div>
+        )
+      })}
+      {shown.length > 3 && <small className="muted">+{shown.length - 3} more active products</small>}
+      {closed.statusKey !== key && <StatusRow icon="⚠" title={`${list.length} active NWS alert${list.length === 1 ? '' : 's'} · ${checked}`} tone="warn" onClose={closeRow} />}
+      {/* A closed alert is still active: say so, and offer it back, in one small line. */}
+      {hidden > 0 && (
+        <button type="button" className="hidden-alerts" onClick={() => setNowClosed((c) => ({ ...c, alerts: c.alerts.filter((id) => !list.some((a) => a.id === id)) }))}>
+          {hidden} hidden alert{hidden === 1 ? '' : 's'} still active · <span className="link">Show</span>
+        </button>
+      )}
     </div>
   )
 }
@@ -319,7 +363,10 @@ export function uvLabel(uv: number): string {
  */
 export function NowSummary() {
   const r = useApp((s) => s.conditions)
-  const alerts = useApp((s) => s.alerts.data?.alerts.length ?? 0)
+  const alertList = useApp((s) => s.alerts.data?.alerts)
+  const alerts = alertList?.length ?? 0
+  const closedKey = useApp((s) => s.nowClosed.summaryKey)
+  const now = useNow()
   const place = useApp((s) => s.place)
   const flood = useApp((s) => (place ? s.blocks[floodKeyFor(place.lngLat)]?.flood : undefined))
   const units = useApp((s) => s.units)
@@ -338,31 +385,40 @@ export function NowSummary() {
   const here = place ? floodHere(flood, place.lngLat) : null
   const floodNote = here ? ` · Flood screening: ${riskWord(here.risk)}` : ''
   const total = rain24 >= 0.05 ? ` · about ${U.precip(rain24, units)} over the next 24 h` : ''
-  if (alerts > 0)
+  const kind = alerts > 0 ? 'alerts' : rainingNow ? 'rainingNow' : wetHours.length ? 'rainLater' : 'allClear'
+  // Closed until it would say something else: other alerts, another place, a different kind of line, or a new day.
+  const key = summaryKey(kind, place?.name ?? '', (alertList ?? []).map((a) => a.id), localDate(now, r.data.timezone))
+  if (closedKey === key) return null
+  const close = <CloseX label="Hide this line" onClick={() => setNowClosed((c) => ({ ...c, summaryKey: key }))} />
+  if (kind === 'alerts')
     return (
-      <p className="now-summary amber" role="status">
+      <p className="now-summary amber closable" role="status">
         ⚠ <strong>{alerts} active NWS alert{alerts === 1 ? '' : 's'}</strong> for this place — details above{floodNote}
+        {close}
       </p>
     )
-  if (rainingNow)
+  if (kind === 'rainingNow')
     return (
-      <p className="now-summary amber" role="status">
+      <p className="now-summary amber closable" role="status">
         🌧 <strong>{rain24 < 2.5 ? 'Light rain now.' : 'Raining now.'}</strong>
         {total}
         {floodNote}
+        {close}
       </p>
     )
-  if (wetHours.length)
+  if (kind === 'rainLater')
     return (
-      <p className="now-summary amber" role="status">
+      <p className="now-summary amber closable" role="status">
         🌦 <strong>{rain24 < 2.5 ? 'Light rain likely' : 'Rain on the way'}</strong> from about {hourOfDay(wetHours[0].time, r.data.timezone)}
         {total}
         {floodNote}
+        {close}
       </p>
     )
   return (
-    <p className="now-summary green" role="status">
+    <p className="now-summary green closable" role="status">
       ✓ <strong>All clear for now.</strong> No rain now and none expected in the next 24 h{floodNote}
+      {close}
     </p>
   )
 }

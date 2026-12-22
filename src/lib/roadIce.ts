@@ -46,6 +46,8 @@ export interface RoadReport {
   evaluatedAt: number
   now: number
   mode: 'live' | 'replay'
+  /** States whose sensor network could not be read (live only). */
+  failed?: string[]
 }
 
 function pickObs(st: RwisStation, eta: number, mode: 'live' | 'replay') {

@@ -1605,6 +1605,67 @@ small {
 .alert-main small {
   color: var(--muted);
 }
+/* Closing things on Now: the × sits over the top right corner of what it closes, which leaves room for it. */
+.closable {
+  position: relative;
+}
+.close-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: 400 22px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.close-x:hover,
+.close-x:focus-visible {
+  background: rgba(148, 163, 184, 0.15);
+  color: var(--text);
+}
+.closable > .now-card.alert summary {
+  padding-right: 50px;
+}
+/* The status row's × takes the place of its "›" (the row still opens Sources), so the title keeps its width and
+   does not wrap to a second line. */
+.closable > .now-card.status-row {
+  padding-right: 30px;
+}
+.closable > .now-card.status-row > :last-child {
+  display: none;
+}
+.closable > .status-row + .close-x {
+  right: 0;
+  width: 36px;
+}
+.now-summary.closable {
+  padding-right: 50px;
+}
+.closable > .status-row + .close-x,
+.now-summary.closable .close-x {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.hidden-alerts {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.hidden-alerts .link {
+  color: var(--accent);
+}
 .alert-body {
   margin: 0 12px 10px;
   font-size: 13px;
