@@ -7,6 +7,7 @@ import { HelpPanel } from './components/Help'
 // Full's map, its layers and the map library: one download that starts when the map is first shown (in Lite,
 // only if the map is opened). The app's start no longer waits for it.
 const FullMap = lazy(() => import('./map/FullMap'))
+const TripPill = lazy(() => import('./components/TripPill').then((m) => ({ default: m.TripPill })))
 import { DataController } from './state/DataController'
 import { closeAllPanels, endPickOnMap, go, installOnePanelRule, isFull, loadPlace, savePlace, setPlace, startPickOnMap, store, toast, useApp } from './state/store'
 import { useGeolocation } from './hooks/useGeolocation'
@@ -107,6 +108,8 @@ function MapChrome({ onLocate, locating, wide }: Readonly<{ onLocate: () => void
   const pickMode = useApp((s) => s.pickMode)
   const sheet = useApp((s) => s.sheet)
   const hasSelection = useApp((s) => !!s.selection)
+  // The trip's bar on the map: only once a trip's forecast exists (its code is the trip's own chunk).
+  const showTrip = useApp((s) => s.routeOnMap && !!s.journey.to && !!s.journey.weather.data)
   if (pickMode) return null
   const onMap = screen === 'map'
   return (
@@ -125,6 +128,11 @@ function MapChrome({ onLocate, locating, wide }: Readonly<{ onLocate: () => void
       )}
       {onMap && (
         <>
+          {!wide && showTrip && (
+            <ErrorBoundary kind="panel" name="Trip on the map">
+              <Suspense fallback={null}><TripPill /></Suspense>
+            </ErrorBoundary>
+          )}
           <ErrorBoundary kind="panel" name="Point"><PointChip /></ErrorBoundary>
           <ErrorBoundary kind="panel" name="Monitor chooser"><MonitorChooser /></ErrorBoundary>
           {hasSelection && sheet !== 'peek' && <ErrorBoundary kind="panel" name="Panel"><BottomSheet /></ErrorBoundary>}

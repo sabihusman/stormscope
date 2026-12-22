@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { assertBudget, trackTraffic } from './lib/qa-budget.mjs'
 import { touchDrag, touchTap, centre } from './lib/touch.mjs'
 import { installMocks } from './lib/mock-server.mjs'
-import { allowLocation, expandPlayback, openMap, openMore, openTrip, pageText, setLayers, setSheet, setUnits, sheetText, tripText, searchPlace, openNow } from './lib/ui.mjs'
+import { allowLocation, expandPlayback, openMap, openMore, openTrip, pageText, setLayers, setSheet, setUnits, sheetText, tripText, searchPlace, openNow, leaveIn } from './lib/ui.mjs'
 
 const args = process.argv.slice(2)
 const MOCK = args.includes('--mock')
@@ -218,12 +218,12 @@ for (const [vpName, vp] of Object.entries(VIEWPORTS)) {
 
   // ---------------- journey
   await feature('trip: search + route + forecast', async () => { await openTrip(page); await page.waitForTimeout(500); await page.getByRole('searchbox', { name: 'Destination' }).fill('Iowa City'); await page.waitForTimeout(1500); await tap(page.getByRole('option').first()) }, () => st(() => window.__store.get().journey.weather.state === 'ready' && window.__store.get().journey.road.state === 'ready'), { timeoutMs: 90000 })
-  await feature('trip: departure chip +2 h', async () => { await tap(page.getByRole('radio', { name: '+2 h' })) }, () => st(() => window.__store.get().journey.weather.state === 'ready' && window.__store.get().journey.departure > Date.now() + 100 * 60000), { timeoutMs: 60000 })
+  await feature('trip: leave in 2 h', async () => { await leaveIn(page, 120) }, () => st(() => window.__store.get().journey.weather.state === 'ready' && window.__store.get().journey.departure > Date.now() + 100 * 60000), { timeoutMs: 60000 })
   await feature('trip: date picker', async () => { await tap(page.getByRole('radio', { name: /Pick/ })); await page.waitForTimeout(400) }, () => st(() => !!document.querySelector('input[type=datetime-local]')), { timeoutMs: 5000 })
   await feature('trip: alternate route', async () => { const alt = page.getByRole('radio', { name: /Alt 1/ }); if (await alt.count()) await tap(alt) }, () => st(() => window.__store.get().journey.selected === 1 && window.__store.get().journey.weather.state === 'ready'), { timeoutMs: 60000 })
   await feature('trip: strip sample tap', async () => { const s = page.locator('li[class^="sev-"]').first(); if (await s.count()) await tap(s) }, () => st(() => window.__store.get().selection?.kind === 'journey'), { timeoutMs: 5000 })
   await feature('trip: hazards + road chips rendered', async () => { await openTrip(page) }, () => st(() => /Hazards on this route/.test(document.body.innerText) && /Road conditions/.test(document.body.innerText)))
-  await feature('trip: clear', async () => { await tap(page.getByRole('button', { name: 'Change', exact: true })) }, () => st(() => !window.__store.get().journey.to))
+  await feature('trip: clear', async () => { await tap(page.locator('[data-action="edit-trip"]')); await tap(page.locator('[data-action="end-trip"]')) }, () => st(() => !window.__store.get().journey.to))
 
   // ---------------- replay modes (cached fixtures: zero live calls)
   for (const id of ['greenfield-2020z', 'ice-storm-2024-12-14']) {

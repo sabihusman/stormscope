@@ -65,7 +65,8 @@ if (r.hits) {
   check('[20:20Z] SPC Day 1 Moderate risk + significant tornado flagged', r.hits.some((h) => /Moderate risk/.test(h.event)) && r.hits.some((h) => /significant/.test(h.event)), r.hits.filter((h) => h.tier === 'outlook').map((h) => h.event).join(' | '))
   check('[20:20Z] other overlapping polygons reported as nearby-not-at-ETA', r.nearby.length >= 8, `${r.nearby.length} nearby`)
   const t = await panelText()
-  check('[20:20Z] summary says warnings in effect (severe tone)', /warning.* in effect where you/.test(t))
+  const top = await page.evaluate(() => ({ warning: !!document.querySelector('.trip-alerts .hazard-hit.tier-warning'), severe: !!document.querySelector('.verdict.sev-3'), order: (() => { const a = document.querySelector('.trip-alerts'); const s = document.querySelector('.stretches'); return !!(a && s && (a.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)) })() }))
+  check('[20:20Z] the warning you would drive into is listed right under the answer, and the answer is tinted severe', top.warning && top.severe && top.order, JSON.stringify(top))
   check('[20:20Z] replay banner states archived products + reanalysis', /Replay/.test(t) && /ERA5/.test(t))
   // The app fits the route once it is ready (RouteLayer, retried up to 4 times 1.5 s apart); under load the
   // 600 ms flight can take ~2 s to land. Wait for the camera to settle instead of reading it at a fixed 1.5 s.
@@ -91,7 +92,8 @@ if (r.hits) {
   check('[22:00Z] ≥ 10 polygons overlap spatially but are time-excluded', r.nearby.length >= 10, `${r.nearby.length} nearby`)
   check('[22:00Z] outlook still valid and shown', r.hits.some((h) => h.tier === 'outlook'))
   const t = await panelText()
-  check('[22:00Z] summary: no warnings at ETA BUT watch covers route (no all-clear)', /No warnings at your ETAs, but/.test(t) && !/all-clear\b/.test(t.replace(/not an all-clear/g, '')))
+  const watch = await page.evaluate(() => ({ watch: !!document.querySelector('.trip-alerts .hazard-hit.tier-watch'), warning: !!document.querySelector('.trip-alerts .hazard-hit.tier-warning'), none: !!document.querySelector('.alerts-none') }))
+  check('[22:00Z] no warning at the times you would pass BUT the watch is listed (no all-clear)', watch.watch && !watch.warning && !watch.none && !/all-clear\b/.test(t.replace(/not an all-clear/g, '')), JSON.stringify(watch))
   await page.screenshot({ path: `${OUT}/greenfield-2200z.png` })
 }
 

@@ -38,7 +38,12 @@ export const expandPlayback = async (page) => {
   }
 }
 export const pageText = (page) => page.locator('.page-body').innerText()
-export const tripText = (page) => page.locator('.screen.trip').innerText()
+/** Trip's technical notes ("How this was checked": every stop, the sources, the road sensors) are folded away; open them. */
+export const openChecked = (page) => page.evaluate(() => document.querySelectorAll('.trip-checked').forEach((d) => { d.open = true }))
+/** The whole Trip screen's text, the folded notes included. */
+export const tripText = async (page) => { await openChecked(page); return page.locator('.screen.trip').innerText() }
+/** Trip → Edit → End trip (the trip is cleared; the destination search is back). */
+export const endTrip = async (page) => { await page.locator('[data-action="edit-trip"]').click(); await page.locator('[data-action="end-trip"]').click() }
 export const sheetText = (page) => page.locator('.sheet-body').innerText()
 export const setSheet = async (page, mode) => { await page.evaluate((m) => window.__store.set({ sheet: m }), mode); await settle(page, 450) }
 export const setLayers = async (page, patch) => { await page.evaluate((p) => window.__store.set((s) => ({ layers: { ...s.layers, ...p } })), patch); await settle(page, 300) }
@@ -51,4 +56,12 @@ export const searchPlace = async (page, query) => {
   const search = page.getByRole('button', { name: /Search for a place/ })
   if (await search.count()) await search.click()
   await page.getByRole('dialog').getByRole('searchbox').fill(query)
+}
+/** Trip → Compare times → Pick another time: leave `minutes` from now (the page's clock). */
+export const leaveIn = async (page, minutes) => {
+  await page.locator('[data-action="compare-times"]').click()
+  await page.locator('[data-action="pick-time"]').click()
+  const local = await page.evaluate((m) => { const d = new Date(Date.now() + m * 60_000); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}` }, minutes)
+  await page.locator('.trip-dialog input[type="datetime-local"]').fill(local)
+  await page.locator('.trip-dialog').getByRole('button', { name: 'Leave at this time' }).click()
 }

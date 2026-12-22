@@ -5,7 +5,7 @@ import { chromium } from 'playwright'
 import { assertBudget, trackOpenMeteo } from './lib/qa-budget.mjs'
 import { installMocks } from './lib/mock-server.mjs'
 import { mkdirSync } from 'node:fs'
-import { allowLocation, openMap, openMore, openTrip, pageText, setLayers, setSheet, setUnits, sheetText, tripText, searchPlace, openNow } from './lib/ui.mjs'
+import { allowLocation, openMap, openMore, openTrip, pageText, setLayers, setSheet, setUnits, sheetText, tripText, searchPlace, openNow, endTrip, leaveIn } from './lib/ui.mjs'
 const argv = process.argv.slice(2)
 // --mock: every API answered locally (zero live calls); only the Iowa scenario has saved bodies (JOURNEY_SCENARIO=1).
 const MOCK = argv.includes('--mock')
@@ -94,11 +94,11 @@ check('Budget: one request, ≤ 120 locations', detail.calls <= 120, `${detail.c
 
 const text = await tripText(page)
 check(
-  'Arrival card + worst-along-the-way shown',
-  scenario.arrive.test(text) && /Worst along the way/.test(text),
-  `${text.match(/To [^\n]*/)?.[0] ?? ''} | ${text.match(/Arrive [^\n]*\n[^\n]*/)?.[0]?.replace('\n', ' ') ?? 'no arrival card'}`,
+  'The answer comes first: one sentence about the drive, then the arrival; the drive is a few stretches',
+  (await page.locator('.verdict-head').innerText().catch(() => '')).length > 0 && /^Arrive /.test(await page.locator('.verdict-arrive').innerText().catch(() => '')) && (await page.locator('.stretch').count()) >= 1,
+  `${await page.locator('.verdict-head').innerText().catch(() => 'no answer')} | ${await page.locator('.verdict-arrive').innerText().catch(() => 'no arrival')}`,
 )
-check('Panel has a hazards section with per-source status (no false all-clear)', /Hazards on this route/.test(text))
+check('Official alerts have their own card, and the status of each source is in "How this was checked" (no false all-clear)', (await page.locator('.trip-alerts').count()) === 1 && /NWS warnings \/ advisories:/.test(text) && /SPC watches:/.test(text))
 check('ETA uncertainty stated', /±/.test(text))
 await page.screenshot({ path: `${OUT}/journey-panel.png` })
 
@@ -116,7 +116,7 @@ await openTrip(page)
 // Departure change → weather recomputed (debounced) without a new routing call.
 const nRouting = routing.length
 const fetchedBefore = await page.evaluate(() => window.__store.get().journey.weather.data?.fetchedAt ?? 0)
-await page.getByRole('radio', { name: '+2 h' }).click()
+await leaveIn(page, 120)
 // Wait for a *new* forecast (fetchedAt changes), not the stale one.
 for (let i = 0; i < 120; i++) {
   const f = await page.evaluate(() => window.__store.get().journey.weather.data?.fetchedAt ?? 0)
@@ -137,7 +137,7 @@ if (detail && s.n >= 2) {
 // Clear: wait for a *settled* state, not a moment — everything gone (store + map), and still gone
 // 2 s later so a late response (weather/hazards/road fetch in flight when Change was tapped) can't
 // quietly re-populate the journey. The evidence is the timeline of what was still present.
-await page.getByRole('button', { name: 'Change', exact: true }).click()
+await endTrip(page)
 const tClear = Date.now()
 const leftover = () => page.evaluate(() => { const j = window.__store.get().journey; const m = window.__map; const o = { to: !!j.to, routes: !!j.routes.data, weather: !!j.weather.data, hazards: !!j.hazards.data, road: !!j.road.data, lineLayer: m.getStyle().layers.some((l) => l.id === 'journey-line'), lineSource: !!m.getSource('journey-line') }; return Object.keys(o).filter((k) => o[k]) })
 const timeline = []

@@ -117,7 +117,7 @@ export default defineConfig({
             // The library's scripts only: its stylesheet is imported by main.tsx, and a rule that matched it would make
             // the entry import this chunk (and the browser preload 1 MB of map code) for the sake of a CSS file.
             { name: 'maplibre', test: /node_modules[\\/]maplibre-gl[\\/].*\.m?js$/, priority: 10 },
-            { name: 'journey', test: /[\\/]src[\\/](api[\\/](routing|hazards|rwis)|lib[\\/](journey|journeyBundle|roadIce|hazardEngine|polyline)|components[\\/]JourneyPanel|map[\\/](RouteLayer|HazardLayer))\.tsx?$/, priority: 5 },
+            { name: 'journey', test: /[\\/]src[\\/](api[\\/](routing|hazards|rwis)|lib[\\/](journey|journeyBundle|roadIce|hazardEngine|polyline|tripStory)|components[\\/](JourneyPanel|TripDialogs|TripPill)|map[\\/](RouteLayer|HazardLayer))\.tsx?$/, priority: 5 },
           ],
         },
       },

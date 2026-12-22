@@ -1,5 +1,5 @@
 import { fetchJSON } from '../lib/fetch'
-import type { LngLat } from '../lib/geo'
+import { haversine, type LngLat } from '../lib/geo'
 
 export interface GeoResult {
   name: string
@@ -140,6 +140,25 @@ export async function reverseGeocode(p: LngLat, signal?: AbortSignal): Promise<s
     const town = a.city || a.town || a.village || a.suburb || a.county || j.name
     const region = a.state || a.country
     return town ? (region ? `${town}, ${region}` : town) : (j.display_name?.split(', ').slice(0, 2).join(', ') ?? null)
+  } catch {
+    return null
+  }
+}
+
+/** The town a point on the road is by: a city within 12 km, else the nearest town within 30 km (null when unknown). */
+export async function nearestTown(p: LngLat, signal?: AbortSignal): Promise<string | null> {
+  try {
+    const j = await fetchJSON<{ features?: { properties: { name?: string; osm_value?: string }; geometry?: { coordinates?: number[] } }[] }>(
+      `https://photon.komoot.io/reverse?lat=${p.lat.toFixed(4)}&lon=${p.lng.toFixed(4)}&radius=30&limit=8&lang=en&osm_tag=place:city&osm_tag=place:town`,
+      { signal, timeoutMs: 8000 },
+    )
+    const near = (j.features ?? [])
+      .flatMap((f) => {
+        const c = f.geometry?.coordinates
+        return f.properties.name && c?.length === 2 ? [{ name: f.properties.name, city: f.properties.osm_value === 'city', d: haversine(p, { lng: c[0], lat: c[1] }) }] : []
+      })
+      .sort((a, b) => a.d - b.d)
+    return (near.find((n) => n.city && n.d <= 12_000) ?? near[0])?.name ?? null
   } catch {
     return null
   }

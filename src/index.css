@@ -3954,3 +3954,380 @@ h3.strip-title {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- Trip, answer first (the iOS app's Trip): the trip card, the verdict, the stretches, the alerts, the route ---- */
+.trip-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.trip-ask {
+  margin: 0;
+  font-size: 20px;
+}
+.trip-box {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.5);
+}
+.trip-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.5);
+  overflow: hidden;
+}
+.trip-card-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 6px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.trip-card-row + .trip-card-row {
+  border-top: 1px solid var(--line);
+}
+.trip-card-row:disabled {
+  cursor: default;
+}
+.trip-card-row:disabled .link {
+  opacity: 0.45;
+}
+.trip-card-row strong {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  margin: 0;
+  font-size: 15px;
+}
+.trip-card-row .link,
+.compare-option .link {
+  flex: none;
+  color: var(--accent);
+  font-size: 14px;
+}
+.trip-card-row:hover:not(:disabled),
+.trip-card-row:focus-visible {
+  background: rgba(56, 189, 248, 0.08);
+}
+.trip-waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* The answer, tinted by the worst of the weather and the alerts. */
+.verdict {
+  border-left-width: 1px;
+}
+.verdict.sev-0 { background: rgba(34, 197, 94, 0.13); border-color: rgba(34, 197, 94, 0.4); }
+.verdict.sev-1 { background: rgba(250, 204, 21, 0.11); border-color: rgba(250, 204, 21, 0.4); }
+.verdict.sev-2 { background: rgba(249, 115, 22, 0.13); border-color: rgba(249, 115, 22, 0.45); }
+.verdict.sev-3 { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.5); }
+.verdict-head {
+  margin: 0 0 4px;
+  font-size: 21px;
+  line-height: 1.2;
+}
+.verdict-story {
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.verdict-arrive {
+  margin: 0;
+  font-size: 13.5px;
+}
+.verdict .trip-cap-warning,
+.verdict .trip-refreshing,
+.verdict .trip-box {
+  margin: 8px 0 0;
+}
+.drive-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+.drive-bar span {
+  flex: 1 1 0;
+  min-width: 3px;
+  border-radius: 3px;
+}
+.stretches {
+  padding-bottom: 4px;
+}
+.stretches .drive-bar {
+  margin-bottom: 4px;
+}
+.stretch {
+  border: 0;
+}
+.stretch + .stretch {
+  border-top: 1px solid var(--line);
+}
+.stretch summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.stretch summary::-webkit-details-marker {
+  display: none;
+}
+.stretch summary::after {
+  content: '›';
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.stretch[open] summary::after {
+  transform: rotate(90deg);
+}
+.stretch .strip-icon {
+  flex: none;
+  width: 26px;
+  text-align: center;
+  font-size: 18px;
+}
+.stretch-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.stretch-main strong {
+  font-size: 15px;
+}
+.stretch-main small,
+.stretch-side small {
+  font-size: 13px;
+}
+.stretch-side {
+  flex: none;
+  display: grid;
+  gap: 1px;
+  text-align: right;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.stretch-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0 0 10px 36px;
+  font-size: 13px;
+}
+.stretch-facts dt {
+  color: var(--muted);
+}
+.stretch-facts dd {
+  margin: 0;
+}
+.trip-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.trip-alerts .alerts-none,
+.trip-alerts .alerts-missing {
+  margin: 0;
+  font-size: 14px;
+}
+.alerts-none.ok > span {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 12px;
+  font-weight: 700;
+}
+.alerts-missing > span {
+  color: #fb923c;
+}
+.route-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.route-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trip-checked {
+  font-size: 13px;
+}
+.trip-checked > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.trip-checked > summary::-webkit-details-marker {
+  display: none;
+}
+.trip-checked > summary::after {
+  content: '›';
+}
+.trip-checked[open] > summary::after {
+  transform: rotate(90deg);
+}
+.checked-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.checked-body h4 {
+  margin: 8px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* The trip's dialogs sit over the whole window, whichever column Trip is in. */
+.trip-dialog {
+  position: fixed;
+  z-index: 60;
+}
+.trip-dialog .picker-card {
+  max-height: 88vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.trip-dialog .picker-head {
+  gap: 8px;
+}
+.trip-dialog .picker-head h2 {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+}
+.trip-dialog .dialog-extra {
+  min-width: 64px;
+  text-align: right;
+}
+.btn.danger {
+  color: #fca5a5;
+}
+.compare-advice {
+  margin: 0;
+  font-size: 18px;
+}
+.compare-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.compare-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.5);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.compare-option.on {
+  border-color: var(--accent);
+}
+.compare-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.compare-top strong {
+  font-size: 15px;
+}
+.compare-alert {
+  color: #fb923c;
+}
+.trip-dialog .picker-card > * {
+  flex: none;
+}
+.trip-dialog .picker-card > .btn {
+  align-self: flex-start;
+  min-height: 44px;
+}
+/* The trip on the map (phones): under the search bar, the way back to Trip and a × for the route. */
+.trip-pill {
+  position: absolute;
+  z-index: 19;
+  top: calc(var(--sat) + 68px);
+  left: calc(var(--sal) + 10px);
+  right: calc(var(--sar) + 64px);
+  display: flex;
+  align-items: stretch;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.trip-pill-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 4px 6px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.trip-pill-text {
+  min-width: 0;
+  display: grid;
+}
+.trip-pill-text strong {
+  font-size: 14px;
+}
+.trip-pill-text small {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trip-pill-x {
+  flex: none;
+  width: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 400 22px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+/* The map key makes room for the trip's bar. */
+.app:has(.trip-pill) .legend,
+.app:has(.trip-pill) .map-key {
+  top: calc(var(--sat) + 126px);
+}

@@ -10,7 +10,7 @@ import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { assertBudget, trackTraffic } from './lib/qa-budget.mjs'
 import { installMocks } from './lib/mock-server.mjs'
-import { allowLocation, expandPlayback, openMap, openNow, openTrip, tripText } from './lib/ui.mjs'
+import { allowLocation, expandPlayback, openMap, openNow, openTrip, tripText, endTrip } from './lib/ui.mjs'
 
 const argv = process.argv.slice(2)
 const MOCK = argv.includes('--mock')
@@ -85,8 +85,8 @@ const plan = async (page, until, dest) => {
   const routeBox = await page.locator('.route-summary').boundingBox().catch(() => null)
   check(`Over 24 h (${j.durationS ? Math.round(j.durationS / 3600) : '?'} h): a visible warning near the top of Trip, above the route`, !!warnBox && warnBox.y < 300 && !!routeBox && warnBox.y < routeBox.y && /Over 24 h of driving/.test(await warn.innerText().catch(() => '')), warnBox ? `warning at y ${Math.round(warnBox.y)}, route at ${Math.round(routeBox?.y ?? -1)}` : 'no warning')
   check('Over 24 h: the strip is capped at the 24 h mark', j.lastEta != null && j.lastEta - j.departure <= 24 * 3600_000 + 60_000 && j.lastEta - j.departure >= 20 * 3600_000, `last sample +${j.lastEta ? ((j.lastEta - j.departure) / 3600_000).toFixed(1) : '?'} h, ${j.n} samples`)
-  const arrival = await page.locator('.arrival-card').innerText().catch(() => '')
-  check('Over 24 h: the arrival card is labelled as the 24 h mark', /At the 24 h mark/.test(arrival), arrival.split('\n')[0])
+  const capText = await warn.innerText().catch(() => '')
+  check('Over 24 h: the warning says the forecast covers the first 24 h only', /first 24 h only/.test(capText), capText.split('\n')[0])
   await page.screenshot({ path: `${OUT}/miami-capped.png` })
   done()
   await ctx.close()
@@ -125,7 +125,7 @@ const leftovers = (j) => Object.entries(j).filter(([k, v]) => ['to', 'routes', '
   await page.getByRole('dialog').getByRole('option').first().click().catch(async () => page.getByRole('option').first().click())
   await until(() => { const j = window.__store.get().journey; return j.weather.state === 'ready' && j.hazards.state === 'loading' }, 60000)
   const before = await journeyNow()(page)
-  await page.getByRole('button', { name: 'Change', exact: true }).click()
+  await endTrip(page)
   await page.waitForTimeout(4000)
   const after = await journeyNow()(page)
   check('Change while hazards + road are in flight: 4 s later nothing is back (panel and store stay cleared)', before.hazards === false && before.hs === 'loading' && leftovers(after).length === 0 && after.hs === 'idle' && after.rs === 'idle', `before: hazards ${before.hs}, road ${before.rs}; after: ${leftovers(after).join('+') || 'clear'} (hazards ${after.hs}, road ${after.rs}, gen ${before.gen} → ${after.gen})`)
@@ -143,7 +143,7 @@ const leftovers = (j) => Object.entries(j).filter(([k, v]) => ['to', 'routes', '
   await page.waitForTimeout(800)
   await page.getByRole('dialog').getByRole('option').first().click().catch(async () => page.getByRole('option').first().click())
   await until(() => { const j = window.__store.get().journey; return j.routes.state === 'ready' && j.weather.state === 'loading' }, 60000)
-  await page.getByRole('button', { name: 'Change', exact: true }).click()
+  await endTrip(page)
   await page.waitForTimeout(4000)
   const after = await journeyNow()(page)
   check('Change while the journey forecast is in flight: no forecast, hazards or road lands afterwards', leftovers(after).length === 0 && after.ws === 'idle' && after.hs === 'idle', `after: ${leftovers(after).join('+') || 'clear'} (weather ${after.ws}, hazards ${after.hs})`)

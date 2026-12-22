@@ -11,7 +11,7 @@ import { chromium } from 'playwright'
 import { trackTraffic } from './lib/qa-budget.mjs'
 import { suite } from './lib/suite.mjs'
 import { installMocks } from './lib/mock-server.mjs'
-import { allowLocation, openMore, openNow, openTrip } from './lib/ui.mjs'
+import { allowLocation, openMore, openNow, openTrip, endTrip } from './lib/ui.mjs'
 
 const { MOCK, BASE, OUT, check, finish } = suite('places-check.mjs', 'e2e-shots/places')
 const FOCUS = { lat: 41.673, lng: -93.698 }
@@ -141,7 +141,7 @@ const pickBySearch = async (page, query) => {
   const st = await stored(page)
   check('A planned trip can be kept: the button reads "Trip saved" (pressed, at least 44 px tall) and the trip is stored with its start and end', (await saveTrip.getAttribute('aria-pressed')) === 'true' && /Trip saved/.test(await saveTrip.innerText()) && h >= 44 && st.trips.length === 1 && st.trips[0].from.name === home && st.trips[0].to.name === dest, JSON.stringify(st.trips))
   check('The destination is remembered as a recent destination', st.dests.length === 1 && st.dests[0].name === dest, JSON.stringify(st.dests))
-  await page.locator('.journey-dest').getByRole('button', { name: 'Change' }).click()
+  await endTrip(page)
   await page.waitForTimeout(300)
   const text = await page.locator('.trip-shortcuts').innerText()
   check('With no destination chosen, the kept trip and the recent destination are listed', /Saved trips/.test(text) && /Recent destinations/.test(text) && text.includes(`${home.split(',')[0]} → ${dest.split(',')[0]}`), text.replace(/\n/g, ' | '))
@@ -149,12 +149,12 @@ const pickBySearch = async (page, query) => {
   await page.locator('.trip-shortcuts .chip-main').first().click()
   await planned()
   check('A tap on the recent destination plans the trip to it', (await state(page)).to === dest)
-  await page.locator('.journey-dest').getByRole('button', { name: 'Change' }).click()
+  await endTrip(page)
   await page.locator('.trip-shortcuts .saved-main').first().click()
   await planned()
   const again = await state(page)
   check('A tap on the kept trip plans it again from the same start', again.to === dest && again.label === home, JSON.stringify(again))
-  await page.locator('.journey-dest').getByRole('button', { name: 'Change' }).click()
+  await endTrip(page)
   await page.locator('.trip-shortcuts .saved-list').getByRole('button', { name: /Remove/ }).click()
   check('Remove takes the kept trip off the list and off the device', (await stored(page)).trips.length === 0 && !/Saved trips/.test(await page.locator('.trip-shortcuts').innerText()))
 
