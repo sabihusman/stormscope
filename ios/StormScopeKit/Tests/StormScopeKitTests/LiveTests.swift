@@ -100,10 +100,18 @@ struct LiveTripTests {
         let h = await HazardSources.report(route: r, samples: w.samples)
         print("LIVE hazards", HazardEngine.summarize(h).headline, "| hits", h.hits.map(\.hazard.event), "| nearby", h.nearby.count, "| sources", h.warnings, h.watches, h.outlooks)
         let states = HazardSources.states(for: HazardSources.bbox(r.coords, pad: 0.1))
-        let stations = await RWIS.current(states: states)
+        let (stations, failed) = await RWIS.current(states: states)
+        #expect(failed.isEmpty)
         let road = RoadIce.evaluate(w.samples, stations, now: .now)
         print("LIVE rwis", states, stations.count, "stations;", road.stations.count, "near route;", road.stations.prefix(3).map { "\($0.name) \($0.state) \($0.ageMin ?? -1) min" })
         #expect(!stations.isEmpty)
+        let st = TripStory.stretches(w.samples, conditions: w.samples.map { RoadIce.effective($0, nil, units: .imperial) })
+        print("LIVE story", TripStory.headline(st) ?? "-", st.map(\.title), "via", r.via ?? "-")
+        let o = try await Journey.compare(r, departures: Departures.candidates(now: .now, chosen: nil), hazards: h, units: .imperial)
+        for x in o { print("LIVE leave", x.departure.formatted(), TripStory.headline(x.stretches) ?? "-", x.alerts.map(\.event), x.stretches.map(\.name)) }
+        print("LIVE advice", Departures.advice(o, chosen: .now) { $0.formatted(.dateTime.weekday().hour()) } ?? "-")
+        #expect(o.count >= 5 && o.allSatisfy { !$0.stretches.isEmpty })
+        #expect(await Geocode.nearestTown(LngLat(lng: -92.0, lat: 41.69)) == "Williamsburg")
     }
 }
 

@@ -18,6 +18,7 @@
 		31B525C77E2AA3DDE877CD97 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5E9D729DB40767FA9A070D23 /* WidgetKit.framework */; };
 		34E7BF2304EB85D1E162C2DD /* FloodPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 418F1E3533AD6DCD9D95B12A /* FloodPage.swift */; };
 		39A3E5E8555E76E38323211A /* StormScopeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91B9362C6C133A0F655C5560 /* StormScopeApp.swift */; };
+		515D973AF73838F79BBE1D68 /* TripSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1579BCC24EA648C79796514 /* TripSheets.swift */; };
 		58C1E968C927E5B1696D7268 /* BackgroundAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4920DC4D8F1BAE3567764DE /* BackgroundAlerts.swift */; };
 		5DFCE4449F494B77973141C5 /* NowScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */; };
 		655C63272AD9101E86948710 /* TripScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18047CCB7A004C5855C3C67A /* TripScreen.swift */; };
@@ -100,6 +101,7 @@
 		91B9362C6C133A0F655C5560 /* StormScopeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StormScopeApp.swift; sourceTree = "<group>"; };
 		96C6749221FCE949E662B7C9 /* PlacePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacePicker.swift; sourceTree = "<group>"; };
 		9D308DAA08E0C436E692D742 /* MapPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapPanels.swift; sourceTree = "<group>"; };
+		A1579BCC24EA648C79796514 /* TripSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripSheets.swift; sourceTree = "<group>"; };
 		A596239344715DB43E9330D7 /* SavedPlacesPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedPlacesPage.swift; sourceTree = "<group>"; };
 		ADE42B6C0EE0063C4CF81F6B /* WeatherMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherMapView.swift; sourceTree = "<group>"; };
 		AE300372D2142E858EFC132F /* MapScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapScreen.swift; sourceTree = "<group>"; };
@@ -254,6 +256,7 @@
 			children = (
 				67A18366823F8023884F1434 /* TripModel.swift */,
 				18047CCB7A004C5855C3C67A /* TripScreen.swift */,
+				A1579BCC24EA648C79796514 /* TripSheets.swift */,
 			);
 			path = Trip;
 			sourceTree = "<group>";
@@ -437,6 +440,7 @@
 				39A3E5E8555E76E38323211A /* StormScopeApp.swift in Sources */,
 				F407DB867B8522511421DE2C /* TripModel.swift in Sources */,
 				655C63272AD9101E86948710 /* TripScreen.swift in Sources */,
+				515D973AF73838F79BBE1D68 /* TripSheets.swift in Sources */,
 				D9CAAF9B99699984B651D5A5 /* WeatherIcon.swift in Sources */,
 				BC1BD689E800790B8D6BD2F8 /* WeatherMapView.swift in Sources */,
 			);

@@ -478,7 +478,7 @@ extension MapOverlays {
             return MLNPolylineFeature(coordinates: &c, count: UInt(c.count))
         }
         // Hazards first (under the route).
-        if let report = trip.hazards.data {
+        if let report = trip.hazards.data, !trip.outdated {
             var hits: [MLNPolygonFeature] = []
             for h in report.hits {
                 for poly in h.hazard.geometry ?? [] {
@@ -524,7 +524,7 @@ extension MapOverlays {
         // The route: grey until the forecast lands, then one segment per pair of stops in the worse stop's colour.
         var segments: [MLNPolylineFeature] = []
         var stops: [MLNPointFeature] = []
-        if let w = trip.weather.data, w.samples.count > 1 {
+        if let w = trip.weather.data, !trip.outdated, w.samples.count > 1 {
             let sev = w.samples.map { trip.condition($0, units: units).severity.rawValue }
             for k in 1..<w.samples.count {
                 let a = w.samples[k - 1].idx

@@ -16,6 +16,10 @@ final class TripModel {
     var weather = Resource<JourneyWeather>()
     var hazards = Resource<HazardReport>()
     var road = Resource<RoadReport>()
+    /// The drive at other departure times (loaded when the "When to leave" sheet opens).
+    var options = Resource<[DepartureOption]>()
+    /// The town each stretch ends by, by route vertex.
+    private(set) var towns: [Int: String] = [:]
     private(set) var recentDests: [Place]
     /// Draw the route on the map (a switch, remembered).
     var routeOnMap: Bool {
@@ -27,6 +31,9 @@ final class TripModel {
     private var gen = 0
     private var from: LngLat?
     private var weatherTask: Task<Void, Never>?
+    private var townTask: Task<Void, Never>?
+    /// Whether `options` were checked against the route's alerts (they can load before the alerts do).
+    private var optionsHadAlerts = false
 
     private enum Keys {
         static let dests = "stormscope.dests"
@@ -73,8 +80,13 @@ final class TripModel {
 
     func setDeparture(_ d: Date?) {
         departure = d
-        // Debounced: a departure being picked fires many changes.
-        loadWeather(after: 0.6)
+        loadWeather()
+    }
+
+    /// Draw the route on the map and frame it.
+    func showOnMap() {
+        routeOnMap = true
+        routeVersion += 1
     }
 
     func select(_ i: Int) {
@@ -83,7 +95,7 @@ final class TripModel {
         gen += 1
         resetDownstream()
         routeVersion += 1
-        loadWeather(after: 0)
+        loadWeather()
     }
 
     /// The place moved: the trip starts from the new place.
@@ -96,9 +108,24 @@ final class TripModel {
         weather = Resource()
         hazards = Resource()
         road = Resource()
+        options = Resource()
+        townTask?.cancel()
+        towns = [:]
     }
 
     // MARK: - Pipeline
+
+    func retryRoute() { plan(from: from) }
+    func retryWeather() { loadWeather() }
+
+    /// Ask again for the alerts and the road sensors (after one of them could not be read).
+    func retryChecks() async {
+        guard let r = route, let w = weather.data else { return }
+        let g = gen
+        async let h: Void = checkHazards(r, w, g)
+        async let rd: Void = readRoad(r, w, g)
+        _ = await (h, rd)
+    }
 
     private func plan(from place: LngLat?) {
         from = place
@@ -116,7 +143,7 @@ final class TripModel {
                 let src = set.engine == .valhalla ? "Valhalla (FOSSGIS)" : "OSRM"
                 routes.succeed(set, freshness: Freshness(fetchedAt: .now, source: src, sourceURL: URL(string: set.engine == .valhalla ? "https://valhalla1.openstreetmap.de" : "https://router.project-osrm.org")!))
                 routeVersion += 1
-                loadWeather(after: 0)
+                loadWeather()
             } catch {
                 guard g == gen else { return }
                 routes.fail(describeError(error))
@@ -124,18 +151,19 @@ final class TripModel {
         }
     }
 
-    private func loadWeather(after delay: Double) {
+    private func loadWeather() {
         weatherTask?.cancel()
         guard let r = route else { return }
         let g = gen
         weatherTask = Task {
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-            guard !Task.isCancelled, g == gen else { return }
             weather.startLoading()
             do {
                 let w = try await Journey.weather(r, departure: departure ?? .now)
                 guard !Task.isCancelled, g == gen else { return }
                 weather.succeed(w, freshness: Freshness(fetchedAt: .now, source: w.provider, sourceURL: OpenMeteo.sourceURL))
+                // The alerts already found, at the new times, until the fresh check lands.
+                if let known = hazards.data { hazards.data = known.reevaluated(w.samples) }
+                nameTowns()
                 async let h: Void = checkHazards(r, w, g)
                 async let rd: Void = readRoad(r, w, g)
                 _ = await (h, rd)
@@ -150,13 +178,54 @@ final class TripModel {
         hazards.startLoading()
         let report = await HazardSources.report(route: r, samples: w.samples)
         guard g == gen else { return }
+        // Cut short (the tab was left, or a new time picked): its "cancelled" sources must not replace a good check.
+        guard !Task.isCancelled else {
+            if hazards.data != nil { hazards.state = .ready }
+            return
+        }
         hazards.succeed(report, freshness: Freshness(fetchedAt: .now, source: "NWS alerts + SPC watches (IEM) + SPC outlooks", sourceURL: URL(string: "https://api.weather.gov/alerts")!))
     }
 
-    /// Alerts change quickly: re-checked every 2 min while the Trip screen is open.
-    func recheckHazards() async {
+    /// Alerts change quickly: re-checked every 2 min while the Trip screen is open. "Leave now" also moves on: after
+    /// 10 min the forecast is read again for the new now.
+    func refresh() async {
         guard let r = route, let w = weather.data else { return }
+        if departure == nil && shift > 600 { return loadWeather() }
         await checkHazards(r, w, gen)
+    }
+
+    /// Names the towns where the weather changes, one request at a time; the clock times stand in until they land.
+    private func nameTowns() {
+        guard let r = route else { return }
+        let ends = stretches.dropLast().compactMap { s in weather.data.map { $0.samples[min(s.last + 1, $0.samples.count - 1)].idx } }
+        townTask?.cancel()
+        townTask = Task {
+            for v in ends where towns[v] == nil {
+                let name = await Geocode.nearestTown(LngLat(lng: r.coords[v][0], lat: r.coords[v][1]))
+                guard !Task.isCancelled else { return }
+                if let name { towns[v] = name }
+            }
+        }
+    }
+
+    /// The drive at other times of the day. Kept for 10 min, unless the chosen departure is not among them.
+    func loadOptions(units: Units) async {
+        guard let r = route else { return }
+        let times = Departures.candidates(now: .now, chosen: departure)
+        if let have = options.data, options.state == .ready, let f = options.freshness, optionsHadAlerts == (hazards.data != nil), Date.now.timeIntervalSince(f.fetchedAt) < 600,
+           have.contains(where: { abs($0.departure.timeIntervalSince(departureTime)) < 600 }) { return }
+        let g = gen
+        let known = hazards.data
+        options.startLoading()
+        do {
+            let o = try await Journey.compare(r, departures: times, hazards: known, units: units)
+            guard g == gen, !Task.isCancelled else { return }
+            optionsHadAlerts = known != nil
+            options.succeed(o, freshness: Freshness(fetchedAt: .now, source: "Open-Meteo forecast (hourly)", sourceURL: OpenMeteo.sourceURL))
+        } catch {
+            guard g == gen, !Task.isCancelled else { return }
+            options.fail(describeError(error))
+        }
     }
 
     private func readRoad(_ r: RouteResult, _ w: JourneyWeather, _ g: Int) async {
@@ -168,9 +237,15 @@ final class TripModel {
             road.succeed(rep, freshness: Freshness(fetchedAt: .now, source: "IEM RWIS", sourceURL: RWIS.sourceURL))
             return
         }
-        let stations = await RWIS.current(states: states)
+        let (stations, failed) = await RWIS.current(states: states)
         guard g == gen else { return }
-        road.succeed(RoadIce.evaluate(w.samples, stations, now: .now),
+        guard !Task.isCancelled else {
+            if road.data != nil { road.state = .ready }
+            return
+        }
+        var rep = RoadIce.evaluate(w.samples, stations, now: .now)
+        rep.failed = failed
+        road.succeed(rep,
                      freshness: Freshness(fetchedAt: .now, source: "IEM RWIS (\(states.map { "\($0)_RWIS" }.joined(separator: ", ")))", sourceURL: RWIS.sourceURL))
     }
 
@@ -185,7 +260,45 @@ final class TripModel {
         return departureTime.timeIntervalSince(w.departure)
     }
 
+    /// The chosen departure's forecast is still loading; what shows is the last one's, moved to the new times.
+    var updating: Bool { weather.data != nil && weather.state == .loading }
+
+    /// What was loaded is for another departure (a new time was picked, and its forecast is loading or failed): neither
+    /// that weather nor its "no alerts" may be shown as the answer. "Leave now" drifting by a few minutes is fine.
+    var outdated: Bool { weather.data != nil && weather.state != .ready && abs(shift) > 900 }
+
+    /// The drive as a few stretches of one kind of weather each.
+    var stretches: [TripStretch] {
+        guard let w = weather.data else { return [] }
+        return TripStory.stretches(w.samples, conditions: w.samples.map { condition($0, units: .imperial) })
+    }
+
+    /// The town where stretch `s` ends: the destination for the last one.
+    func townAtEnd(of s: TripStretch) -> String? {
+        guard let w = weather.data else { return nil }
+        if s.last >= w.samples.count - 1 { return route.map(Journey.isCapped) == true ? nil : to?.shortName }
+        return towns[w.samples[s.last + 1].idx]
+    }
+
+    /// What could not be checked, in plain words. Empty while the checks still run, so it never reads as an all-clear.
+    var unchecked: [String] {
+        var out: [String] = []
+        if let h = hazards.data {
+            if h.warnings.isUnavailable { out.append("weather warnings") }
+            if h.watches.isUnavailable { out.append("storm watches") }
+            if h.outlooks.isUnavailable { out.append("storm outlooks") }
+            if !h.unresolved.isEmpty { out.append(h.unresolved.count == 1 ? "1 alert with no mapped area" : "\(h.unresolved.count) alerts with no mapped area") }
+        }
+        if let r = road.data, !r.failed.isEmpty { out.append("road sensors in \(r.failed.joined(separator: ", "))") }
+        return out
+    }
+
     func roadSample(_ idx: Int) -> RoadSample? { road.data?.samples.first { $0.idx == idx } }
 
     func condition(_ s: JourneySample, units: Units) -> Condition { RoadIce.effective(s, roadSample(s.idx), units: units) }
+}
+
+extension Place {
+    /// "Chicago" from "Chicago, Illinois".
+    var shortName: String { name.components(separatedBy: ",")[0] }
 }

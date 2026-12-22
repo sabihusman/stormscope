@@ -83,19 +83,23 @@ public enum RWIS {
         let data: [Row]?
     }
 
-    /// The latest observation of every RWIS station in the given states' networks (a state without one is skipped).
-    public static func current(states: [String], http: HTTP = .shared) async -> [RwisStation] {
-        await withTaskGroup(of: [RwisStation].self) { group in
+    /// The latest observation of every RWIS station in the given states' networks. A state without sensors answers with
+    /// an empty list; a request that fails is reported in `failed`, never as "no sensors".
+    public static func current(states: [String], http: HTTP = .shared) async -> (stations: [RwisStation], failed: [String]) {
+        await withTaskGroup(of: (String, [RwisStation]?).self) { group in
             for st in states {
                 group.addTask {
                     let net = "\(st)_RWIS"
-                    guard let j = try? await http.json(Currents.self, from: URL(string: "\(currents)?network=\(net)")!, timeout: 25, snakeCase: true) else { return [] }
-                    return (j.data ?? []).compactMap { station($0, network: net) }
+                    guard let j = try? await http.json(Currents.self, from: URL(string: "\(currents)?network=\(net)")!, timeout: 25, snakeCase: true) else { return (st, nil) }
+                    return (st, (j.data ?? []).compactMap { station($0, network: net) })
                 }
             }
             var all: [RwisStation] = []
-            for await part in group { all += part }
-            return all
+            var failed: [String] = []
+            for await (st, part) in group {
+                if let part { all += part } else { failed.append(st) }
+            }
+            return (all, failed.sorted())
         }
     }
 
@@ -148,6 +152,8 @@ public struct RoadReport: Sendable, Hashable {
     public var evaluatedAt: Date
     /// Set when sensors could not be read for the whole route (e.g. outside the US).
     public var note: String?
+    /// States whose sensors could not be read: nothing is known about them.
+    public var failed: [String] = []
 }
 
 public enum RoadIce {

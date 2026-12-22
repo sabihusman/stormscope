@@ -46,7 +46,7 @@ public enum SourceStatus: Sendable, Hashable {
     case unavailable(String)
     case notApplicable(String)
 
-    var isUnavailable: Bool { if case .unavailable = self { true } else { false } }
+    public var isUnavailable: Bool { if case .unavailable = self { true } else { false } }
 }
 
 public struct HazardReport: Sendable, Hashable {
@@ -268,23 +268,28 @@ public enum HazardSources {
         var map: [String: Polygons?] = [:]
         func get(_ k: String) -> Polygons?? { map[k] }
         func set(_ k: String, _ v: Polygons?) { map[k] = v }
+        func missing(_ ks: [String]) -> Int { ks.filter { map[$0] == nil }.count }
     }
 
     private struct ZoneResponse: Decodable { let geometry: Geometry? }
 
     /// Merge a zone-based product's zones into one MultiPolygon (capped).
-    public static func resolveZones(_ h: Hazard, max: Int = 30, http: HTTP = .shared) async -> Hazard {
+    public static func resolveZones(_ h: Hazard, max: Int = 80, http: HTTP = .shared) async -> Hazard {
         guard h.geometry == nil, !h.zones.isEmpty else { return h }
-        var polys: Polygons = []
-        for z in h.zones.prefix(max) {
-            var g: Polygons?
-            if let cached = await zoneCache.get(z) {
-                g = cached
-            } else {
-                g = (try? await http.json(ZoneResponse.self, from: URL(string: "https://api.weather.gov/zones/\(z)")!, timeout: 20))?.geometry?.polygons
-                await zoneCache.set(z, g)
+        // Zones load side by side. A failed lookup is not remembered, so the next check tries it again.
+        let polys = await withTaskGroup(of: Polygons.self) { group in
+            for z in h.zones.prefix(max) {
+                group.addTask {
+                    if let cached = await zoneCache.get(z) { return cached ?? [] }
+                    let url = URL(string: "https://api.weather.gov/zones/\(z)")!
+                    var got = try? await http.json(ZoneResponse.self, from: url, timeout: 15)
+                    if got == nil { got = try? await http.json(ZoneResponse.self, from: url, timeout: 15) }
+                    guard let r = got else { return [] }
+                    await zoneCache.set(z, r.geometry?.polygons)
+                    return r.geometry?.polygons ?? []
+                }
             }
-            polys += g ?? []
+            return await group.reduce(into: Polygons()) { $0 += $1 }
         }
         var out = h
         if !polys.isEmpty { out.geometry = polys }
@@ -445,17 +450,20 @@ public enum HazardSources {
         case .success(let all):
             // IEM already gave the SPC watch polygons; NWS's zone-based copies are dropped unless IEM failed.
             let list = watchStatus.isUnavailable ? all : all.filter { !$0.event.hasPrefix("Tornado Watch") && !$0.event.hasPrefix("Severe Thunderstorm Watch") }
-            var budget = 60
+            // A big winter storm covers well over 100 zones. Only zones not already loaded count, so a check that runs
+            // out picks up where it stopped the next time.
+            var budget = 250
             var unplaced = 0
             for h in list {
                 if h.geometry != nil || h.zones.isEmpty || budget <= 0 {
                     hazards.append(h)
                     continue
                 }
-                let r = await resolveZones(h, max: min(30, budget), http: http)
+                let need = await zoneCache.missing(h.zones)
+                let r = await resolveZones(h, http: http)
                 if r.geometry == nil { unplaced += 1 }
                 hazards.append(r)
-                budget -= min(h.zones.count, 30)
+                budget -= need
             }
             warnStatus = .ok(count: list.count, fetchedAt: now, note: unplaced > 0 ? "\(unplaced) zone lookup\(unplaced > 1 ? "s" : "") failed — listed as unresolved" : nil)
         case .failure(let e): warnStatus = .unavailable(describeError(e))
