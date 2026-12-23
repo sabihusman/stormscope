@@ -213,6 +213,7 @@ struct MapScreen: View {
             Spacer()
             // The forecast status sits low, just above the bottom controls, so it never covers the map's middle.
             if app.trip.routeOnMap && app.trip.route != nil { TripPill() }
+            if map.overlay == .nowcast { windChip }
             if map.overlay != .none { forecastStatus }
             if map.selection != nil { SelectionChip() }
             if map.animates {
@@ -237,6 +238,22 @@ struct MapScreen: View {
         } else if let e = map.forecast.lastError {
             Text("Forecast unavailable — \(e)").font(.caption).padding(.horizontal, 12).padding(.vertical, 6)
                 .background(.regularMaterial, in: Capsule())
+        }
+    }
+
+    /// The wind for the place, in words, while the streaks show: they give the flow, not a number.
+    @ViewBuilder private var windChip: some View {
+        if let c = app.conditions.data?.current, let speed = c.windMs, let dir = c.windDirDeg {
+            let gusts = c.gustMs.flatMap { $0 > speed + 2 ? " · gusts \(app.units.speed($0))" : nil } ?? ""
+            HStack(spacing: 6) {
+                // The arrow points where the wind is going.
+                Image(systemName: "arrow.up").font(.caption.weight(.bold)).rotationEffect(.degrees(dir + 180))
+                Text("Wind \(compass(dir)) \(app.units.speed(speed))\(gusts)").font(.caption.weight(.semibold))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(.regularMaterial, in: Capsule())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Wind at your place: from the \(compass(dir)), \(app.units.speed(speed))\(gusts)")
         }
     }
 

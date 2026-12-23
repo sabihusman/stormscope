@@ -3954,3 +3954,7 @@ h3.strip-title {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.pill.wind .wind-arrow {
+  display: inline-block;
+  font-weight: 700;
+}

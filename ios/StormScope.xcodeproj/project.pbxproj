@@ -27,6 +27,7 @@
 		6FC128A2554CF96BCD901785 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB8A12033FBAE3D61A5CBB13 /* SwiftUI.framework */; };
 		7654D1ABA47FE95245AA385D /* PlacePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C6749221FCE949E662B7C9 /* PlacePicker.swift */; };
 		7DC7D1F8C28F4C3E431CFD89 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161E75420ECB5A57248E2D10 /* AppModel.swift */; };
+		9043C2AF8F27C2C1B526630A /* WindStreaks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 040A14136681145DC0C396B6 /* WindStreaks.swift */; };
 		9182EDEF079099300287F406 /* DayCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22A03C9B598B4E4550245941 /* DayCards.swift */; };
 		926F6F68C57B1D3079C2C32C /* MapPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D308DAA08E0C436E692D742 /* MapPanels.swift */; };
 		9512FBE31E3CB8F8B4C66C41 /* StationPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBB4F5D0968EADF21E292882 /* StationPage.swift */; };
@@ -74,6 +75,7 @@
 
 /* Begin PBXFileReference section */
 		03634854FEC7BD50EB852457 /* MapOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapOverlays.swift; sourceTree = "<group>"; };
+		040A14136681145DC0C396B6 /* WindStreaks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindStreaks.swift; sourceTree = "<group>"; };
 		058FFEF5BC3FF1BEF9C69E1B /* MapModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapModel.swift; sourceTree = "<group>"; };
 		0DACD988A0DFB3B19324448C /* SourcesPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourcesPage.swift; sourceTree = "<group>"; };
 		1160ACC206D40C7AA287718C /* OfflineStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineStore.swift; sourceTree = "<group>"; };
@@ -194,6 +196,7 @@
 				9D308DAA08E0C436E692D742 /* MapPanels.swift */,
 				AE300372D2142E858EFC132F /* MapScreen.swift */,
 				ADE42B6C0EE0063C4CF81F6B /* WeatherMapView.swift */,
+				040A14136681145DC0C396B6 /* WindStreaks.swift */,
 			);
 			path = Map;
 			sourceTree = "<group>";
@@ -443,6 +446,7 @@
 				515D973AF73838F79BBE1D68 /* TripSheets.swift in Sources */,
 				D9CAAF9B99699984B651D5A5 /* WeatherIcon.swift in Sources */,
 				BC1BD689E800790B8D6BD2F8 /* WeatherMapView.swift in Sources */,
+				9043C2AF8F27C2C1B526630A /* WindStreaks.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

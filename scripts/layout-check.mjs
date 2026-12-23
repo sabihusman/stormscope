@@ -76,7 +76,7 @@ check('Smoke (PM2.5) wash at most 0.3 opacity, so streets and labels show throug
 await page.evaluate(() => window.__store.set((s) => ({ layers: { ...s.layers, nowcast: true, flood: false } })))
 await settle(page, 2500)
 const parts = await page.evaluate(() => ({ p: window.__particles ?? null, area: (() => { const c = window.__map.getContainer(); return c.clientWidth * c.clientHeight })() }))
-check('Wind streaks: at most one per 1000 px² of map (549 → 329 on this phone)', !!parts.p && parts.p.count <= Math.max(250, Math.round(parts.area / 1000)), parts)
+check('Wind streaks: a light drift, at most one per 5 500 px² of map (329 → 60 on this phone)', !!parts.p && parts.p.count <= Math.max(40, Math.round(parts.area / 5500)), parts)
 
 // 7. markers vs labels: layer order
 const order = await page.evaluate(() => { const ls = window.__map.getStyle().layers.map((l) => [l.id, l.type]); const at = (id) => ls.findIndex(([x]) => x === id); const sym = ls.findIndex(([, t]) => t === 'symbol'); const top = at('overlay-top'); const points = ['station-marker', 'river-gauges', 'air-monitors', 'journey-line', 'journey-dest'].map((id) => [id, at(id)]).filter(([, i]) => i >= 0); const overlays = ls.map(([id, t], i) => [id, t, i]).filter(([id, t]) => (t === 'raster' && id !== 'terrain') || id === 'rain-cells' || id === 'flood-cells').map(([id, , i]) => [id, i]); return { sym, top, points, overlaysAbove: overlays.filter(([, i]) => i > top).map(([id]) => id) } })

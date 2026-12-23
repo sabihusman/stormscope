@@ -270,8 +270,6 @@ export function WindParticles() {
       uv[1] = f.v[i00] * w00 + f.v[i10] * w10 + f.v[i01] * w01 + f.v[i11] * w11
       return uv
     }
-    const mPerDegLat = 111_320
-    const mPerDegLng = mPerDegLat * Math.cos((((south + north) / 2) * Math.PI) / 180)
     // Project the four corners of the union once per frame and bilinearly interpolate:
     // far cheaper than map.project() per particle, exact when unpitched.
     let cSW = { x: 0, y: 0 }, cSE = { x: 0, y: 0 }, cNW = { x: 0, y: 0 }, cNE = { x: 0, y: 0 }
@@ -307,10 +305,11 @@ export function WindParticles() {
       // Static arrows on a coarse lattice, re-drawn on move.
       const draw = () => {
         ctx.clearRect(0, 0, canvas.width, canvas.height)
-        ctx.strokeStyle = 'rgba(15,23,42,0.75)'
-        ctx.fillStyle = 'rgba(15,23,42,0.75)'
+        // A few faint arrows (Dec 22: a dense lattice hid the radar under it).
+        ctx.strokeStyle = 'rgba(15,23,42,0.45)'
+        ctx.fillStyle = 'rgba(15,23,42,0.45)'
         ctx.lineWidth = 1.5
-        const cols = 14
+        const cols = container.clientWidth < 600 ? 5 : 9
         const rows = Math.max(4, Math.round((cols * container.clientHeight) / container.clientWidth))
         const b = map.getBounds()
         for (let r = 0; r < rows; r++)
@@ -321,7 +320,7 @@ export function WindParticles() {
             if (!uv) continue
             const { x, y } = map.project([lng, lat])
             const sp = Math.hypot(uv[0], uv[1])
-            const len = Math.min(26, 6 + sp * 2.2)
+            const len = Math.min(20, 8 + sp * 1.2)
             const ang = Math.atan2(-uv[1], uv[0])
             const ex = x + Math.cos(ang) * len
             const ey = y + Math.sin(ang) * len
@@ -353,14 +352,16 @@ export function WindParticles() {
     const area = container.clientWidth * container.clientHeight
     // Device class: low-end phones (≤ 4 cores or ≤ 4 GB) get half the particles — same look, half the per-frame work.
     const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4
-    // Nov 6 audit: the streaks blanketed the basemap. About 40 % fewer (a 390 × 844 phone: 549 → 329) and fainter.
-    const COUNT = Math.round(Math.min(1100, Math.max(250, area / 1000)) * (lowEnd ? 0.5 : 1))
+    // Dec 22: a light drift, not a blanket. A few short, faint streaks (a 390 × 844 phone: 329 → 60; a 1280 × 800
+    // window: 1 024 → 186), the same on screen at every zoom.
+    const COUNT = Math.round(Math.min(220, Math.max(40, area / 5500)) * (lowEnd ? 0.6 : 1))
     const particles: Particle[] = []
     const spawn = (p?: Particle): Particle => {
       const q = p ?? ({} as Particle)
       q.lng = sb.west + Math.random() * Math.max(1e-6, sb.east - sb.west)
       q.lat = sb.south + Math.random() * Math.max(1e-6, sb.north - sb.south)
-      q.age = Math.floor(Math.random() * 200)
+      // Seconds left to live: 2.5 to 5, so the field never pulses in step.
+      q.age = 2.5 + Math.random() * 2.5
       q.bk = undefined
       const s = projectFast(q.lng, q.lat)
       q.px = s.x
@@ -415,45 +416,54 @@ export function WindParticles() {
       const t0 = performance.now()
       const m0 = marks ? t0 : 0
       ctx.globalCompositeOperation = 'destination-out'
-      // Tail length follows zoom (short ticks at z5, long streaks at z12) and is
-      // frame-rate independent (fade per 16.7 ms, converted with this frame's dt).
-      const z = map.getZoom()
-      const fadePerTick = Math.min(0.12, Math.max(0.015, 0.12 - (z - 5) * 0.015))
-      const fade = 1 - Math.pow(1 - fadePerTick, (dt * 1000) / 16.7)
+      // The tail fades at the same rate at every zoom, frame-rate independent (per 16.7 ms, converted with this
+      // frame's dt): a streak is what its particle covered in about the last third of a second.
+      const fade = 1 - Math.pow(1 - 0.075, (dt * 1000) / 16.7)
       ctx.fillStyle = `rgba(0,0,0,${fade.toFixed(4)})`
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       ctx.globalCompositeOperation = 'source-over'
-      ctx.lineWidth = 1.6
+      ctx.lineWidth = 1.5
       ctx.lineCap = 'round'
-      const scale = 360 // 1 real second ≈ 6 minutes of drift
-      // One stroke() per particle cost ~200 ms a frame on a tablet at CPU 4× (1 700 particles).
-      // Segments are batched into 8 paths by opacity bucket (0.25–0.9, step 0.08) and stroked
-      // once each: same width, colour and cap; opacity rounded to the nearest 0.08.
+      // The drift is in screen pixels, not metres (Dec 22): by metres, a streak at street zoom crossed the whole
+      // screen in a few frames and its tail never faded. Speed on screen follows the wind's speed only: 16 px/s
+      // in a light air, up to 72 px/s in a gale, so a tail is about 5 to 24 px long at any zoom.
+      const bearing = (map.getBearing() * Math.PI) / 180
+      const cosB = Math.cos(bearing)
+      const sinB = Math.sin(bearing)
+      const w = container.clientWidth
+      const h = container.clientHeight
+      // Segments are batched into 8 paths by opacity bucket and stroked once each.
       const BUCKETS = 8
       const paths: Path2D[] = []
       for (let i = 0; i < BUCKETS; i++) paths.push(new Path2D())
       for (let i = 0; i < active; i++) {
         const p = particles[i]
         const uv = sampleUV(p.lng, p.lat, p)
-        if (!uv || p.age++ > 220) {
+        p.age -= dt
+        if (!uv || p.age <= 0 || p.px < -20 || p.py < -20 || p.px > w + 20 || p.py > h + 20) {
           spawn(p)
           continue
         }
-        const nlng = p.lng + (uv[0] * dt * scale) / mPerDegLng
-        const nlat = p.lat + (uv[1] * dt * scale) / mPerDegLat
-        const s = projectFast(nlng, nlat)
         const sp = Math.hypot(uv[0], uv[1])
+        if (sp < 0.3) continue
+        const pxPerS = Math.min(72, 16 + sp * 4)
+        // East/north → screen right/up, turned with the map.
+        const ex = uv[0] / sp
+        const ny = -uv[1] / sp
+        const nx = p.px + (ex * cosB + ny * sinB) * pxPerS * dt
+        const nyy = p.py + (-ex * sinB + ny * cosB) * pxPerS * dt
         const alpha = Math.min(0.9, 0.25 + sp / 12)
         const b = Math.min(BUCKETS - 1, Math.floor(((alpha - 0.25) / 0.65) * BUCKETS))
         paths[b].moveTo(p.px, p.py)
-        paths[b].lineTo(s.x, s.y)
-        p.lng = nlng
-        p.lat = nlat
-        p.px = s.x
-        p.py = s.y
+        paths[b].lineTo(nx, nyy)
+        const ll = map.unproject([nx, nyy])
+        p.lng = ll.lng
+        p.lat = ll.lat
+        p.px = nx
+        p.py = nyy
       }
       for (let b = 0; b < BUCKETS; b++) {
-        ctx.strokeStyle = `rgba(15,23,42,${(0.15 + ((b + 0.5) / BUCKETS) * 0.45).toFixed(3)})`
+        ctx.strokeStyle = `rgba(15,23,42,${(0.12 + ((b + 0.5) / BUCKETS) * 0.33).toFixed(3)})`
         ctx.stroke(paths[b])
       }
       const cost = performance.now() - t0

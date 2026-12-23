@@ -81,6 +81,7 @@ struct WeatherMapView: UIViewRepresentable {
         }
         map.addGestureRecognizer(tap)
         context.coordinator.map = map
+        context.coordinator.attachWind(to: map)
         onReady { [weak map] in
             guard let c = map?.centerCoordinate else { return nil }
             return LngLat(lng: c.longitude, lat: c.latitude)
@@ -95,6 +96,7 @@ struct WeatherMapView: UIViewRepresentable {
         c.forecast = forecast
         c.trip = trip
         c.reduceMotion = reduceMotion
+        c.windView?.reduceMotion = reduceMotion
         c.apply(content)
     }
 
@@ -106,6 +108,8 @@ struct WeatherMapView: UIViewRepresentable {
         weak var forecast: ForecastController?
         weak var trip: TripModel?
         private var overlays: MapOverlays?
+        /// The wind as drifting streaks, over the map (shown with the cloud, rain and wind overlay).
+        private(set) var windView: WindStreaksView?
         var reduceMotion = false
         private var style: MLNStyle?
         private var pending: MapContent?
@@ -120,6 +124,18 @@ struct WeatherMapView: UIViewRepresentable {
         private static let hillshade = "hillshade"
         private static let placeClear = "place-clear"
         private var placeClearSource: MLNShapeSource?
+
+        func attachWind(to map: MLNMapView) {
+            let v = WindStreaksView(frame: map.bounds)
+            v.map = map
+            v.wind = { [weak self] p in
+                guard let self else { return nil }
+                return self.forecast?.wind(at: p, frame: self.applied.nowcastFrame)
+            }
+            // Under the map's own controls (the credits button, the compass).
+            map.insertSubview(v, at: min(1, map.subviews.count))
+            windView = v
+        }
 
         /// A tap picks a point feature within a fingertip (44 pt square), else a forecast cell under the finger, else the map.
         @objc func tapped(_ g: UITapGestureRecognizer) {
@@ -230,6 +246,8 @@ struct WeatherMapView: UIViewRepresentable {
             }
             if let forecast { overlays?.syncForecast(c.overlay, version: c.forecastVersion, forecast: forecast, rainHour: c.rainHour, nowcastFrame: c.nowcastFrame) }
             overlays?.syncPoints(c.points)
+            windView?.active = c.overlay == .nowcast
+            windView?.refresh()
             if c.tripKey != old.tripKey || c.showTrip != old.showTrip { overlays?.syncTrip(trip, show: c.showTrip, units: c.units) }
             // A route to fit wins over a plain camera move arriving in the same update (the map's first appearance
             // asks for both: centre on the place, and fit the trip that was planned while the map was hidden).
@@ -358,6 +376,7 @@ extension WeatherMapView.Coordinator: @preconcurrency MLNMapViewDelegate {
     }
 
     func mapView(_: MLNMapView, regionDidChangeAnimated _: Bool) {
+        windView?.refresh()
         regionChanged()
     }
 
