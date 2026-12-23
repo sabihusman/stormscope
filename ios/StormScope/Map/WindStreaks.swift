@@ -51,7 +51,7 @@ final class WindStreaksView: UIView {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    required init?(coder _: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func applyColor() {
         let c = UIColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 1).cgColor
