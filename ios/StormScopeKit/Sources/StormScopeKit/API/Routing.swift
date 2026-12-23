@@ -15,6 +15,49 @@ public struct RouteResult: Sendable, Hashable {
     public var distanceM: Double
     public var durationS: Double
     public var summary: String
+    /// The roads driven, in order, each with the route vertices it covers (Valhalla only; empty from the backup router).
+    public var roads: [RoadSpan] = []
+}
+
+/// A road of the route ("I-80") and the vertices it runs between.
+public struct RoadSpan: Sendable, Hashable {
+    public var name: String
+    public var first: Int
+    public var last: Int
+    public init(name: String, first: Int, last: Int) {
+        self.name = name
+        self.first = first
+        self.last = last
+    }
+}
+
+extension RouteResult {
+    /// The main roads between two vertices, in driving order: "I-80", "I-80, I-88". A road counts when it carries at
+    /// least a fifth of that distance; at most two are named. Nil when the router gave no road names.
+    public func roads(from a: Int, to b: Int) -> String? {
+        guard !cumM.isEmpty, a <= b else { return nil }
+        let lo = max(0, a)
+        let hi = min(cumM.count - 1, b)
+        let whole = cumM[hi] - cumM[lo]
+        guard whole > 0 else { return nil }
+        var order: [String] = []
+        var metres: [String: Double] = [:]
+        for r in roads where r.last > lo && r.first < hi {
+            let d = cumM[min(hi, r.last)] - cumM[max(lo, r.first)]
+            if metres[r.name] == nil { order.append(r.name) }
+            metres[r.name, default: 0] += d
+        }
+        let main = order.filter { (metres[$0] ?? 0) >= whole * 0.2 }.prefix(2)
+        return main.isEmpty ? nil : main.joined(separator: ", ")
+    }
+
+    /// "I 80 East" and "US 30" as signs write them ("I-80", "US-30"); any other name as it is.
+    static func roadName(_ names: [String]) -> String? {
+        for n in names {
+            if let m = n.firstMatch(of: /^(I|US|[A-Z]{2})[ -](\d+[A-Z]?)\b/) { return "\(m.1)-\(m.2)" }
+        }
+        return names.first
+    }
 }
 
 public struct RouteSet: Sendable, Hashable {
@@ -79,6 +122,7 @@ public enum Routing {
             let beginShapeIndex: Int
             let endShapeIndex: Int
             let instruction: String
+            let streetNames: [String]?
         }
         struct Summary: Decodable { let length: Double; let time: Double }
         struct Leg: Decodable { let shape: String; let maneuvers: [Maneuver]; let summary: Summary }
@@ -115,8 +159,19 @@ public enum Routing {
             if !seen.contains(s) { seen.append(s) }
         }
         let summary = seen.prefix(3).joined(separator: " · ")
+        // Consecutive manoeuvres on the same road are one span.
+        var roads: [RoadSpan] = []
+        for m in leg.maneuvers {
+            guard let name = RouteResult.roadName(m.streetNames ?? []), m.endShapeIndex > m.beginShapeIndex else { continue }
+            let e = min(m.endShapeIndex, coords.count - 1)
+            if let k = roads.indices.last, roads[k].name == name {
+                roads[k].last = e
+            } else {
+                roads.append(RoadSpan(name: name, first: min(m.beginShapeIndex, coords.count - 1), last: e))
+            }
+        }
         return RouteResult(engine: .valhalla, coords: coords, cumM: cum, offsetS: offset, distanceM: trip.summary.length * 1000,
-                           durationS: trip.summary.time, summary: summary.isEmpty ? "Local roads" : summary)
+                           durationS: trip.summary.time, summary: summary.isEmpty ? "Local roads" : summary, roads: roads)
     }
 
     static func valhalla(_ from: LngLat, _ to: LngLat, alternates: Int = 2, http: HTTP) async throws -> [RouteResult] {
