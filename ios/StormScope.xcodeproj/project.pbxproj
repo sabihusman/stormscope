@@ -10,6 +10,7 @@
 		0D40D42AF308447FC71F1D67 /* StormScopeKit in Frameworks */ = {isa = PBXBuildFile; productRef = F5B7C64557F9C54B6A63A723 /* StormScopeKit */; };
 		0E3C5D1857F75341B1FDCBA5 /* OfflineStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1160ACC206D40C7AA287718C /* OfflineStore.swift */; };
 		10A2A483E753B7A5ABF352FC /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 0AF51CA023890BC4F8327DA4 /* MapLibre */; };
+		15ED59349DDE13A9E727BF05 /* AlertPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64C189780B0AB61556519564 /* AlertPresenter.swift */; };
 		1C369AE48B8742ABF4D28640 /* StormScopeKit in Frameworks */ = {isa = PBXBuildFile; productRef = DC5F39CA0A94D3F12F028896 /* StormScopeKit */; };
 		22320C922D8694985DAEAD28 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DF9F40E261DCC20685A6BF0A /* PrivacyInfo.xcprivacy */; };
 		24C3E20E6463EFCFBE94D953 /* AboutPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64A4288DC98954283F046E69 /* AboutPage.swift */; };
@@ -93,6 +94,7 @@
 		5E9D729DB40767FA9A070D23 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		645215EB4719DBCD3A3397A3 /* StormScopeWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = StormScopeWidget.entitlements; sourceTree = "<group>"; };
 		64A4288DC98954283F046E69 /* AboutPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutPage.swift; sourceTree = "<group>"; };
+		64C189780B0AB61556519564 /* AlertPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertPresenter.swift; sourceTree = "<group>"; };
 		67A18366823F8023884F1434 /* TripModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripModel.swift; sourceTree = "<group>"; };
 		6A994511DCC8D7DBDEB72577 /* HelpPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpPage.swift; sourceTree = "<group>"; };
 		6B28558802CA3FB20D20F9F2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -219,6 +221,7 @@
 		5A1E0C2551924729EB700BE9 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				64C189780B0AB61556519564 /* AlertPresenter.swift */,
 				161E75420ECB5A57248E2D10 /* AppModel.swift */,
 				F4920DC4D8F1BAE3567764DE /* BackgroundAlerts.swift */,
 				1798B3E11F6F7EDAEC66BED8 /* LocationService.swift */,
@@ -433,6 +436,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				24C3E20E6463EFCFBE94D953 /* AboutPage.swift in Sources */,
+				15ED59349DDE13A9E727BF05 /* AlertPresenter.swift in Sources */,
 				B75D8895EB843E4AFA1892B1 /* AppColors.swift in Sources */,
 				7DC7D1F8C28F4C3E431CFD89 /* AppModel.swift in Sources */,
 				58C1E968C927E5B1696D7268 /* BackgroundAlerts.swift in Sources */,

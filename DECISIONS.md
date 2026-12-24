@@ -2,6 +2,11 @@
 
 The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
 
+## 2026-12-23 — Alerts the app can be trusted on (iPhone)
+
+- **"All clear for now." is said only when the alerts were checked.** With the check failed, still running, or impossible (a place outside the US), the line says "No rain expected" and why the alerts are not known. Rain is still reported either way; it claims nothing about alerts.
+- **A warning found while the app is open is shown**, with its banner and sound. iOS delivers a notification silently when its app is in front unless the app says otherwise, and the alert was then remembered as already notified.
+
 ## 2026-12-23 — Getting the iPhone app ready for TestFlight
 
 - **Bundle id is `com.sabihusman.StormScope`** (it was `app.stormscope.ios`). The owner's apps all use `com.sabihusman.<AppName>`. The widget (`.widget`) and the App Group (`group.` in front) follow it. Changed before any release, because a bundle id cannot change once an app is on App Store Connect; a phone treats the renamed app as a new one.
