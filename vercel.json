@@ -3,6 +3,7 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)ios'",
   "rewrites": [
     {
       "source": "/((?!api/|assets/|icons/|sw\\.js|workbox-|manifest\\.webmanifest|favicon\\.svg).*)",
