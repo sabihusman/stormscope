@@ -10,6 +10,8 @@ The choices that shaped StormScope, newest first, each with its reason. `BUILD_L
 - **Settings says what is sent where.** The air-quality layers ask the app's own small service for monitor readings around the place, so the text no longer says nothing is sent to a StormScope server.
 - **No SwiftData.** The app keeps a place, a few settings and cached forecasts, all replaceable; there is nothing relational to model. `UserDefaults` and files in Caches do the job, and the widget reads the same values through the App Group.
 - **The Vercel build is skipped for commits that touch only `ios/`** (`ignoreCommand` in `vercel.json`), so iPhone work does not queue web previews.
+- **Version 1.0, build 1**, set once in `ios/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) and read by both the app and the widget, which must agree. The build number goes up with every upload.
+- **A Release archive builds and signs** with the new ids (checked 2026-12-23 with the free team, which signs it for development). Exporting it for App Store Connect is the step that needs the paid membership.
 - **The upload waits for the owner's word** that the Apple Developer Program membership is active. Until then the team is a free Personal Team: installs on the owner's phone last 7 days.
 
 ## 2026-12-23 — Trip alerts and map layers (iPhone)
