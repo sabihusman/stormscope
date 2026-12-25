@@ -1,5 +1,59 @@
 # Rollback target
 
+Recorded 2026-12-24 (late evening), when `main` at 8cd1543 (PR #33: "All clear" only when the alerts were really checked) was made live on the owner's word.
+
+| | Deployment |
+|---|---|
+| Rollback target (live until then) | `dpl_2nDDExjnnkukPe7yB8XWi8Fi4BPV` |
+| URL | https://stormscope-1falcv3oc-sabihusman-4178s-projects.vercel.app |
+| Bundle | `index-CpWyrC7w.js` (commit 9951007, promoted earlier on 2026-12-24). It still says "All clear" when the alert check failed. |
+| Promoted over it | production build `dpl_2yFAUf44NDwgYHAYWEf5YCFBpUW6` (stormscope-6tyta45fb) of preview `dpl_EUzxJq6afVK2QbxoypuooSGEZgL2` (stormscope-23rk1h6iz), bundle `index-BQj21I2K.js` |
+
+One-line rollback (needs `vercel login` first):
+
+```bash
+npx vercel rollback dpl_2nDDExjnnkukPe7yB8XWi8Fi4BPV --yes --scope sabihusman-4178s-projects
+```
+
+Verify after rolling back:
+
+```bash
+curl -s https://stormscope-two.vercel.app/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js'
+```
+
+Expected output: `assets/index-CpWyrC7w.js`.
+
+Checked before promoting, on a local build with the preview's bundle name: `allclear` 10/10, `firstrun` 32/32, `pwa` 8/8, `alerts` 17/17, `freshness` 14/14, `summary` 3/3, `units` 12/12, `departure` 15/15 (after its Escape check was made to wait for the dialog), `trip` 14/14, `flows` 25/25.
+
+## Earlier on 2026-12-24
+
+Recorded 2026-12-24, when `main` at 9951007 (bundle `index-CpWyrC7w.js`: everything merged since October 31, up to PR #32 and PR #29) was made live on the owner's word.
+
+| | Deployment |
+|---|---|
+| Rollback target (live until then) | `dpl_6vtcLbpfazXkmFHSTgyEXS2pU4NJ` |
+| URL | https://stormscope-7xxkzpiq0-sabihusman-4178s-projects.vercel.app |
+| Bundle | `index-DjJbrY6r.js` (commit 3d2c056, promoted 2026-10-31) |
+| Promoted over it (2026-12-24) | production build `dpl_2nDDExjnnkukPe7yB8XWi8Fi4BPV` (stormscope-1falcv3oc) of preview `dpl_7G2S9HjidzZLziq8HkJaEeakBBa6` (stormscope-jdxh15iec), bundle `index-CpWyrC7w.js` |
+
+One-line rollback (points stormscope-two.vercel.app back at the October 31 build; needs `vercel login` first):
+
+```bash
+npx vercel rollback dpl_6vtcLbpfazXkmFHSTgyEXS2pU4NJ --yes --scope sabihusman-4178s-projects
+```
+
+Verify after rolling back:
+
+```bash
+curl -s https://stormscope-two.vercel.app/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js'
+```
+
+Expected output: `assets/index-DjJbrY6r.js`.
+
+How it was deployed: a clean export of `main` without `ios/`, linked to the `stormscope` project, then `vercel deploy` for the preview and `vercel promote` for production. The preview's bundle had the same name as the local build, so the check scripts were run against the local one: `pwa` 8/8, `firstrun` 32/32, `alerts` 17/17, `freshness` 14/14, `units` 12/12, `flows` 25/25. About twenty other scripts fail on the development Mac, on this build and on older ones alike, mostly where they wait for the map to draw.
+
+## Earlier: 2026-10-31
+
 Recorded 2026-10-31, before promoting preview d383nfb6j (bundle `index-DjJbrY6r.js`, commit 3d2c056: audit round 2, the re-audit fixes, redesign prompts 1–12, the mockup polish A and desktop layout B, the playback horizon fix and the rain summary fix) to production, on the user's explicit word.
 
 | | Deployment |
