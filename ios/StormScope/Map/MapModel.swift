@@ -9,7 +9,15 @@ final class MapModel {
     enum Background: String, CaseIterable, Identifiable {
         case radar, satellite, none
         var id: String { rawValue }
-        var title: String { ["radar": "Radar", "satellite": "Satellite", "none": "None"][rawValue]! }
+        var title: String { ["radar": "Radar", "satellite": "Satellite", "none": "Off"][rawValue]! }
+        /// What it shows, in a line.
+        var summary: String {
+            switch self {
+            case .radar: "Where rain or snow is falling right now."
+            case .satellite: "Clouds seen from space. The newest picture is 20 to 50 minutes old."
+            case .none: "No live picture. The map shows only what you turn on below."
+            }
+        }
     }
 
     /// One forecast overlay at a time, as on the web.
@@ -18,10 +26,19 @@ final class MapModel {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .none: "None"
-            case .rainfall: "Rain ahead"
+            case .none: "Off"
+            case .rainfall: "Rain total"
             case .flood: "Flood risk"
-            case .nowcast: "Next 6 h: cloud, rain & wind"
+            case .nowcast: "Next 6 hours"
+            }
+        }
+        /// What it shows, in a line (`hours` is the horizon picked for rain and flood).
+        func summary(hours: Int) -> String? {
+            switch self {
+            case .none: nil
+            case .rainfall: "How much rain adds up over the next \(hours) h"
+            case .flood: "Where heavy rain could pool or flood over the next \(min(hours, 48)) h"
+            case .nowcast: "Cloud, rain and wind on the move, every 10 minutes"
             }
         }
     }
@@ -31,10 +48,10 @@ final class MapModel {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .rivers: "River gauges (NOAA)"
-            case .station: "Station observation"
-            case .monitors: "Air quality monitors (EPA AirNow)"
-            case .airDiscs: "Measured air quality (25 km discs)"
+            case .rivers: "River gauges"
+            case .station: "Weather station"
+            case .monitors: "Air quality monitors"
+            case .airDiscs: "Air quality discs"
             }
         }
     }

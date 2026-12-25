@@ -15,7 +15,6 @@ final class MapOverlays {
     nonisolated static let flowLayer = "ov-flowlines"
     nonisolated static let cloudLayer = "ov-nowcast-cloud"
     nonisolated static let nowRainLayer = "ov-nowcast-rain"
-    nonisolated static let windLayer = "ov-nowcast-wind"
     nonisolated static let gaugeLayer = "pt-gauges"
     nonisolated static let monitorLayer = "pt-monitors"
     nonisolated static let stationLayer = "pt-station"
@@ -44,7 +43,6 @@ final class MapOverlays {
         self.overlayAnchor = overlayAnchor
         self.discAnchor = discAnchor
         self.pointAnchor = pointAnchor
-        style.setImage(Self.windArrow(), forName: "wind-arrow")
     }
 
     // MARK: - Forecast overlays
@@ -73,14 +71,9 @@ final class MapOverlays {
             l.fillColor = Self.step("a\(rainHour)", Ramps.rain)
         case .nowcast:
             guard let c = style.layer(withIdentifier: Self.cloudLayer) as? MLNFillStyleLayer,
-                  let r = style.layer(withIdentifier: Self.nowRainLayer) as? MLNFillStyleLayer,
-                  let w = style.layer(withIdentifier: Self.windLayer) as? MLNSymbolStyleLayer else { return }
+                  let r = style.layer(withIdentifier: Self.nowRainLayer) as? MLNFillStyleLayer else { return }
             c.fillColor = Self.step("c\(nowcastFrame)", Ramps.cloud)
             r.fillColor = Self.step("r\(nowcastFrame)", Ramps.rain)
-            w.iconRotation = NSExpression(forKeyPath: "d\(nowcastFrame)")
-            w.iconScale = NSExpression(forMLNStepping: NSExpression(forKeyPath: "s\(nowcastFrame)"),
-                                       from: NSExpression(forConstantValue: 0.45),
-                                       stops: NSExpression(forConstantValue: [2: 0.6, 6: 0.75, 11: 0.9]))
         default:
             return
         }
@@ -88,7 +81,7 @@ final class MapOverlays {
     }
 
     private func removeOverlayLayers() {
-        let ids = [Self.rainLayer, Self.floodLayer, Self.flowLayer, Self.cloudLayer, Self.nowRainLayer, Self.windLayer]
+        let ids = [Self.rainLayer, Self.floodLayer, Self.flowLayer, Self.cloudLayer, Self.nowRainLayer]
         for id in ids { if let l = style.layer(withIdentifier: id) { style.removeLayer(l) } }
         for id in ids { if let s = style.source(withIdentifier: id) { style.removeSource(s) } }
     }
@@ -154,7 +147,6 @@ final class MapOverlays {
             out.shapes[flowLayer] = MLNShapeCollectionFeature(shapes: lines)
         case .nowcast:
             var cells: [MLNPolygonFeature] = []
-            var arrows: [MLNPointFeature] = []
             for b in blocks {
                 guard let nc = b.nowcast else { continue }
                 let n = nc.n
@@ -169,25 +161,9 @@ final class MapOverlays {
                     let w = p.lng - dw / 2
                     let s = p.lat - dh / 2
                     cells.append(polygon([[w, s], [w + dw, s], [w + dw, s + dh], [w, s + dh], [w, s]], attrs))
-                    // Wind arrows on a coarse lattice: every 4th point.
-                    let r = i / n
-                    let c = i % n
-                    if r % 4 == 2, c % 4 == 2 {
-                        var a: [String: Any] = [:]
-                        for (k, f) in nc.frames.enumerated() {
-                            // The direction the wind blows towards, clockwise from north.
-                            a["d\(k)"] = (atan2(f.u[i], f.v[i]) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360).rounded()
-                            a["s\(k)"] = (hypot(f.u[i], f.v[i]) * 10).rounded() / 10
-                        }
-                        let pt = MLNPointFeature()
-                        pt.coordinate = CLLocationCoordinate2D(latitude: p.lat, longitude: p.lng)
-                        pt.attributes = a
-                        arrows.append(pt)
-                    }
                 }
             }
             out.shapes[nowRainLayer] = MLNShapeCollectionFeature(shapes: cells)
-            out.shapes[windLayer] = MLNShapeCollectionFeature(shapes: arrows)
         case .none:
             break
         }
@@ -229,7 +205,7 @@ final class MapOverlays {
             fill.fillOutlineColor = NSExpression(forConstantValue: UIColor(white: 0, alpha: 0.12))
             style.insertLayer(fill, below: line)
         case .nowcast:
-            guard let cells = built.shapes[Self.nowRainLayer], let arrows = built.shapes[Self.windLayer] else { return }
+            guard let cells = built.shapes[Self.nowRainLayer] else { return }
             let cs = MLNShapeSource(identifier: Self.nowRainLayer, shape: cells, options: nil)
             style.addSource(cs)
             let cloud = MLNFillStyleLayer(identifier: Self.cloudLayer, source: cs)
@@ -240,15 +216,6 @@ final class MapOverlays {
             }
             style.insertLayer(cloud, below: overlayAnchor)
             style.insertLayer(rain, below: overlayAnchor)
-            let ws = MLNShapeSource(identifier: Self.windLayer, shape: arrows, options: nil)
-            style.addSource(ws)
-            let wind = MLNSymbolStyleLayer(identifier: Self.windLayer, source: ws)
-            wind.iconImageName = NSExpression(forConstantValue: "wind-arrow")
-            wind.iconRotationAlignment = NSExpression(forConstantValue: "map")
-            wind.iconAllowsOverlap = NSExpression(forConstantValue: true)
-            wind.iconIgnoresPlacement = NSExpression(forConstantValue: true)
-            wind.iconOpacity = NSExpression(forConstantValue: 0.75)
-            style.insertLayer(wind, below: overlayAnchor)
         case .none:
             return
         }
@@ -441,12 +408,6 @@ final class MapOverlays {
 
     static func hex(_ v: UInt32) -> UIColor {
         UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
-    }
-
-    private static func windArrow() -> UIImage {
-        let cfg = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
-        let img = UIImage(systemName: "arrow.up", withConfiguration: cfg) ?? UIImage()
-        return img.withTintColor(UIColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 1), renderingMode: .alwaysOriginal)
     }
 }
 

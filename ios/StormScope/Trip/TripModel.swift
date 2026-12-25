@@ -184,6 +184,7 @@ final class TripModel {
             return
         }
         hazards.succeed(report, freshness: Freshness(fetchedAt: .now, source: "NWS alerts + SPC watches (IEM) + SPC outlooks", sourceURL: URL(string: "https://api.weather.gov/alerts")!))
+        nameTowns()
     }
 
     /// Alerts change quickly: re-checked every 2 min while the Trip screen is open. "Leave now" also moves on: after
@@ -197,7 +198,13 @@ final class TripModel {
     /// Names the towns where the weather changes, one request at a time; the clock times stand in until they land.
     private func nameTowns() {
         guard let r = route else { return }
-        let ends = stretches.dropLast().compactMap { s in weather.data.map { $0.samples[min(s.last + 1, $0.samples.count - 1)].idx } }
+        guard let w = weather.data else { return }
+        var ends = stretches.dropLast().map { w.samples[min($0.last + 1, w.samples.count - 1)].idx }
+        // Where each alert on the route begins and ends, and the storm outlook's highest level.
+        let groups = (hazards.data?.alertGroups ?? []) + (hazards.data?.outlookSummary.map { [$0.top] } ?? [])
+        for k in groups.flatMap({ [$0.samples.first, $0.samples.last].compactMap { $0 } }) where k > 0 && k < w.samples.count - 1 {
+            if !ends.contains(w.samples[k].idx) { ends.append(w.samples[k].idx) }
+        }
         townTask?.cancel()
         townTask = Task {
             for v in ends where towns[v] == nil {
@@ -288,9 +295,31 @@ final class TripModel {
             if h.watches.isUnavailable { out.append("storm watches") }
             if h.outlooks.isUnavailable { out.append("storm outlooks") }
             if !h.unresolved.isEmpty { out.append(h.unresolved.count == 1 ? "1 alert with no mapped area" : "\(h.unresolved.count) alerts with no mapped area") }
+            if !h.incomplete.isEmpty { out.append(h.incomplete.count == 1 ? "part of 1 alert's area" : "part of \(h.incomplete.count) alerts' areas") }
         }
         if let r = road.data, !r.failed.isEmpty { out.append("road sensors in \(r.failed.joined(separator: ", "))") }
         return out
+    }
+
+    /// The town by a sample of the drive: the start and the destination at the two ends, a looked-up town between.
+    func town(atSample k: Int, start: String?) -> String? {
+        guard let w = weather.data, w.samples.indices.contains(k) else { return nil }
+        if k == 0 { return start }
+        if k == w.samples.count - 1 { return route.map(Journey.isCapped) == true ? nil : to?.shortName }
+        return towns[w.samples[k].idx]
+    }
+
+    /// Where on the drive a run of samples is: "Des Moines to Colfax · I-80", "Around Newton · I-80", or how far into
+    /// the trip until the towns are known. The road is named when the router gave road names.
+    func whereText(_ samples: [Int], start: String?, units: Units) -> String {
+        guard let w = weather.data, let f = samples.first, let l = samples.last, w.samples.indices.contains(f), w.samples.indices.contains(l) else { return "" }
+        let road = route?.roads(from: w.samples[f].idx, to: w.samples[max(l, min(f + 1, w.samples.count - 1))].idx).map { " · \($0)" } ?? ""
+        if let a = town(atSample: f, start: start), let b = town(atSample: l, start: start) {
+            return (a == b ? "Around \(a)" : "\(a) to \(b)") + road
+        }
+        let a = units.distance(w.samples[f].distM)
+        let b = units.distance(w.samples[l].distM)
+        return (a == b ? "\(a) into the trip" : "\(a) to \(b) into the trip") + road
     }
 
     func roadSample(_ idx: Int) -> RoadSample? { road.data?.samples.first { $0.idx == idx } }

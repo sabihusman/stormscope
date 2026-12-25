@@ -43,8 +43,8 @@ struct SettingsPage: View {
                 Text("Location & privacy")
             } footer: {
                 Text(app.rememberPlace
-                     ? "The place is kept on this phone so the app opens on it. Location access itself is never stored, and nothing is sent to a StormScope server."
-                     : "Off: the place is forgotten when the app is closed. Location access itself is never stored.")
+                     ? "The place is kept on this phone so the app opens on it. Your position goes only to the weather services, to fetch the data for that spot; with an air-quality layer on, StormScope's own service is asked for the monitors around it. No name or account goes with any of these requests."
+                     : "Off: the place is forgotten when the app is closed. Your position goes only to the weather services, to fetch the data for that spot.")
             }
             if !app.recentPlaces.isEmpty {
                 Section("Recent places") {

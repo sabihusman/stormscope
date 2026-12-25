@@ -35,6 +35,7 @@ public struct NowDismissals: Codable, Sendable, Equatable {
         case .rainingNow: "rainingNow|\(place)|\(day)"
         case .rainLater: "rainLater|\(place)|\(day)"
         case .allClear: "allClear|\(place)|\(day)"
+        case .dryUnchecked(let why): "dry-\(why.rawValue)|\(place)|\(day)"
         }
     }
 }

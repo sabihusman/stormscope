@@ -1,13 +1,14 @@
 name: StormScope
 options:
-  bundleIdPrefix: app.stormscope
+  bundleIdPrefix: com.sabihusman
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
+    # The version friends see in TestFlight, and the build number, which must go up with every upload.
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
 # The Config folder (signing settings) is listed so its files get stable IDs in the generated project; a file at the
 # project root gets a new random one on every run.
@@ -37,6 +38,8 @@ targets:
       path: StormScope/Resources/Info.plist
       properties:
         CFBundleDisplayName: StormScope
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The app's grouped background (light and dark) with the icon in the middle, so the start has no blank flash.
         UILaunchScreen:
           UIColorName: LaunchBackground
@@ -45,6 +48,8 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocationWhenInUseUsageDescription: StormScope uses your location to show the weather, alerts and radar where you are. It is not stored on any server.
         AppGroup: $(APP_GROUP)
+        # The only encryption is HTTPS through the system, which is exempt: uploads do not stop to ask.
+        ITSAppUsesNonExemptEncryption: false
         # The background alert check (iOS decides when it runs).
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [$(APP_BUNDLE_ID).alerts]
@@ -75,6 +80,9 @@ targets:
       path: StormScopeWidget/Info.plist
       properties:
         CFBundleDisplayName: StormScope
+        # The widget carries the app's version and build: App Store Connect warns when they differ.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroup: $(APP_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

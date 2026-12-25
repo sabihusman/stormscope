@@ -53,7 +53,7 @@ export function HelpContent({ focus }: { focus?: HelpTopic | null }) {
         <p>
           The moving lines drift with the forecast wind 10 m above the ground (Open-Meteo) at the time on the playback clock. The faster and darker a streak, the stronger the wind; streaks are darkest from about {U.speed(DARKEST_STREAK_MS, units)} up.
         </p>
-        <p className="muted">One second of animation is about 6 minutes of real drift, and the tails grow as you zoom in. Streaks show direction and relative speed, not gusts: the wind for your place is on Now.</p>
+        <p className="muted">A few short streaks drift the way the wind is blowing, faster in stronger wind, and look the same at every zoom. They show direction and relative speed, not gusts: the wind for your place is in the line above the playback control, and on Now.</p>
       </section>
       <section ref={refs.aqi} className={mark('aqi')} data-topic="aqi" aria-labelledby="help-aqi">
         <h3 id="help-aqi">Air-quality discs</h3>

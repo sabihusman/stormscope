@@ -4331,3 +4331,7 @@ h3.strip-title {
 .app:has(.trip-pill) .map-key {
   top: calc(var(--sat) + 126px);
 }
+.pill.wind .wind-arrow {
+  display: inline-block;
+  font-weight: 700;
+}

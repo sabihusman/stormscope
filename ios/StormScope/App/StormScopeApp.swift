@@ -7,6 +7,10 @@ struct StormScopeApp: App {
     @State private var map = MapModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        AlertPresenter.shared.install()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

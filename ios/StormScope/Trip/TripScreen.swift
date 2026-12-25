@@ -83,6 +83,8 @@ struct TripScreen: View {
             if alerted { AlertsOnRouteCard() }
             StretchesCard(stretches: stretches, sheet: $sheet)
             if !alerted { AlertsOnRouteCard() }
+            // Outlooks are forecasts, not alerts: one line, under the drive.
+            if let o = trip.hazards.data?.outlookSummary { OutlookCard(outlook: o) }
             RouteCard()
             Button { sheet = .checks } label: {
                 HStack {
@@ -210,7 +212,10 @@ private struct StretchesCard: View {
     var body: some View {
         let trip = app.trip
         Card {
-            DriveBar(stretches: stretches).padding(.bottom, 2)
+            DriveBar(stretches: stretches)
+            if let d = trip.hazards.data, !trip.updating, !d.hits.isEmpty {
+                AlertBand(stretches: stretches, groups: (d.outlookSummary.map { [$0.top] } ?? []) + d.alertGroups.reversed())
+            }
             ForEach(Array(stretches.enumerated()), id: \.element.id) { i, s in
                 if i > 0 { Divider() }
                 Button { sheet = .stretch(s) } label: {
@@ -220,6 +225,8 @@ private struct StretchesCard: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(s.title).font(.body.weight(.semibold))
                             Text(place(i)).font(.subheadline).foregroundStyle(.secondary)
+                            if let also = also(s) { Text(also).font(.footnote).foregroundStyle(.secondary) }
+                            marks(s)
                         }
                         Spacer(minLength: 6)
                         VStack(alignment: .trailing, spacing: 2) {
@@ -237,18 +244,46 @@ private struct StretchesCard: View {
         }
     }
 
-    /// "Iowa City to Davenport", or the length of the stretch until the towns are known.
+    /// "Iowa City to Davenport · I-80", or the length of the stretch until the towns are known.
     private func place(_ i: Int) -> String {
         let trip = app.trip
         let s = stretches[i]
         let from = i == 0 ? app.place?.shortName : trip.townAtEnd(of: stretches[i - 1])
         let to = trip.townAtEnd(of: s)
-        let also = s.also.isEmpty ? "" : " · \(s.also.joined(separator: ", ").lowercased()) at times"
-        if let from, let to {
-            if from == to { return "Around \(to)\(also)" }
-            return "\(from) to \(to)\(also)"
+        let w = trip.weather.data
+        let road = w.flatMap { w in trip.route?.roads(from: w.samples[s.first].idx, to: w.samples[min(s.last + 1, w.samples.count - 1)].idx) }.map { " · \($0)" } ?? ""
+        if let from, let to { return (from == to ? "Around \(to)" : "\(from) to \(to)") + road }
+        return app.units.distance(s.endDistM - s.startDistM) + road
+    }
+
+    /// The milder weather folded into a stretch: "Strong gusts at times". A weaker form of what the stretch is already
+    /// called says nothing new ("rain" under "Very heavy rain") and is left out.
+    private func also(_ s: TripStretch) -> String? {
+        let name = s.name.lowercased()
+        var extra = s.also.map { $0.lowercased() }.filter { !name.contains($0) }
+        if extra.contains("damaging gusts") { extra.removeAll { $0 == "strong gusts" } }
+        extra = extra.filter { e in !extra.contains { $0 != e && $0.contains(e) } }
+        guard let first = extra.first else { return nil }
+        return ([first.prefix(1).uppercased() + first.dropFirst()] + extra.dropFirst()).joined(separator: ", ") + " at times"
+    }
+
+    /// The alerts that cover a stretch, named on it.
+    @ViewBuilder private func marks(_ s: TripStretch) -> some View {
+        if let d = app.trip.hazards.data, !app.trip.updating {
+            let names = d.alertGroups.filter { $0.covers(s) }.map { ($0.name, TripText.color($0.tier)) }
+                // Only a real risk level marks a stretch: "thunderstorms possible" covers half a state and would mark every row.
+                + (d.outlookSummary.map { $0.level > 0 && $0.top.covers(s) } == true ? [("Storm outlook", TripText.color(Hazard.Tier.outlook))] : [])
+            if !names.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(names, id: \.0) { name, color in
+                        Text(name).font(.caption.weight(.semibold)).foregroundStyle(color)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(color.opacity(0.14), in: Capsule())
+                    }
+                }
+                .padding(.top, 2)
+            }
         }
-        return "\(app.units.distance(s.endDistM - s.startDistM))\(also)"
     }
 
     private func temps(_ s: TripStretch) -> String {
@@ -274,7 +309,15 @@ private struct AlertsOnRouteCard: View {
         Card {
             if let d = trip.hazards.data {
                 // One row per kind of alert: each NWS office issues its own for the same storm.
-                kinds(d.alertHits)
+                let groups = d.alertGroups
+                if !groups.isEmpty {
+                    Text(groups.count == 1 ? "1 alert on your route" : "\(groups.count) alerts on your route")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                ForEach(groups) { g in
+                    if g.id != groups.first?.id { Divider() }
+                    RouteAlertRow(group: g)
+                }
                 if d.alertHits.isEmpty {
                     if case .notApplicable = d.warnings {
                         Label("Official alerts are only checked inside the US.", systemImage: "info.circle").foregroundStyle(.secondary)
@@ -306,64 +349,125 @@ private struct AlertsOnRouteCard: View {
                     }
                     .font(.subheadline)
                 }
-                let outlooks = d.hits.filter { $0.hazard.tier == .outlook }
-                if !outlooks.isEmpty {
-                    Divider()
-                    kinds(outlooks)
-                }
             } else {
                 Waiting(text: "Checking official alerts…")
             }
         }
     }
+}
 
-    private func kinds(_ hits: [HazardHit]) -> some View {
-        let names = hits.reduce(into: [String]()) { if !$0.contains($1.hazard.plainName) { $0.append($1.hazard.plainName) } }
-        return ForEach(names, id: \.self) { n in
-            if n != names.first { Divider() }
-            row(hits.filter { $0.hazard.plainName == n }.sorted { $0.firstEta < $1.firstEta })
-        }
-    }
+/// One kind of alert, or one outlook: its name, where on the drive it applies and when you would be in it. A tap opens
+/// the full alert (a menu when several offices issued their own).
+private struct RouteAlertRow: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
+    let group: AlertGroup
+    var title: String?
 
-    @ViewBuilder private func row(_ hits: [HazardHit]) -> some View {
-        let links = hits.filter { $0.hazard.url != nil }
+    var body: some View {
+        let links = group.hits.filter { $0.hazard.url != nil }
         if links.count > 1 {
             Menu {
                 ForEach(links, id: \.hazard.id) { h in
-                    Button("Alert for \(span([h]))") { h.hazard.url.map { openURL($0) } }
+                    Button("Alert for \(TripText.span(h.firstEta, h.lastEta, shift: app.trip.shift))") { h.hazard.url.map { openURL($0) } }
                 }
-            } label: { label(hits, icon: "chevron.up.chevron.down") }
+            } label: { label(icon: "chevron.up.chevron.down") }
                 .buttonStyle(.plain)
                 .accessibilityHint("Lists the full alerts, which open in the browser")
         } else if let u = links.first?.hazard.url {
-            Button { openURL(u) } label: { label(hits, icon: "arrow.up.right") }
+            Button { openURL(u) } label: { label(icon: "arrow.up.right") }
                 .buttonStyle(.plain)
-                .accessibilityHint("Opens the full alert in the browser")
+                .accessibilityHint("Opens the full text in the browser")
         } else {
-            label(hits, icon: nil)
+            label(icon: nil)
         }
     }
 
-    private func label(_ hits: [HazardHit], icon: String?) -> some View {
-        let outlook = hits[0].hazard.tier == .outlook
+    private func label(icon: String?) -> some View {
+        let trip = app.trip
+        let outlook = group.tier == .outlook
         return HStack(alignment: .top, spacing: 12) {
-            Image(systemName: outlook ? "cloud.bolt" : "exclamationmark.triangle.fill").foregroundStyle(TripText.color(hits[0].hazard.tier)).frame(width: 26)
+            Image(systemName: outlook ? "cloud.bolt" : "exclamationmark.triangle.fill").foregroundStyle(TripText.color(group.tier)).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
-                Text(hits[0].hazard.plainName).font(.body.weight(.semibold))
-                Text("\(outlook ? "Storm outlook, on" : "On") your way \(span(hits))").font(.subheadline).foregroundStyle(.secondary)
+                Text(title ?? group.name).font(.body.weight(.semibold))
+                Group {
+                    Text(trip.whereText(group.samples, start: app.place?.shortName, units: app.units))
+                    Text(TripText.span(group.firstEta, group.lastEta, shift: trip.shift).prefix(1).uppercased() + TripText.span(group.firstEta, group.lastEta, shift: trip.shift).dropFirst())
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
             if let icon { Image(systemName: icon).font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
         }
         .foregroundStyle(Color.primary)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
+}
 
-    /// "6:53 PM to 10:37 PM", from the first alert entered to the last one left.
-    private func span(_ hits: [HazardHit]) -> String {
-        let from = hits.map(\.firstEta).min()!
-        let to = hits.map(\.lastEta).max()!
-        return to > from ? "\(TripText.clock(from)) to \(TripText.clock(to))" : "at \(TripText.clock(from))"
+/// The storm outlooks along the drive as one line: the highest level, where it applies, and the tornado chance. It
+/// opens to each outlook area on the route.
+private struct OutlookCard: View {
+    @Environment(AppModel.self) private var app
+    let outlook: OutlookSummary
+    @State private var open = false
+
+    var body: some View {
+        let trip = app.trip
+        Card {
+            Button { withAnimation(.easeOut(duration: 0.2)) { open.toggle() } } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "cloud.bolt").foregroundStyle(TripText.color(Hazard.Tier.outlook)).frame(width: 26)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(outlook.title).font(.body.weight(.semibold))
+                        Group {
+                            if let d = outlook.detail { Text(d) }
+                            Text("\(trip.whereText(outlook.top.samples, start: app.place?.shortName, units: app.units)) · \(TripText.span(outlook.top.firstEta, outlook.top.lastEta, shift: trip.shift))")
+                        }
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(open ? "Hides the outlook areas" : "Shows each outlook area on the route")
+            if open {
+                Text("A forecast from the Storm Prediction Center of where storms could form, not an alert. Each line is an area the route crosses.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                ForEach(outlook.all) { g in
+                    Divider()
+                    RouteAlertRow(group: g)
+                }
+            }
+        }
+    }
+}
+
+/// Under the drive's bar, on the same time scale: when you would be inside an alert (its colour) or the storm outlook.
+private struct AlertBand: View {
+    let stretches: [TripStretch]
+    /// Drawn in order, so the last (the worst) is on top.
+    let groups: [AlertGroup]
+
+    var body: some View {
+        GeometryReader { g in
+            if let begin = stretches.first?.start, let end = stretches.last?.end, end > begin {
+                let total = end.timeIntervalSince(begin)
+                ForEach(groups) { a in
+                    let x0 = max(0, a.firstEta.timeIntervalSince(begin) / total) * g.size.width
+                    let x1 = min(1, a.lastEta.timeIntervalSince(begin) / total) * g.size.width
+                    RoundedRectangle(cornerRadius: 2).fill(TripText.color(a.tier))
+                        .frame(width: max(4, x1 - x0), height: 4)
+                        .offset(x: min(x0, g.size.width - 4))
+                }
+            }
+        }
+        .frame(height: 4)
+        .padding(.bottom, 2)
+        .accessibilityHidden(true)
     }
 }
 
@@ -429,6 +533,12 @@ enum TripText {
     static func clock(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
 
     static func dayClock(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).hour().minute()) }
+    /// "6:53 PM to 10:37 PM", or "at 6:53 PM" for a moment; the times follow the departure now chosen.
+    static func span(_ from: Date, _ to: Date, shift: TimeInterval) -> String {
+        let a = clock(from.addingTimeInterval(shift))
+        let b = clock(to.addingTimeInterval(shift))
+        return a == b ? "at \(a)" : "\(a) to \(b)"
+    }
 
     /// The web's SEVERITY_COLORS: green, yellow, orange, red.
     static func color(_ s: Condition.Severity) -> Color {
