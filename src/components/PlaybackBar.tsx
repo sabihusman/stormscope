@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useNow, useOnline, useReducedMotion, useWide } from '../hooks/useMisc'
 import { haversine } from '../lib/geo'
+import { compass } from '../lib/wind'
+import { U } from '../lib/units'
 import { clock, HOUR, MIN, timeAgo } from '../lib/time'
 import { aggregate, nearestFrame, setLayer, store, useApp, useVisibleBlocks, type AnimLayer } from '../state/store'
 import { floodKeyFor } from '../lib/floodHere'
@@ -259,6 +261,10 @@ function StatusStrip() {
   const following = useApp((s) => !!s.focus && (!s.place || haversine(s.focus, s.place.lngLat) > 1000))
   const blocks = useVisibleBlocks()
   const now = useNow()
+  const units = useApp((s) => s.units)
+  // The wind for the place, in words, while the wind streaks show: they give the flow, not a number.
+  const cur = useApp((s) => s.conditions.data?.current)
+  const wind = layers.nowcast && cur?.windMs != null && cur.windDirDeg != null ? cur : null
   const g = aggregate(blocks, (b) => b.grid)
   const rain = { state: g.state, stale: g.stale, error: g.error, freshness: g.fetchedAt ? { fetchedAt: g.fetchedAt } : null }
   const items = [
@@ -266,7 +272,7 @@ function StatusStrip() {
     { k: 'Satellite', r: satellite, on: layers.satellite },
     { k: `Rain ${g.ready}/${g.total}`, r: rain, on: layers.rainfall || layers.flood || layers.nowcast },
   ].filter((i) => i.on)
-  if (online && !following && !items.length) return null
+  if (online && !following && !items.length && !wind) return null
   return (
     <div className="status-strip playbar-status" aria-live="polite">
       {!online && <span className="pill offline">Offline</span>}
@@ -274,6 +280,16 @@ function StatusStrip() {
         <button className="pill follow" onClick={() => store.set((x) => ({ recenterNonce: x.recenterNonce + 1 }))} disabled={!hasPlace} title={hasPlace ? 'Back to my place' : undefined}>
           Showing map area{hasPlace ? ' · back to my place' : ''}
         </button>
+      )}
+      {wind && (
+        <span className="pill wind" title="Wind at your place (forecast model)">
+          {/* The arrow points where the wind is going. */}
+          <span className="wind-arrow" aria-hidden="true" style={{ transform: `rotate(${(wind.windDirDeg! + 180) % 360}deg)` }}>
+            ↑
+          </span>{' '}
+          Wind {compass(wind.windDirDeg!)} {U.speed(wind.windMs, units)}
+          {wind.gustMs != null && wind.gustMs > (wind.windMs ?? 0) + 2 ? ` · gusts ${U.speedNumber(wind.gustMs, units).toFixed(0)}` : ''}
+        </span>
       )}
       {items.map((i) => (
         <span key={i.k} className={`pill ${i.r.state === 'error' ? 'err' : i.r.stale ? 'warn' : i.r.state === 'loading' ? 'load' : 'ok'}`} title={i.r.error ?? undefined}>
