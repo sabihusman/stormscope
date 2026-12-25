@@ -5,7 +5,7 @@ import StormScopeKit
 /// The background alert check: iOS runs it when it chooses (often every 15 min to a few hours, more for an app used
 /// often, never while Background App Refresh is off), so a notification can come late. There is no push server.
 enum BackgroundAlerts {
-    static var identifier: String { (Bundle.main.bundleIdentifier ?? "app.stormscope.ios") + ".alerts" }
+    static var identifier: String { (Bundle.main.bundleIdentifier ?? "com.sabihusman.StormScope") + ".alerts" }
 
     /// Ask for the next run, no sooner than 15 minutes from now (only while notifications are on).
     static func schedule() {

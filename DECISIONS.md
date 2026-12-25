@@ -1,0 +1,52 @@
+# Decisions
+
+The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
+
+## 2026-12-23 — Alerts the app can be trusted on (iPhone)
+
+- **"All clear for now." is said only when the alerts were checked.** With the check failed, still running, or impossible (a place outside the US), the line says "No rain expected" and why the alerts are not known. Rain is still reported either way; it claims nothing about alerts.
+- **A warning found while the app is open is shown**, with its banner and sound. iOS delivers a notification silently when its app is in front unless the app says otherwise, and the alert was then remembered as already notified.
+
+## 2026-12-23 — Getting the iPhone app ready for TestFlight
+
+- **Bundle id is `com.sabihusman.StormScope`** (it was `app.stormscope.ios`). The owner's apps all use `com.sabihusman.<AppName>`. The widget (`.widget`) and the App Group (`group.` in front) follow it. Changed before any release, because a bundle id cannot change once an app is on App Store Connect; a phone treats the renamed app as a new one.
+- **`ITSAppUsesNonExemptEncryption` is NO.** The app's only encryption is HTTPS through the system, which is exempt, so uploads do not stop to ask.
+- **Privacy manifests** (`PrivacyInfo.xcprivacy`) in the app and the widget declare the one required-reason API used: `UserDefaults`, for the app's own settings (CA92.1) and for what the app and its widget share through the App Group (1C8F.1). No tracking and no collected data: coordinates go to the weather services only to answer the request in hand.
+- **Settings says what is sent where.** The air-quality layers ask the app's own small service for monitor readings around the place, so the text no longer says nothing is sent to a StormScope server.
+- **No SwiftData.** The app keeps a place, a few settings and cached forecasts, all replaceable; there is nothing relational to model. `UserDefaults` and files in Caches do the job, and the widget reads the same values through the App Group.
+- **The Vercel build is skipped for commits that touch only `ios/`** (`ignoreCommand` in `vercel.json`), so iPhone work does not queue web previews.
+- **Version 1.0, build 1**, set once in `ios/project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`) and read by both the app and the widget, which must agree. The build number goes up with every upload.
+- **A Release archive builds and signs** with the new ids (checked 2026-12-23 with the free team, which signs it for development). Exporting it for App Store Connect is the step that needs the paid membership.
+- **The upload waits for the owner's word** that the Apple Developer Program membership is active. Until then the team is a free Personal Team: installs on the owner's phone last 7 days.
+
+## 2026-12-23 — Trip alerts and map layers (iPhone)
+
+- **An alert says where on the route it applies**: the towns at its two ends, the road, the times. The route keeps Valhalla's road names for this; the backup router gives none, so rows then show towns only.
+- **Storm outlooks are one line under the drive**, with only the highest level of each kind. SPC's areas are nested, so listing each produced five rows for one trip. An outlook is a forecast, not an alert, and does not count as one.
+- **An alert whose area only partly loaded is "not checked"**, never "no alert".
+- **Map layers are grouped by what they are**: "Happening now", "Forecast · one at a time", "Measured near <place>". One Air quality switch turns on the monitors and their discs together. A key for the layer on top stays on the map.
+
+## 2026-12-23 — Wind (both apps)
+
+- **Wind is a light drift**: a few short, faint streaks moving at a steady speed on screen (16 to 72 points a second by wind speed), the same at every zoom, with the wind for the place in words beside the playback control. The iPhone's lattice of arrows hid the radar; the web's streaks moved by real distance and filled the screen at street zoom.
+
+## 2026-12-21 — Trip, answer first (iPhone, then web)
+
+- **Trip opens with one sentence about the drive**, then a few stretches of one kind of weather each, then the alerts, the route and "How this was checked". Short breaks in bad weather fold into it, but only into weather at least as bad, so nothing worse is ever hidden.
+- **"Compare times"** shows the same drive at other departure times from one hourly request. The trip itself uses 15-minute data where it exists, so the two can differ slightly.
+- **Weather and alerts loaded for another departure are never shown as the answer.** The screen says it is checking until the new forecast lands.
+
+## 2026-12-21 — Widget and on-phone alerts, not push
+
+- **Alerts come from the phone**: a background refresh task and the widget's refreshes check NWS and post local notifications. Server push (APNs) needs a paid developer membership, which the owner did not have. It can be added once the membership is active; the web app's push service already stores only NWS zone codes.
+
+## 2026-12-20 — A native iPhone app
+
+- **A SwiftUI rewrite, not a wrapper around the web app**, for native feel and for the widget and notifications. It lives in `ios/` beside the web app.
+- **MapLibre Native, not MapKit**: the same basemap style, raster radar and satellite frames as the web map. Pinned at 6.31.0, which has shaded relief but no 3D terrain mesh.
+- **Logic in a Swift package** (`StormScopeKit`) so it is tested without a simulator, against the web app's own results.
+- **The signing team id stays out of git** (`ios/Config/Local.xcconfig`).
+
+## Web deployment
+
+- **Production is promoted by hand** (see `ROLLBACK.md`), only after the checks are green. Merging to `main` does not deploy.

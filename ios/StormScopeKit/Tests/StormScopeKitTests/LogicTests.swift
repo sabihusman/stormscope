@@ -111,6 +111,21 @@ let chicago = LngLat(lng: -87.6298, lat: 41.8781)
         #expect(NowLogic.summary(forecast: forecast(precip: Array(repeating: 0, count: 24)), alertCount: 0) == .allClear)
     }
 
+    /// Audit, 23 Dec 2026: with NWS down, or for a place outside the US, the line said "All clear for now." in green.
+    @Test func noAllClearWhenAlertsWereNotChecked() {
+        let dry = forecast(precip: Array(repeating: 0, count: 24))
+        #expect(NowLogic.summary(forecast: dry, alerts: NowLogic.known(nil, loading: false)) == .dryUnchecked(.failed))
+        #expect(NowLogic.summary(forecast: dry, alerts: NowLogic.known(nil, loading: true)) == .dryUnchecked(.checking))
+        #expect(NowLogic.summary(forecast: dry, alerts: NowLogic.known(AlertsData(alerts: [], coverage: .outsideUS), loading: false)) == .dryUnchecked(.outsideUS))
+        #expect(NowLogic.summary(forecast: dry, alerts: NowLogic.known(AlertsData(alerts: [], coverage: .us), loading: false)) == .allClear)
+        // Rain is still said when the alerts are unknown; it claims nothing about them.
+        let wet = forecast(precip: [0, 0, 0.3, 0])
+        #expect(NowLogic.summary(forecast: wet, alerts: .unknown(.failed)) == .rainLater(light: true, from: wet.hourly[2].time, total: 0.3))
+        // Each reason is its own line to close: closing "checking" does not hide "couldn't be checked".
+        #expect(NowDismissals.summaryKey(.dryUnchecked(.failed), place: "Ames", alerts: [], day: "d") != NowDismissals.summaryKey(.dryUnchecked(.checking), place: "Ames", alerts: [], day: "d"))
+        #expect(NowDismissals.summaryKey(.dryUnchecked(.failed), place: "Ames", alerts: [], day: "d") != NowDismissals.summaryKey(.allClear, place: "Ames", alerts: [], day: "d"))
+    }
+
     @Test func observedOnlyWhenFreshAndClose() {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let place = Place(name: "Des Moines", lngLat: desMoines, source: .search)

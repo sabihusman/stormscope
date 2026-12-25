@@ -262,10 +262,10 @@ struct SummaryLine: View {
     var body: some View {
         if let f = model.conditions.data {
             let alerts = model.alerts.data?.alerts ?? []
-            let summary = NowLogic.summary(forecast: f, alertCount: alerts.count)
+            let summary = NowLogic.summary(forecast: f, alerts: known)
             let key = NowDismissals.summaryKey(summary, place: model.place?.name ?? "", alerts: alerts, day: day(f))
             if model.dismissals.summaryKey != key {
-                let (icon, title, rest, tint) = content(f)
+                let (icon, title, rest, tint) = content(f, summary)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: icon).foregroundStyle(tint)
                     (Text(title).bold() + Text(rest)).font(.subheadline)
@@ -287,10 +287,15 @@ struct SummaryLine: View {
         return "\(d.year ?? 0)-\(d.month ?? 0)-\(d.day ?? 0)"
     }
 
-    private func content(_ f: PlaceForecast) -> (String, String, String, Color) {
+    /// A count only when NWS answered for a place it covers; otherwise why the alerts are not known.
+    private var known: NowLogic.AlertsKnown {
+        NowLogic.known(model.alerts.data, loading: model.alerts.state == .loading || model.alerts.state == .idle)
+    }
+
+    private func content(_ f: PlaceForecast, _ summary: NowLogic.Summary) -> (String, String, String, Color) {
         let u = model.units
         let totalText = { (t: Double?) in t.map { " · about \(u.precip($0)) over the next 24 h" } ?? "" }
-        switch NowLogic.summary(forecast: f, alertCount: model.alerts.data?.alerts.count ?? 0) {
+        switch summary {
         case .alerts(let n):
             return ("exclamationmark.triangle.fill", "\(n) active NWS alert\(n == 1 ? "" : "s")", " for this place — details above", .orange)
         case .rainingNow(let light, let total):
@@ -300,6 +305,13 @@ struct SummaryLine: View {
             return ("cloud.sun.rain.fill", light ? "Light rain likely" : "Rain on the way", " from about \(hour)\(totalText(total))", .orange)
         case .allClear:
             return ("checkmark.circle.fill", "All clear for now.", " No rain now and none expected in the next 24 h", .green)
+        // Dry, but not an all-clear: the alerts are not known, and the line says why.
+        case .dryUnchecked(.checking):
+            return ("cloud.sun.fill", "No rain expected.", " None now or in the next 24 h. Checking official alerts…", .secondary)
+        case .dryUnchecked(.failed):
+            return ("exclamationmark.triangle.fill", "No rain expected,", " but official alerts couldn't be checked. This is not an all-clear.", .orange)
+        case .dryUnchecked(.outsideUS):
+            return ("info.circle.fill", "No rain expected.", " None now or in the next 24 h. Official alerts aren't available outside the US.", .secondary)
         }
     }
 }
