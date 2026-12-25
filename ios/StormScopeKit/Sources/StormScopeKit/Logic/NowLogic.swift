@@ -29,18 +29,29 @@ public enum NowLogic {
 
     /// Why the alerts are not known.
     public enum AlertsUnknown: String, Equatable, Sendable {
-        /// The first check has not answered yet.
+        /// The first check has not answered yet, or the last answer is old and a new one is on its way.
         case checking
-        /// The check failed and there is nothing earlier to show.
+        /// The last check failed, whatever an earlier one said.
         case failed
         /// NWS covers US territory only.
         case outsideUS
     }
 
-    /// The alerts as the summary needs them: a count only when NWS answered for a place it covers.
-    public static func known(_ alerts: AlertsData?, loading: Bool) -> AlertsKnown {
-        guard let alerts else { return .unknown(loading ? .checking : .failed) }
-        return alerts.coverage == .outsideUS ? .unknown(.outsideUS) : .count(alerts.alerts.count)
+    /// How often the alerts are checked while the app is open, and how long an answer of "none" holds: two checks.
+    public static let alertsEvery: TimeInterval = 180
+    public static let alertsHold: TimeInterval = 2 * alertsEvery
+
+    /// The alerts as the summary needs them, by the web app's rule (src/lib/alertsKnown.ts). "None" counts only when
+    /// NWS answered, for a place it covers, and that answer still holds: a check that failed, is out of date or was
+    /// saved on an earlier run is never an all-clear. Alerts already found stay known whatever happened since.
+    public static func known(_ r: Resource<AlertsData>, now: Date) -> AlertsKnown {
+        if let n = r.data?.alerts.count, n > 0 { return .count(n) }
+        if r.data?.coverage == .outsideUS { return .unknown(.outsideUS) }
+        if r.error != nil { return .unknown(.failed) }
+        guard r.data != nil, !r.stale, let at = r.freshness?.fetchedAt, now.timeIntervalSince(at) <= alertsHold else {
+            return .unknown(.checking)
+        }
+        return .count(0)
     }
 
     /// "Anything to worry about?": alerts first, else rain now, else rain in the next 24 h, else all clear. "All clear"

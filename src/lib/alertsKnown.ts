@@ -14,8 +14,7 @@ export type AlertsKnown = { count: number } | { unknown: AlertsUnknown }
 /**
  * What is known about the place's official alerts. "None" counts only when NWS answered, for a place it covers, and
  * that answer still holds: a check that failed, is out of date or could not be made is never an all-clear. Alerts
- * already found stay known whatever happened since. Stricter than the iPhone app's NowLogic.known,
- * which still counts an earlier "none" after a later check failed.
+ * already found stay known whatever happened since. The iPhone app's NowLogic.known is the same rule.
  */
 export function alertsKnown(r: Resource<AlertsData>, now: number, online: boolean, maxAgeMs: number): AlertsKnown {
   const count = r.data?.alerts.length ?? 0

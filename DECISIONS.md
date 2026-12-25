@@ -2,6 +2,11 @@
 
 The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
 
+## 2026-12-24 — "None" has to hold, on the iPhone too
+
+- **An earlier "no alerts" stops counting** once a later check fails, once it is older than two checks (6 minutes), or when it was saved on an earlier run. The line then says the alerts could not be checked, or are being checked, and the "No active NWS alerts" row loses its green tick. `NowLogic.known` and the web's `src/lib/alertsKnown.ts` are now the same rule: change both together.
+- **Coming back to the app checks the alerts again** if they are more than 3 minutes old, so "Checking official alerts…" is true when it is said.
+
 ## 2026-12-24 — The same trust rule on the web
 
 - **"All clear for now." needs a good alert check**, as on the iPhone and in the same words. The web app also stops counting "none" once the last check failed, the connection is gone, or the answer is older than two refreshes (6 minutes). Alerts already found stay on screen whatever happens to later checks. The rule is `src/lib/alertsKnown.ts`.

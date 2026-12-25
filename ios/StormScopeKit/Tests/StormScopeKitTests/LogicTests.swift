@@ -114,16 +114,65 @@ let chicago = LngLat(lng: -87.6298, lat: 41.8781)
     /// Audit, 23 Dec 2026: with NWS down, or for a place outside the US, the line said "All clear for now." in green.
     @Test func noAllClearWhenAlertsWereNotChecked() {
         let dry = forecast(precip: Array(repeating: 0, count: 24))
-        #expect(NowLogic.summary(forecast: dry, alerts: NowLogic.known(nil, loading: false)) == .dryUnchecked(.failed))
-        #expect(NowLogic.summary(forecast: dry, alerts: NowLogic.known(nil, loading: true)) == .dryUnchecked(.checking))
-        #expect(NowLogic.summary(forecast: dry, alerts: NowLogic.known(AlertsData(alerts: [], coverage: .outsideUS), loading: false)) == .dryUnchecked(.outsideUS))
-        #expect(NowLogic.summary(forecast: dry, alerts: NowLogic.known(AlertsData(alerts: [], coverage: .us), loading: false)) == .allClear)
+        func line(_ r: Resource<AlertsData>) -> NowLogic.Summary { NowLogic.summary(forecast: dry, alerts: NowLogic.known(r, now: checkedAt)) }
+        var r = Resource<AlertsData>()
+        #expect(line(r) == .dryUnchecked(.checking))
+        r.startLoading()
+        #expect(line(r) == .dryUnchecked(.checking))
+        r.fail("down")
+        #expect(line(r) == .dryUnchecked(.failed))
+        #expect(line(answered(AlertsData(alerts: [], coverage: .outsideUS))) == .dryUnchecked(.outsideUS))
+        #expect(line(answered(AlertsData(alerts: [], coverage: .us))) == .allClear)
         // Rain is still said when the alerts are unknown; it claims nothing about them.
         let wet = forecast(precip: [0, 0, 0.3, 0])
         #expect(NowLogic.summary(forecast: wet, alerts: .unknown(.failed)) == .rainLater(light: true, from: wet.hourly[2].time, total: 0.3))
         // Each reason is its own line to close: closing "checking" does not hide "couldn't be checked".
         #expect(NowDismissals.summaryKey(.dryUnchecked(.failed), place: "Ames", alerts: [], day: "d") != NowDismissals.summaryKey(.dryUnchecked(.checking), place: "Ames", alerts: [], day: "d"))
         #expect(NowDismissals.summaryKey(.dryUnchecked(.failed), place: "Ames", alerts: [], day: "d") != NowDismissals.summaryKey(.allClear, place: "Ames", alerts: [], day: "d"))
+    }
+
+    private let checkedAt = Date(timeIntervalSince1970: 1_700_000_000)
+    private var nws: Freshness { Freshness(fetchedAt: checkedAt, source: NWS.source, sourceURL: NWS.sourceURL) }
+    private func answered(_ a: AlertsData) -> Resource<AlertsData> {
+        var r = Resource<AlertsData>()
+        r.succeed(a, freshness: nws)
+        return r
+    }
+
+    /// 24 Dec 2026: with one good check of "none", a later failed check still read "All clear for now." in green.
+    @Test func anEarlierNoneStopsCountingWhenItNoLongerHolds() {
+        var r = answered(AlertsData(alerts: [], coverage: .us))
+        #expect(NowLogic.known(r, now: checkedAt) == .count(0))
+        // It holds for two checks (6 min), then a new answer is awaited.
+        #expect(NowLogic.known(r, now: checkedAt.addingTimeInterval(360)) == .count(0))
+        #expect(NowLogic.known(r, now: checkedAt.addingTimeInterval(361)) == .unknown(.checking))
+        // A refresh on its way does not take back an answer that still holds.
+        r.startLoading()
+        #expect(NowLogic.known(r, now: checkedAt) == .count(0))
+        // A later check fails, and the failure stays said while the next one runs.
+        r.fail("down")
+        #expect(NowLogic.known(r, now: checkedAt) == .unknown(.failed))
+        r.startLoading()
+        #expect(NowLogic.known(r, now: checkedAt) == .unknown(.failed))
+        // The next good answer clears it.
+        r.succeed(AlertsData(alerts: [], coverage: .us), freshness: nws)
+        #expect(NowLogic.known(r, now: checkedAt) == .count(0))
+    }
+
+    /// A warning already found stays, however old it is and whatever later checks did.
+    @Test func aKnownAlertOutlivesAFailedCheck() {
+        let warning = NwsAlert(id: "w", event: "Winter Storm Warning", severity: .severe, urgency: "Expected", certainty: "Likely", headline: nil,
+                               description: nil, instruction: nil, onset: nil, ends: nil, expires: nil, senderName: nil, areaDesc: nil, messageType: nil)
+        var r = answered(AlertsData(alerts: [warning], coverage: .us))
+        r.fail("down")
+        #expect(NowLogic.known(r, now: checkedAt.addingTimeInterval(3600)) == .count(1))
+    }
+
+    /// Data saved on an earlier run is shown, but its "none" is not today's answer.
+    @Test func savedNoneIsNotAnAllClear() {
+        var r = Resource<AlertsData>()
+        r.restore(AlertsData(alerts: [], coverage: .us), freshness: nws)
+        #expect(NowLogic.known(r, now: checkedAt) == .unknown(.checking))
     }
 
     @Test func observedOnlyWhenFreshAndClose() {
