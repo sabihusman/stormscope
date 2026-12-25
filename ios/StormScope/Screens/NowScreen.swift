@@ -132,7 +132,9 @@ struct AlertsCard: View {
                     }
                     if model.dismissals.statusKey != key {
                         if d.alerts.isEmpty {
-                            status("checkmark.circle.fill", "No active NWS alerts · \(checked)", .green) {
+                            // The green tick only while that check still holds.
+                            let holds = NowLogic.known(r, now: model.now) == .count(0)
+                            status(holds ? "checkmark.circle.fill" : "info.circle", "No active NWS alerts · \(checked)", holds ? .green : .secondary) {
                                 change { $0.statusKey = key }
                             }
                         } else {
@@ -262,7 +264,7 @@ struct SummaryLine: View {
     var body: some View {
         if let f = model.conditions.data {
             let alerts = model.alerts.data?.alerts ?? []
-            let summary = NowLogic.summary(forecast: f, alerts: known)
+            let summary = NowLogic.summary(forecast: f, alerts: NowLogic.known(model.alerts, now: model.now))
             let key = NowDismissals.summaryKey(summary, place: model.place?.name ?? "", alerts: alerts, day: day(f))
             if model.dismissals.summaryKey != key {
                 let (icon, title, rest, tint) = content(f, summary)
@@ -285,11 +287,6 @@ struct SummaryLine: View {
         c.timeZone = f.timeZone
         let d = c.dateComponents([.year, .month, .day], from: model.now)
         return "\(d.year ?? 0)-\(d.month ?? 0)-\(d.day ?? 0)"
-    }
-
-    /// A count only when NWS answered for a place it covers; otherwise why the alerts are not known.
-    private var known: NowLogic.AlertsKnown {
-        NowLogic.known(model.alerts.data, loading: model.alerts.state == .loading || model.alerts.state == .idle)
     }
 
     private func content(_ f: PlaceForecast, _ summary: NowLogic.Summary) -> (String, String, String, Color) {

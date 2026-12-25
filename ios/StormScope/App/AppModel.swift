@@ -329,7 +329,7 @@ final class AppModel {
     private func startTimers() {
         alertTimer = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(180))
+                try? await Task.sleep(for: .seconds(NowLogic.alertsEvery))
                 guard let self, let p = self.place?.lngLat else { continue }
                 await self.loadAlerts(p)
             }
@@ -342,10 +342,16 @@ final class AppModel {
         }
     }
 
-    /// Back in the foreground: refresh anything older than 10 minutes.
+    /// Back in the foreground: refresh everything when the forecast is older than 10 minutes, else just the alerts
+    /// when they have missed a check.
     func becameActive() {
         now = .now
-        if let t = conditions.freshness?.fetchedAt, now.timeIntervalSince(t) > 600 { reload() }
+        if let t = conditions.freshness?.fetchedAt, now.timeIntervalSince(t) > 600 {
+            reload()
+        } else if let p = place?.lngLat, alerts.state != .loading,
+                  let t = alerts.freshness?.fetchedAt, now.timeIntervalSince(t) > NowLogic.alertsEvery {
+            Task { await loadAlerts(p) }
+        }
         Task { await refreshNotificationStatus() }
     }
 
