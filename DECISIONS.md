@@ -2,6 +2,12 @@
 
 The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
 
+## 2026-12-25 — First TestFlight build
+
+- **Version 1.0 (build 1) is on App Store Connect**, uploaded from `main` at 7d77861 on the owner's word. It stops working on 2027-03-25, 90 days later.
+- **The membership is active.** Xcode shows the team as "Developer Team" with the role "Admin", not the "Account Holder" we expected; exporting and uploading both work with it.
+- **MapLibre's crash symbols are not uploaded**: the pinned package ships none, and Apple only warns about it. A crash inside MapLibre will show addresses instead of function names; crashes in the app's own code are not affected.
+
 ## 2026-12-24 — "None" has to hold, on the iPhone too
 
 - **An earlier "no alerts" stops counting** once a later check fails, once it is older than two checks (6 minutes), or when it was saved on an earlier run. The line then says the alerts could not be checked, or are being checked, and the "No active NWS alerts" row loses its green tick. `NowLogic.known` and the web's `src/lib/alertsKnown.ts` are now the same rule: change both together.
