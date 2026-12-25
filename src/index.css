@@ -3049,6 +3049,7 @@ h3.strip-title {
 
 /* ---- Trip: the refreshing note and the collapsed no-reading sensors ---- */
 .trip-refreshing {
+  display: block;
   margin: 4px 0;
   font-size: 13px;
 }
@@ -4205,6 +4206,18 @@ h3.strip-title {
 .trip-dialog {
   position: fixed;
   z-index: 60;
+  /* A <dialog>, stretched to be its own dimmed backdrop. */
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
+}
+.trip-dialog::backdrop {
+  background: transparent;
 }
 .trip-dialog .picker-card {
   max-height: 88vh;
@@ -4224,9 +4237,6 @@ h3.strip-title {
 .trip-dialog .dialog-extra {
   min-width: 64px;
   text-align: right;
-}
-.btn.danger {
-  color: #fca5a5;
 }
 .compare-advice {
   margin: 0;

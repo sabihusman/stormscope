@@ -32,7 +32,7 @@ export const stretchTitle = (s: TripStretch) => (s.onAndOff ? `${s.name}, on and
 
 /** More stretches than this and the short ones are folded in harder. */
 const MAX_STRETCHES = 4
-const SNOW_CODES = [71, 73, 75, 77, 85, 86]
+const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86])
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 /** A condition in one or two plain words. Snow near freezing is classed as possible ice; it is still named as snow. */
@@ -50,7 +50,7 @@ export function conditionName(c: Condition, s: JourneySample): string {
       return 'Heavy snow'
     case 'ice': {
       if (c.label.startsWith('Icy')) return 'Icy road'
-      const snowing = (s.snowCm ?? 0) > 0 || (s.weatherCode != null && SNOW_CODES.includes(s.weatherCode))
+      const snowing = (s.snowCm ?? 0) > 0 || (s.weatherCode != null && SNOW_CODES.has(s.weatherCode))
       return snowing ? 'Snow and possible ice' : 'Possible ice'
     }
     case 'fog':
@@ -71,8 +71,8 @@ export function stretches(samples: JourneySample[], conditions: Condition[]): Tr
   samples.forEach((s, i) => {
     const next = samples[i + 1] ?? s
     const n = conditionName(conditions[i], s)
-    const p = out[out.length - 1]
-    if (p && p.name === n) {
+    const p = out.at(-1)
+    if (p?.name === n) {
       p.last = i
       p.end = next.eta
       p.endDistM = next.distM
@@ -89,36 +89,48 @@ export function stretches(samples: JourneySample[], conditions: Condition[]): Tr
 
 const joined = (a: TripStretch, b: TripStretch, keeping: TripStretch): TripStretch => ({ ...keeping, first: a.first, last: b.last, start: a.start, end: b.end, startDistM: a.startDistM, endDistM: b.endDistM })
 
+/** The neighbour a stretch folds into: one at least as bad (the worse one, then the longer one); null when neither is. */
+function neighbour(s: TripStretch[], i: number): number | null {
+  const near = [i - 1, i + 1].filter((k) => k >= 0 && k < s.length && sev(s[k]) >= sev(s[i]))
+  return near.sort((a, b) => sev(s[b]) - sev(s[a]) || dur(s[b]) - dur(s[a]))[0] ?? null
+}
+
+/** The shortest stretch under `limit` that has a neighbour to fold into, and that neighbour. */
+function nextFold(s: TripStretch[], limit: number): { from: number; to: number } | null {
+  let pick: { from: number; to: number } | null = null
+  s.forEach((x, i) => {
+    if (dur(x) >= limit || (pick && dur(x) >= dur(s[pick.from]))) return
+    const to = neighbour(s, i)
+    if (to != null) pick = { from: i, to }
+  })
+  return pick
+}
+
+/** The stretches either side of a folded one may now be the same weather: one stretch, with a break in it. */
+function mergeSame(s: TripStretch[], gone: TripStretch) {
+  let k = 0
+  while (k + 1 < s.length) {
+    const [a, b] = [s[k], s[k + 1]]
+    if (a.name === b.name) {
+      const j = joined(a, b, a)
+      j.onAndOff = a.onAndOff || b.onAndOff || sev(gone) < sev(j)
+      j.also = [...a.also, ...b.also.filter((n) => !a.also.includes(n))]
+      s.splice(k, 2, j)
+    } else k++
+  }
+}
+
 /** Joins every stretch shorter than `limit` to a neighbour at least as bad (the worse one, then the longer one). */
 function fold(s: TripStretch[], limit: number) {
-  for (;;) {
-    let from = -1
-    let to = -1
-    for (let i = 0; i < s.length; i++) {
-      if (dur(s[i]) >= limit || (from >= 0 && dur(s[i]) >= dur(s[from]))) continue
-      const near = [i - 1, i + 1].filter((k) => k >= 0 && k < s.length && sev(s[k]) >= sev(s[i]))
-      if (!near.length) continue
-      from = i
-      to = near.reduce((a, b) => (sev(s[b]) > sev(s[a]) || (sev(s[b]) === sev(s[a]) && dur(s[b]) > dur(s[a])) ? b : a))
-    }
-    if (from < 0) return
+  for (let pick = nextFold(s, limit); pick; pick = nextFold(s, limit)) {
+    const { from, to } = pick
     const gone = s[from]
     const kept = joined(s[Math.min(from, to)], s[Math.max(from, to)], s[to])
-    kept.also = [...kept.also]
-    for (const n of [...(sev(gone) > 0 ? [gone.name] : []), ...gone.also]) if (n !== kept.name && !kept.also.includes(n)) kept.also.push(n)
+    const names = [...(sev(gone) > 0 ? [gone.name] : []), ...gone.also].filter((n) => n !== kept.name)
+    kept.also = [...new Set([...kept.also, ...names])]
     s[to] = kept
     s.splice(from, 1)
-    // The stretches either side may now be the same weather: one stretch, with a break in it.
-    for (let k = 0; k + 1 < s.length; ) {
-      if (s[k].name !== s[k + 1].name) {
-        k++
-        continue
-      }
-      const j = joined(s[k], s[k + 1], s[k])
-      j.onAndOff = s[k].onAndOff || s[k + 1].onAndOff || sev(gone) < sev(j)
-      j.also = [...s[k].also, ...s[k + 1].also.filter((n) => !s[k].also.includes(n))]
-      s.splice(k, 2, j)
-    }
+    mergeSame(s, gone)
   }
 }
 
@@ -135,7 +147,7 @@ function list(names: string[]): string {
   if (d.length < 2) return d[0] ?? ''
   // "Snow and possible ice" already has its "and".
   if (d.some((n) => n.includes(' and '))) return d.join(', ')
-  return `${d.slice(0, -1).join(', ')} and ${d[d.length - 1]}`
+  return `${d.slice(0, -1).join(', ')} and ${d.at(-1)}`
 }
 
 /** The drive in one line, from its worst weather: "Snow for the last 1 h 30 min", "Fair all the way". */
@@ -146,11 +158,13 @@ export function headline(s: TripStretch[]): string | null {
   const bad = s.map((_, i) => i).filter((i) => sev(s[i]) === worst)
   const what = list(bad.map((i) => s[i].name))
   const total = bad.reduce((a, i) => a + dur(s[i]), 0)
-  if (bad[bad.length - 1] - bad[0] !== bad.length - 1) return `${what} on and off, about ${storyDuration(total)} in all`
+  const lastBad = bad.at(-1) ?? 0
+  const end = s.at(-1)?.end ?? s[0].end
+  if (lastBad - bad[0] !== bad.length - 1) return `${what} on and off, about ${storyDuration(total)} in all`
   const what2 = bad.some((i) => s[i].onAndOff) ? `${what} on and off` : what
-  if (total >= (s[s.length - 1].end - s[0].start) * 0.95) return `${what2} the whole way`
+  if (total >= (end - s[0].start) * 0.95) return `${what2} the whole way`
   if (bad[0] === 0) return `${what2} for the first ${storyDuration(total)}`
-  if (bad[bad.length - 1] === s.length - 1) return total < 60_000 ? `${what} as you arrive` : `${what2} for the last ${storyDuration(total)}`
+  if (lastBad === s.length - 1) return total < 60_000 ? `${what} as you arrive` : `${what2} for the last ${storyDuration(total)}`
   return `${what2} for ${storyDuration(total)} on the way`
 }
 
@@ -165,7 +179,7 @@ export function story(s: TripStretch[], town: (i: number) => string | null | und
     const t = town(i)
     return (i === 0 ? x.name : lower(x.name)) + (t ? ` to ${t}` : ` until ${clock(x.end)}`)
   })
-  return `${parts.slice(0, -1).join(', ')}, then ${parts[parts.length - 1]}.`
+  return `${parts.slice(0, -1).join(', ')}, then ${parts.at(-1)}.`
 }
 
 // ---- When to leave ----
@@ -185,7 +199,16 @@ export interface DepartureOption {
 
 /** How an alert compares with the weather itself. */
 export function alertSeverity(h: { tier: Hazard['tier'] }): Severity {
-  return h.tier === 'warning' ? 3 : h.tier === 'watch' ? 2 : h.tier === 'advisory' ? 1 : 0
+  switch (h.tier) {
+    case 'warning':
+      return 3
+    case 'watch':
+      return 2
+    case 'advisory':
+      return 1
+    default:
+      return 0
+  }
 }
 
 /**
@@ -231,20 +254,19 @@ export function departureOption(samples: JourneySample[], departure: number, arr
 const rank = (o: DepartureOption): [number, number] => (o.severity === 1 && o.worstMs < 900_000 ? [0, 0] : [o.severity, Math.round(o.worstMs / 900_000)])
 const alike = (a: DepartureOption, b: DepartureOption) => rank(a)[0] === rank(b)[0] && rank(a)[1] === rank(b)[1]
 
+/** Milder first, the earlier among equals. */
+const byRank = (a: DepartureOption, b: DepartureOption) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1] || a.departure - b.departure
+
 /** The mildest option, the earliest among equals (within a quarter of an hour of the worst weather). */
 export function bestDeparture(o: DepartureOption[]): DepartureOption | null {
-  return o.reduce<DepartureOption | null>((best, x) => {
-    if (!best) return x
-    const [a, b] = [rank(x), rank(best)]
-    return a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && x.departure < best.departure))) ? x : best
-  }, null)
+  return [...o].sort(byRank)[0] ?? null
 }
 
 /** What the comparison says about the chosen departure: "Leaving Tue 1 PM avoids the snow". */
 export function departureAdvice(o: DepartureOption[], chosen: number, clock: (ms: number) => string): string | null {
   const best = bestDeparture(o)
+  const mine = [...o].sort((a, b) => Math.abs(a.departure - chosen) - Math.abs(b.departure - chosen))[0]
   if (o.length < 2 || !best) return null
-  const mine = o.reduce((a, b) => (Math.abs(b.departure - chosen) < Math.abs(a.departure - chosen) ? b : a))
   if (alike(best, mine)) {
     if (rank(mine)[0] === 0) return o.every((x) => rank(x)[0] === 0) ? 'Fair at every one of these times' : 'Your departure time looks fair'
     return o.every((x) => alike(x, mine)) ? 'About the same whenever you leave' : 'None of these times is better than yours'

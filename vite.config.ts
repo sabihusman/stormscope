@@ -3,6 +3,14 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
+/** The trip's code: one chunk, loaded only when a trip is planned. */
+const TRIP_FILES = [
+  /\/src\/api\/(routing|hazards|rwis)\.ts$/,
+  /\/src\/lib\/(journey|journeyBundle|roadIce|hazardEngine|polyline|tripStory)\.ts$/,
+  /\/src\/components\/(JourneyPanel|TripDialogs|TripPill)\.tsx$/,
+  /\/src\/map\/(RouteLayer|HazardLayer)\.tsx$/,
+]
+
 export default defineConfig({
   plugins: [
     react(),
@@ -117,7 +125,7 @@ export default defineConfig({
             // The library's scripts only: its stylesheet is imported by main.tsx, and a rule that matched it would make
             // the entry import this chunk (and the browser preload 1 MB of map code) for the sake of a CSS file.
             { name: 'maplibre', test: /node_modules[\\/]maplibre-gl[\\/].*\.m?js$/, priority: 10 },
-            { name: 'journey', test: /[\\/]src[\\/](api[\\/](routing|hazards|rwis)|lib[\\/](journey|journeyBundle|roadIce|hazardEngine|polyline|tripStory)|components[\\/](JourneyPanel|TripDialogs|TripPill)|map[\\/](RouteLayer|HazardLayer))\.tsx?$/, priority: 5 },
+            { name: 'journey', test: (id: string) => TRIP_FILES.some((r) => r.test(id.replaceAll('\\', '/'))), priority: 5 },
           ],
         },
       },

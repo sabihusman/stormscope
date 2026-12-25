@@ -93,7 +93,7 @@ if (r.hits) {
   check('[22:00Z] outlook still valid and shown', r.hits.some((h) => h.tier === 'outlook'))
   const t = await panelText()
   const watch = await page.evaluate(() => ({ watch: !!document.querySelector('.trip-alerts .hazard-hit.tier-watch'), warning: !!document.querySelector('.trip-alerts .hazard-hit.tier-warning'), none: !!document.querySelector('.alerts-none') }))
-  check('[22:00Z] no warning at the times you would pass BUT the watch is listed (no all-clear)', watch.watch && !watch.warning && !watch.none && !/all-clear\b/.test(t.replace(/not an all-clear/g, '')), JSON.stringify(watch))
+  check('[22:00Z] no warning at the times you would pass BUT the watch is listed (no all-clear)', watch.watch && !watch.warning && !watch.none && !/all-clear\b/.test(t.replaceAll('not an all-clear', '')), JSON.stringify(watch))
   await page.screenshot({ path: `${OUT}/greenfield-2200z.png` })
 }
 

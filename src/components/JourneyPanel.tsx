@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { useNow, useWide } from '../hooks/useMisc'
 import { clock, dayClock, timeAgo } from '../lib/time'
 import { U } from '../lib/units'
@@ -25,7 +25,7 @@ const retryAll = () => store.set((x) => ({ refreshNonce: x.refreshNonce + 1 }))
 /** The towns where the weather changes, by route vertex; asked one at a time, and the clock times stand in until they land. */
 const townCache = new Map<string, string | null>()
 function useTowns(points: { idx: number; lng: number; lat: number }[]): Record<number, string> {
-  const [, bump] = useState(0)
+  const [, landed] = useReducer((n: number) => n + 1, 0)
   const key = points.map((p) => `${p.lat.toFixed(3)},${p.lng.toFixed(3)}`).join('|')
   useEffect(() => {
     const ctrl = new AbortController()
@@ -36,7 +36,7 @@ function useTowns(points: { idx: number; lng: number; lat: number }[]): Record<n
         const name = await nearestTown(p, ctrl.signal)
         if (ctrl.signal.aborted) return
         townCache.set(k, name)
-        bump((n) => n + 1)
+        landed()
       }
     })()
     return () => ctrl.abort()
@@ -86,6 +86,7 @@ export function JourneyPanel() {
     )
 
   const from = placeLabel ?? place.name
+  const leaving = j.departure == null ? 'Leaving now' : `Leaving ${dayTime(departure)}`
   /** The town where stretch `i` ends: the destination for the last one. */
   const townOf = (i: number): string | null => {
     if (!w || !route || !j.to) return null
@@ -142,9 +143,9 @@ export function JourneyPanel() {
             </strong>
             <span className="link">Edit</span>
           </button>
-          <button type="button" className="trip-card-row" data-action="compare-times" disabled={!route || !!replay} onClick={() => setDialog('compare')} aria-label={`${j.departure == null ? 'Leaving now' : `Leaving ${dayTime(departure)}`}. Compare departure times`}>
+          <button type="button" className="trip-card-row" data-action="compare-times" disabled={!route || !!replay} onClick={() => setDialog('compare')} aria-label={`${leaving}. Compare departure times`}>
             <span aria-hidden="true">🕒</span>
-            <strong className="leave-line">{j.departure == null ? 'Leaving now' : `Leaving ${dayTime(departure)}`}</strong>
+            <strong className="leave-line">{leaving}</strong>
             {!replay && <span className="link">Compare times</span>}
           </button>
         </div>
@@ -201,15 +202,15 @@ export function JourneyPanel() {
   )
 }
 
-export function Waiting({ text }: { text: string }) {
+export function Waiting({ text }: Readonly<{ text: string }>) {
   return (
-    <p className="trip-box trip-waiting muted" role="status">
+    <output className="trip-box trip-waiting muted">
       <span className="spinner" aria-hidden="true" /> {text}
-    </p>
+    </output>
   )
 }
 
-function RetryLine({ text, onRetry }: { text: string; onRetry: () => void }) {
+function RetryLine({ text, onRetry }: Readonly<{ text: string; onRetry: () => void }>) {
   return (
     <p className="trip-box err-text">
       {text}{' '}
@@ -246,7 +247,7 @@ function RouteOnMap() {
 }
 
 /** The answer: one sentence about the drive, the same drive in order, and when you would arrive. */
-function VerdictCard({ st, route, departure, alertSev, story, failed, updating, units }: { st: TripStretch[]; route: { durationS: number; distanceM: number }; departure: number; alertSev: Severity; story: string | null; failed: boolean; updating: boolean; units: AppUnits }) {
+function VerdictCard({ st, route, departure, alertSev, story, failed, updating, units }: Readonly<{ st: TripStretch[]; route: { durationS: number; distanceM: number }; departure: number; alertSev: Severity; story: string | null; failed: boolean; updating: boolean; units: AppUnits }>) {
   const head = headline(st)
   if (!head) return null
   const tint = Math.max(alertSev, ...st.map((x) => x.condition.severity))
@@ -257,13 +258,14 @@ function VerdictCard({ st, route, departure, alertSev, story, failed, updating, 
       <p className="verdict-arrive muted">
         Arrive {dayTime(departure + route.durationS * 1000)} · {fmtDur(route.durationS)} · {U.distance(route.distanceM, units)}
       </p>
-      {failed ? <RetryLine text="Couldn't update the forecast." onRetry={retryAll} /> : updating ? <p className="muted trip-refreshing" role="status">Updating for the new time…</p> : null}
+      {failed && <RetryLine text="Couldn't update the forecast." onRetry={retryAll} />}
+      {!failed && updating && <output className="muted trip-refreshing">Updating for the new time…</output>}
     </div>
   )
 }
 
 /** The drive as one coloured bar: each part as wide as the time it takes. */
-export function DriveBar({ st }: { st: TripStretch[] }) {
+export function DriveBar({ st }: Readonly<{ st: TripStretch[] }>) {
   return (
     <div className="drive-bar" aria-hidden="true">
       {st.map((x) => (
@@ -273,15 +275,23 @@ export function DriveBar({ st }: { st: TripStretch[] }) {
   )
 }
 
+/** "37 °F to 41 °F", one value when they round to the same, or nothing without readings. */
+function tempRange(temps: number[], units: AppUnits): string {
+  if (!temps.length) return ''
+  const lo = Math.min(...temps)
+  const hi = Math.max(...temps)
+  return Math.round(lo) === Math.round(hi) ? U.temp(temps[0], units) : `${U.temp(lo, units)} to ${U.temp(hi, units)}`
+}
+
 /** The drive as a few stretches of one kind of weather each; a stretch opens to its numbers. */
-function StretchesCard({ st, samples, cond, shift, from, townAtEnd, units }: { st: TripStretch[]; samples: JourneySample[]; cond: (s: JourneySample) => ReturnType<typeof effectiveCondition>; shift: number; from: string; townAtEnd: (i: number) => string | null; units: AppUnits }) {
+function StretchesCard({ st, samples, cond, shift, from, townAtEnd, units }: Readonly<{ st: TripStretch[]; samples: JourneySample[]; cond: (s: JourneySample) => ReturnType<typeof effectiveCondition>; shift: number; from: string; townAtEnd: (i: number) => string | null; units: AppUnits }>) {
   return (
     <div className="trip-box stretches">
       <DriveBar st={st} />
       {st.map((x, i) => {
         const part = samples.slice(x.first, x.last + 1)
         const temps = part.map((s) => s.tempC).filter((t): t is number => t != null)
-        const range = temps.length ? (Math.round(Math.min(...temps)) === Math.round(Math.max(...temps)) ? U.temp(temps[0], units) : `${U.temp(Math.min(...temps), units)} to ${U.temp(Math.max(...temps), units)}`) : ''
+        const range = tempRange(temps, units)
         const gust = Math.max(0, ...part.map((s) => s.gustKmh ?? 0))
         const vis = Math.min(...part.map((s) => s.visibilityM ?? Infinity))
         const a = i === 0 ? from : townAtEnd(i - 1)
@@ -335,19 +345,20 @@ function unchecked(d: HazardReport, road: RoadReport | null): string[] {
   if (road?.failed?.length) out.push(`road sensors in ${road.failed.join(', ')}`)
   return out
 }
-const listAnd = (a: string[]) => (a.length < 2 ? (a[0] ?? '') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`)
+const listAnd = (a: string[]) => (a.length < 2 ? (a[0] ?? '') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`)
 
 /**
  * The official alerts you would drive into, at the times you would pass. Never an all-clear by silence: what could
  * not be checked is said, and a check still running (or one made for other times) reads as checking.
  */
-function AlertsCard({ r, road, weatherAt, units }: { r: ReturnType<typeof store.get>['journey']['hazards']; road: RoadReport | null; weatherAt: number; units: AppUnits }) {
+function AlertsCard({ r, road, weatherAt, units }: Readonly<{ r: ReturnType<typeof store.get>['journey']['hazards']; road: RoadReport | null; weatherAt: number; units: AppUnits }>) {
   const d: HazardReport | null = r.data
   if (!d || (r.state === 'loading' && d.evaluatedAt < weatherAt))
     return r.error && r.state !== 'loading' ? <RetryLine text={`Couldn't check official alerts: ${r.error}. This is not an all-clear.`} onRetry={retryAll} /> : <Waiting text="Checking official alerts…" />
   const alerts = groupHits(d.hits.filter((h) => h.hazard.tier !== 'outlook'))
   const outlooks = groupHits(d.hits.filter((h) => h.hazard.tier === 'outlook'))
   const missing = unchecked(d, road)
+  const inUS = d.sources.warnings.state !== 'not-applicable'
   return (
     <div className="trip-box hazards trip-alerts">
       {alerts.length > 0 && (
@@ -357,14 +368,12 @@ function AlertsCard({ r, road, weatherAt, units }: { r: ReturnType<typeof store.
           ))}
         </ul>
       )}
-      {alerts.length === 0 &&
-        (d.sources.warnings.state === 'not-applicable' ? (
-          <p className="muted alerts-none">Official alerts are only checked inside the US.</p>
-        ) : missing.length === 0 ? (
-          <p className="alerts-none ok">
-            <span aria-hidden="true">✓</span> No official alerts at the times you'd pass
-          </p>
-        ) : null)}
+      {alerts.length === 0 && !inUS && <p className="muted alerts-none">Official alerts are only checked inside the US.</p>}
+      {alerts.length === 0 && inUS && missing.length === 0 && (
+        <p className="alerts-none ok">
+          <span aria-hidden="true">✓</span> No official alerts at the times you'd pass
+        </p>
+      )}
       {missing.length > 0 && (
         <p className="alerts-missing">
           <span aria-hidden="true">⚠</span> Couldn't check {listAnd(missing)}. This is not an all-clear.{' '}
@@ -385,7 +394,7 @@ function AlertsCard({ r, road, weatherAt, units }: { r: ReturnType<typeof store.
 }
 
 /** The technical notes, out of the way: every stop, each source and when it answered, and the road sensors. */
-function Checked({ j, cond, shift, roadByIdx, units, replay }: { j: ReturnType<typeof store.get>['journey']; cond: (s: JourneySample) => ReturnType<typeof effectiveCondition>; shift: number; roadByIdx: Map<number, RoadSample>; units: AppUnits; replay: boolean }) {
+function Checked({ j, cond, shift, roadByIdx, units, replay }: Readonly<{ j: ReturnType<typeof store.get>['journey']; cond: (s: JourneySample) => ReturnType<typeof effectiveCondition>; shift: number; roadByIdx: Map<number, RoadSample>; units: AppUnits; replay: boolean }>) {
   const now = useNow()
   const w = j.weather.data!
   const route = j.routes.data?.routes[j.selected]

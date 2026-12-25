@@ -95,7 +95,7 @@ check('Budget: one request, ≤ 120 locations', detail.calls <= 120, `${detail.c
 const text = await tripText(page)
 check(
   'The answer comes first: one sentence about the drive, then the arrival; the drive is a few stretches',
-  (await page.locator('.verdict-head').innerText().catch(() => '')).length > 0 && /^Arrive /.test(await page.locator('.verdict-arrive').innerText().catch(() => '')) && (await page.locator('.stretch').count()) >= 1,
+  (await page.locator('.verdict-head').innerText().catch(() => '')).length > 0 && (await page.locator('.verdict-arrive').innerText().catch(() => '')).startsWith('Arrive ') && (await page.locator('.stretch').count()) >= 1,
   `${await page.locator('.verdict-head').innerText().catch(() => 'no answer')} | ${await page.locator('.verdict-arrive').innerText().catch(() => 'no arrival')}`,
 )
 check('Official alerts have their own card, and the status of each source is in "How this was checked" (no false all-clear)', (await page.locator('.trip-alerts').count()) === 1 && /NWS warnings \/ advisories:/.test(text) && /SPC watches:/.test(text))

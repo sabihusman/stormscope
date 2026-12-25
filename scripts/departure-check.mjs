@@ -59,16 +59,24 @@ const trip = await page.evaluate(() => {
 const clockOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const dayTime = (ms) => `${new Date(ms).toLocaleDateString([], { weekday: 'short' })} ${clockOf(ms)}`
 check('The departure is "now" at planning time: the trip reads "Leaving now" and the first stop\'s ETA is 21:11 (±2 min), not the 21:00 the app was opened at', trip.leave === 'Leaving now' && trip.departure === null && trip.firstEta != null && Math.abs(trip.firstEta - nowMs) < 2 * 60_000, `"${trip.leave}"; first ETA ${trip.firstEta ? new Date(trip.firstEta).toTimeString().slice(0, 5) : 'none'} vs now ${new Date(nowMs).toTimeString().slice(0, 5)}`)
-check('The answer comes first: one sentence about the drive, then the arrival (now + the route duration, within 2 min)', trip.head.length > 0 && !!trip.durationS && trip.lastEta != null && Math.abs(trip.lastEta - (nowMs + trip.durationS * 1000)) < 2 * 60_000 && /^Arrive /.test(trip.arrive), `"${trip.head}"; last ETA ${trip.lastEta ? new Date(trip.lastEta).toTimeString().slice(0, 5) : 'none'}; "${trip.arrive.slice(0, 40)}"`)
+check('The answer comes first: one sentence about the drive, then the arrival (now + the route duration, within 2 min)', trip.head.length > 0 && !!trip.durationS && trip.lastEta != null && Math.abs(trip.lastEta - (nowMs + trip.durationS * 1000)) < 2 * 60_000 && trip.arrive.startsWith('Arrive '), `"${trip.head}"; last ETA ${trip.lastEta ? new Date(trip.lastEta).toTimeString().slice(0, 5) : 'none'}; "${trip.arrive.slice(0, 40)}"`)
 // When to leave: the same drive at other times; the chosen one is marked.
 await page.locator('[data-action="compare-times"]').tap()
 await until(() => document.querySelectorAll('.compare-option').length > 0 || !!document.querySelector('.trip-dialog .err-text'), 40000)
-const cmp = await page.evaluate(() => ({ advice: document.querySelector('.compare-advice')?.textContent ?? '', options: [...document.querySelectorAll('.compare-option')].map((b) => ({ text: b.innerText.replace(/\n/g, ' | '), on: b.getAttribute('aria-pressed'), bar: b.querySelectorAll('.drive-bar span').length })), err: document.querySelector('.trip-dialog .err-text')?.textContent ?? '' }))
-check('"Compare times" lists the drive at other departure times (Now first and marked as chosen, each with its arrival, a bar and a sentence), with one line of advice', cmp.options.length >= 3 && /^Now · Chosen \| Arrive /.test(cmp.options[0].text) && cmp.options[0].on === 'true' && cmp.options.slice(1).every((o) => o.on === 'false' && o.bar >= 1 && /Arrive /.test(o.text)) && cmp.advice.length > 0, `${cmp.options.length} options; "${cmp.advice}"; first "${cmp.options[0]?.text}"${cmp.err ? '; ' + cmp.err : ''}`)
+const cmp = await page.evaluate(() => ({ advice: document.querySelector('.compare-advice')?.textContent ?? '', options: [...document.querySelectorAll('.compare-option')].map((b) => ({ text: b.innerText.replaceAll('\n', ' | '), on: b.getAttribute('aria-pressed'), bar: b.querySelectorAll('.drive-bar span').length })), err: document.querySelector('.trip-dialog .err-text')?.textContent ?? '' }))
+check('"Compare times" lists the drive at other departure times (Now first and marked as chosen, each with its arrival, a bar and a sentence), with one line of advice', cmp.options.length >= 3 && cmp.options[0].text.startsWith('Now · Chosen | Arrive ') && cmp.options[0].on === 'true' && cmp.options.slice(1).every((o) => o.on === 'false' && o.bar >= 1 && /Arrive /.test(o.text)) && cmp.advice.length > 0, `${cmp.options.length} options; "${cmp.advice}"; first "${cmp.options[0]?.text}"${cmp.err ? '; ' + cmp.err : ''}`)
 // Cancel changes nothing.
 await page.locator('.trip-dialog').getByRole('button', { name: 'Cancel' }).tap()
 await page.waitForTimeout(200)
 check('Cancel closes the dialog and leaves the trip as it was', (await page.locator('.trip-dialog').count()) === 0 && (await page.evaluate(() => window.__store.get().journey.departure)) === null && (await page.locator('.leave-line').innerText()) === 'Leaving now')
+// Escape is Cancel too: the dialog closes, the app stays on Trip, and the keyboard is back on the button that opened it.
+await page.locator('[data-action="compare-times"]').tap()
+await page.waitForTimeout(200)
+const inside = await page.evaluate(() => !!document.activeElement?.closest('.trip-dialog'))
+await page.keyboard.press('Escape')
+await page.waitForTimeout(200)
+const esc = await page.evaluate(() => ({ dialogs: document.querySelectorAll('.trip-dialog').length, screen: window.__store.get().screen, departure: window.__store.get().journey.departure, focus: document.activeElement?.getAttribute('data-action') ?? '' }))
+check('Escape closes the dialog like Cancel: focus was inside it, the trip and the Trip screen stay, and focus returns to "Compare times"', inside && esc.dialogs === 0 && esc.screen === 'trip' && esc.departure === null && esc.focus === 'compare-times', JSON.stringify({ inside, ...esc }))
 // Pick another time (an hour on): nothing of the old time's weather or alerts is shown as the answer while the new
 // forecast loads; once it lands, the trip states its departure and the timeline runs departure → arrival.
 await page.locator('[data-action="compare-times"]').tap()
@@ -105,7 +113,7 @@ await page.evaluate(() => window.__store.set({ selection: null }))
 const stretch = page.locator('.stretch').first()
 await stretch.locator('summary').tap()
 const facts = await stretch.locator('.stretch-facts').innerText().catch(() => '')
-check('The drive is a few stretches (four or fewer here), and a stretch opens to its temperature, strongest gust, lowest visibility and where it is', (await page.locator('.stretch').count()) <= 4 && /Temperature/.test(facts) && /Strongest gust/.test(facts) && /Lowest visibility/.test(facts) && /into the trip/.test(facts), facts.replace(/\n/g, ' | ').slice(0, 140))
+check('The drive is a few stretches (four or fewer here), and a stretch opens to its temperature, strongest gust, lowest visibility and where it is', (await page.locator('.stretch').count()) <= 4 && /Temperature/.test(facts) && /Strongest gust/.test(facts) && /Lowest visibility/.test(facts) && /into the trip/.test(facts), facts.replaceAll('\n', ' | ').slice(0, 140))
 // Back to now, from the dialog's first option.
 await page.locator('[data-action="compare-times"]').tap()
 await until(() => document.querySelectorAll('.compare-option').length > 0, 40000)

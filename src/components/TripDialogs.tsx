@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { RouteResult } from '../api/routing'
 import { fetchDepartureSamples } from '../lib/journey'
@@ -10,12 +10,37 @@ import { DriveBar, Waiting, dayTime } from './JourneyPanel'
 import { PlaceSearch } from './PlaceSearch'
 import { TripShortcuts } from './TripShortcuts'
 
-/** A dialog over the Trip screen. "Cancel" (not "Close", which is the place picker's) leaves the trip as it was. */
-function Dialog({ title, onClose, extra, children }: { title: string; onClose: () => void; extra?: React.ReactNode; children: React.ReactNode }) {
-  const id = `trip-dialog-${title.replace(/\W+/g, '-').toLowerCase()}`
-  // Over the whole app (the Trip screen is its own layer, under the navigation).
+/**
+ * A modal dialog over the whole app. "Cancel" (not "Close", which is the place picker's), Escape or a tap outside the
+ * card leaves the trip as it was. The browser's own modal keeps the keyboard inside it and gives focus back after.
+ */
+function Dialog({ title, onClose, extra, children }: Readonly<{ title: string; onClose: () => void; extra?: React.ReactNode; children: React.ReactNode }>) {
+  const id = `trip-dialog-${title.replaceAll(/\W+/g, '-').toLowerCase()}`
+  const ref = useRef<HTMLDialogElement>(null)
+  const closeRef = useRef(onClose)
+  useLayoutEffect(() => {
+    closeRef.current = onClose
+  }, [onClose])
+  useLayoutEffect(() => {
+    const d = ref.current
+    if (!d) return
+    d.showModal()
+    // Escape closes the dialog itself; the app's own Escape (which leaves the Trip column on a desktop) must not hear it.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && e.stopPropagation()
+    const onClosed = () => closeRef.current()
+    const onTap = (e: MouseEvent) => e.target === d && closeRef.current()
+    d.addEventListener('keydown', onKey)
+    d.addEventListener('close', onClosed)
+    d.addEventListener('click', onTap)
+    return () => {
+      d.removeEventListener('keydown', onKey)
+      d.removeEventListener('close', onClosed)
+      d.removeEventListener('click', onTap)
+      d.close()
+    }
+  }, [])
   return createPortal(
-    <div className="overlay-center trip-dialog" role="dialog" aria-modal="true" aria-labelledby={id} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <dialog ref={ref} className="overlay-center trip-dialog" aria-labelledby={id}>
       <div className="card picker-card">
         <div className="picker-head">
           <button className="btn small" onClick={onClose}>
@@ -26,13 +51,13 @@ function Dialog({ title, onClose, extra, children }: { title: string; onClose: (
         </div>
         {children}
       </div>
-    </div>,
+    </dialog>,
     document.querySelector('.app') ?? document.body,
   )
 }
 
 /** Edits where the trip goes. Nothing changes until a place is chosen, so it can always be cancelled. */
-export function EditTripDialog({ onClose }: { onClose: () => void }) {
+export function EditTripDialog({ onClose }: Readonly<{ onClose: () => void }>) {
   const place = useApp((s) => s.place)
   const label = useApp((s) => s.placeLabel)
   const to = useApp((s) => s.journey.to)
@@ -94,7 +119,7 @@ function toLocalInput(ms: number): string {
 }
 
 /** The same drive at other departure times: which is mildest, and what the chosen one is like next to them. */
-export function CompareDialog({ route, onClose }: { route: RouteResult; onClose: () => void }) {
+export function CompareDialog({ route, onClose }: Readonly<{ route: RouteResult; onClose: () => void }>) {
   const chosen = useApp((s) => s.journey.departure)
   const hazards = useApp((s) => s.journey.hazards.data)
   const [state, setState] = useState<{ options: DepartureOption[] | null; error: string | null }>({ options: null, error: null })
@@ -107,7 +132,7 @@ export function CompareDialog({ route, onClose }: { route: RouteResult; onClose:
 
   useEffect(() => {
     const mine = chosen ?? opened
-    if (kept && kept.key === key && Date.now() - kept.at < 600_000 && kept.hadAlerts === !!hazards && kept.options.some((o) => Math.abs(o.departure - mine) < 600_000)) {
+    if (kept?.key === key && Date.now() - kept.at < 600_000 && kept.hadAlerts === !!hazards && kept.options.some((o) => Math.abs(o.departure - mine) < 600_000)) {
       setState({ options: kept.options, error: null })
       return
     }
@@ -141,9 +166,9 @@ export function CompareDialog({ route, onClose }: { route: RouteResult; onClose:
             Retry
           </button>
         </p>
-      ) : !options ? (
-        <Waiting text="Comparing departure times…" />
-      ) : (
+      ) : null}
+      {!error && !options && <Waiting text="Comparing departure times…" />}
+      {!error && options && (
         <>
           {advice && <h3 className="compare-advice">{advice}</h3>}
           <ul className="compare-list">
