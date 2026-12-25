@@ -216,6 +216,14 @@ struct MapScreen: View {
             if map.overlay == .nowcast { windChip }
             if map.overlay != .none { forecastStatus }
             if map.selection != nil { SelectionChip() }
+            // The key for what is drawn, while the timeline (which carries the scale) is folded away.
+            if hSize != .regular, !map.barExpanded {
+                HStack {
+                    MapLegendChip { layersOpen = true }
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+            }
             if map.animates {
                 PlaybackControl(alwaysExpanded: hSize == .regular)
             }

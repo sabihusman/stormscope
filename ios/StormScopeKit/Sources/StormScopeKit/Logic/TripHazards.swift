@@ -22,6 +22,8 @@ public struct Hazard: Sendable, Hashable, Identifiable {
     public var source: String
     public var url: URL?
     public var tags: [String] = []
+    /// Zones of its area that could not be loaded (or were past the cap): its area on the map is incomplete.
+    public var zonesMissing = 0
 }
 
 public struct HazardHit: Sendable, Hashable {
@@ -54,6 +56,8 @@ public struct HazardReport: Sendable, Hashable {
     public var nearby: [HazardNearby]
     /// Products that could not be placed (no geometry): not checked.
     public var unresolved: [Hazard]
+    /// Alerts whose area is only partly known and that did not count: the missing part may be on the route.
+    public var incomplete: [Hazard] = []
     public var warnings: SourceStatus
     public var watches: SourceStatus
     public var outlooks: SourceStatus
@@ -277,22 +281,26 @@ public enum HazardSources {
     public static func resolveZones(_ h: Hazard, max: Int = 80, http: HTTP = .shared) async -> Hazard {
         guard h.geometry == nil, !h.zones.isEmpty else { return h }
         // Zones load side by side. A failed lookup is not remembered, so the next check tries it again.
-        let polys = await withTaskGroup(of: Polygons.self) { group in
+        // nil = the lookup failed (twice); an empty list = NWS has no shape for the zone.
+        let parts = await withTaskGroup(of: Polygons?.self) { group in
             for z in h.zones.prefix(max) {
                 group.addTask {
                     if let cached = await zoneCache.get(z) { return cached ?? [] }
                     let url = URL(string: "https://api.weather.gov/zones/\(z)")!
                     var got = try? await http.json(ZoneResponse.self, from: url, timeout: 15)
                     if got == nil { got = try? await http.json(ZoneResponse.self, from: url, timeout: 15) }
-                    guard let r = got else { return [] }
+                    guard let r = got else { return nil }
                     await zoneCache.set(z, r.geometry?.polygons)
                     return r.geometry?.polygons ?? []
                 }
             }
-            return await group.reduce(into: Polygons()) { $0 += $1 }
+            return await group.reduce(into: [Polygons?]()) { $0.append($1) }
         }
         var out = h
+        let polys = parts.compactMap { $0 }.flatMap { $0 }
         if !polys.isEmpty { out.geometry = polys }
+        // A zone that failed, or one past the cap, leaves a hole: the alert may cover the route there.
+        out.zonesMissing = parts.filter { $0 == nil }.count + Swift.max(0, h.zones.count - max)
         return out
     }
 
@@ -475,7 +483,11 @@ public enum HazardSources {
             outStatus = .ok(count: list.count, fetchedAt: now, note: nil)
         case .failure(let e): outStatus = .unavailable(describeError(e))
         }
-        return HazardEngine.evaluate(samples, hazards, warnings: warnStatus, watches: watchStatus, outlooks: outStatus)
+        var report = HazardEngine.evaluate(samples, hazards, warnings: warnStatus, watches: watchStatus, outlooks: outStatus)
+        // An alert with part of its area missing that did not count has not been fully checked.
+        let hit = Set(report.hits.map(\.hazard.id))
+        report.incomplete = hazards.filter { $0.zonesMissing > 0 && $0.geometry != nil && !hit.contains($0.id) }
+        return report
     }
 }
 

@@ -116,20 +116,50 @@ public enum TripStory {
         return out
     }
 
-    /// The drive in one line, from its worst weather: "Snow for the last 1 h 30 min", "Fair all the way".
+    /// The drive in one line, from its worst weather: "Snow for the last 1 h 30 min", "Fair all the way", "Ice for the
+    /// first 1 h 30 min, very heavy rain for the last 1 h 35 min". Stretches of the worst weather that touch are one
+    /// run, and the kinds of ice are one thing here ("Ice"): the list below still tells them apart.
     public static func headline(_ s: [TripStretch]) -> String? {
         guard let worst = s.map(\.severity).max(), let begin = s.first?.start, let end = s.last?.end else { return nil }
         if worst == .clear { return "Fair all the way" }
         let bad = s.indices.filter { s[$0].severity == worst }
-        let what = list(bad.map { s[$0].name })
-        let total = bad.reduce(0) { $0 + s[$1].duration }
-        guard bad.last! - bad.first! == bad.count - 1 else { return "\(what) on and off, about \(duration(total)) in all" }
-        let broken = bad.contains { s[$0].onAndOff }
-        let what2 = broken ? "\(what) on and off" : what
-        if total >= end.timeIntervalSince(begin) * 0.95 { return "\(what2) the whole way" }
-        if bad.first == 0 { return "\(what2) for the first \(duration(total))" }
-        if bad.last == s.count - 1 { return total < 60 ? "\(what) as you arrive" : "\(what2) for the last \(duration(total))" }
-        return "\(what2) for \(duration(total)) on the way"
+        var runs: [[Int]] = []
+        for i in bad {
+            if let l = runs.last?.last, l == i - 1 { runs[runs.count - 1].append(i) } else { runs.append([i]) }
+        }
+        let name = { (r: [Int]) in family(r.map { s[$0].name }) }
+        let length = { (r: [Int]) in r.reduce(0) { $0 + s[$1].duration } }
+        let total = length(bad)
+        /// One run with where it falls: "Snow for the last 1 h 30 min".
+        let phrase = { (r: [Int]) -> String in
+            let what = name(r)
+            let t = length(r)
+            let what2 = r.count == 1 && s[r[0]].onAndOff ? "\(what) on and off" : what
+            if t >= end.timeIntervalSince(begin) * 0.95 { return "\(what2) the whole way" }
+            if r.first == 0 { return "\(what2) for the first \(duration(t))" }
+            if r.last == s.count - 1 { return t < 60 ? "\(what) as you arrive" : "\(what2) for the last \(duration(t))" }
+            return "\(what2) for \(duration(t)) on the way"
+        }
+        if runs.count == 1 { return phrase(runs[0]) }
+        let names = runs.map(name)
+        if Set(names).count == 1 { return "\(names[0]) on and off, about \(duration(total)) in all" }
+        // Ice in one place and snow with possible ice in another is still ice coming and going.
+        if runs.allSatisfy({ r in r.allSatisfy { iceNames.contains(s[$0].name) } }) { return "Ice on and off, about \(duration(total)) in all" }
+        if runs.count == 2 {
+            let second = phrase(runs[1])
+            return "\(phrase(runs[0])), \(second.prefix(1).lowercased() + second.dropFirst())"
+        }
+        return "\(list(names, most: 2)) in \(runs.count) stretches, about \(duration(total)) in all"
+    }
+
+    static let iceNames: Set<String> = ["Possible ice", "Icy road", "Snow and possible ice"]
+
+    /// One name for stretches that touch: their own when they share it, "Ice" for any mix of the kinds of ice, else a list.
+    static func family(_ names: [String]) -> String {
+        let d = names.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        if d.count == 1 { return d[0] }
+        if d.allSatisfy(iceNames.contains) { return "Ice" }
+        return list(d, most: 2)
     }
 
     /// The same drive in order: "Fair to Iowa City, rain to Davenport, then snow to Chicago." Only for 2 to 4 stretches;
@@ -144,10 +174,11 @@ public enum TripStory {
         return parts.dropLast().joined(separator: ", ") + ", then " + parts.last! + "."
     }
 
-    /// "Rain", "Rain and strong gusts", "Rain, fog and strong gusts".
-    static func list(_ names: [String]) -> String {
+    /// "Rain", "Rain and strong gusts", "Rain, fog and strong gusts"; with `most`, "Rain, fog and more".
+    static func list(_ names: [String], most: Int = .max) -> String {
         var d: [String] = []
         for n in names where !d.contains(n) { d.append(n) }
+        if d.count > most { d = Array(d.prefix(most)) + ["more"] }
         d = d.enumerated().map { $0.offset == 0 ? $0.element : $0.element.prefix(1).lowercased() + $0.element.dropFirst() }
         guard d.count > 1 else { return d.first ?? "" }
         // "Snow and possible ice" already has its "and".
@@ -281,14 +312,123 @@ extension Hazard {
     }
 }
 
+/// Alerts of one kind on the route (each NWS office issues its own for the same storm), with the part of the drive
+/// they cover between them.
+public struct AlertGroup: Sendable, Hashable, Identifiable {
+    public var id: String { name }
+    public var name: String
+    public var tier: Hazard.Tier
+    public var hits: [HazardHit]
+    /// The samples inside any of them, in order.
+    public var samples: [Int]
+    public var firstEta: Date
+    public var lastEta: Date
+    public var firstDistM: Double
+    public var lastDistM: Double
+
+    init(name: String, hits: [HazardHit]) {
+        self.name = name
+        self.hits = hits.sorted { $0.firstEta < $1.firstEta }
+        tier = hits[0].hazard.tier
+        samples = Set(hits.flatMap(\.samples)).sorted()
+        firstEta = hits.map(\.firstEta).min()!
+        lastEta = hits.map(\.lastEta).max()!
+        firstDistM = hits.map(\.firstDistM).min()!
+        lastDistM = hits.map(\.lastDistM).max()!
+    }
+
+    /// Whether any of it falls on a stretch of the drive.
+    public func covers(_ s: TripStretch) -> Bool { samples.contains { $0 >= s.first && $0 <= s.last } }
+}
+
+/// The storm outlooks along a drive as one line. SPC's areas are nested (inside "slight" you are also inside
+/// "marginal" and "thunderstorms possible"), so only the highest of each kind is said.
+public struct OutlookSummary: Sendable, Hashable {
+    /// "Storm outlook: slight risk (2 of 5)", "Storm outlook: thunderstorms possible".
+    public var title: String
+    /// "Tornado chance up to 5%", when SPC gives one.
+    public var detail: String?
+    /// SPC's risk level, 1 (marginal) to 5 (high); 0 when the route is only inside "thunderstorms possible".
+    public var level: Int
+    /// Where the highest level applies.
+    public var top: AlertGroup
+    /// Every outlook on the route, one group per kind and level.
+    public var all: [AlertGroup]
+}
+
 extension HazardReport {
     /// Warnings, watches and advisories; an outlook is a forecast, not an alert.
     public var alertHits: [HazardHit] { hits.filter { $0.hazard.tier != .outlook } }
+
+    /// The alerts on the route, one group per kind, worst first.
+    public var alertGroups: [AlertGroup] { Self.groups(alertHits) }
+
+    static func groups(_ hits: [HazardHit]) -> [AlertGroup] {
+        var order: [String] = []
+        var by: [String: [HazardHit]] = [:]
+        for h in hits {
+            let n = h.hazard.plainName
+            if by[n] == nil { order.append(n) }
+            by[n, default: []].append(h)
+        }
+        return order.map { AlertGroup(name: $0, hits: by[$0]!) }
+    }
+
+    /// The storm outlooks on the route as one line, or nil when there are none.
+    public var outlookSummary: OutlookSummary? {
+        let out = hits.filter { $0.hazard.tier == .outlook }
+        guard !out.isEmpty else { return nil }
+        let levels = ["Marginal risk", "Slight risk", "Enhanced risk", "Moderate risk", "High risk"]
+        var level = -1
+        var thunder = false
+        var tornado = 0
+        var severe = 0
+        var strong: [String] = []
+        var topHits: [HazardHit] = []
+        for h in out {
+            guard let m = h.hazard.event.wholeMatch(of: /SPC Day \d (.+)/) else { continue }
+            let what = String(m.1)
+            if let i = levels.firstIndex(of: what) {
+                if i > level { level = i; topHits = [h] } else if i == level { topHits.append(h) }
+            } else if what == "general thunderstorms" {
+                thunder = true
+            } else if what == "tornado significant (hatched)" {
+                strong.append("strong tornadoes possible")
+            } else if what == "severe significant (hatched)" {
+                strong.append("very severe storms possible")
+            } else if let t = what.wholeMatch(of: /tornado (\d+) %/) {
+                tornado = max(tornado, Int(t.1) ?? 0)
+            } else if let t = what.wholeMatch(of: /severe (\d+) %/) {
+                severe = max(severe, Int(t.1) ?? 0)
+            }
+        }
+        let title: String
+        if level >= 0 {
+            title = "Storm outlook: \(levels[level].dropLast(5).lowercased()) risk (\(level + 1) of 5)"
+        } else if thunder {
+            title = "Storm outlook: thunderstorms possible"
+        } else {
+            title = "Storm outlook"
+        }
+        var parts: [String] = []
+        if tornado > 0 { parts.append("tornado chance up to \(tornado)%") }
+        if severe > 0 { parts.append("severe storm chance up to \(severe)%") }
+        for x in strong where !parts.contains(x) { parts.append(x) }
+        let detail = parts.joined(separator: ", ")
+        return OutlookSummary(title: title, detail: detail.isEmpty ? nil : detail.prefix(1).uppercased() + detail.dropFirst(), level: level + 1,
+                              top: AlertGroup(name: title, hits: topHits.isEmpty ? out : topHits), all: Self.groups(out))
+    }
 
     /// The same alerts checked against other times on the same route, without fetching them again.
     public func reevaluated(_ samples: [JourneySample]) -> HazardReport {
         var r = HazardEngine.evaluate(samples, hits.map(\.hazard) + nearby.map(\.hazard) + unresolved, warnings: warnings, watches: watches, outlooks: outlooks)
         r.evaluatedAt = evaluatedAt
+        // What could not be fully checked still could not, at any departure.
+        let hit = Set(r.hits.map(\.hazard.id))
+        var seen = Set<String>()
+        r.incomplete = (incomplete + hits.map(\.hazard) + nearby.map(\.hazard)).filter {
+            $0.zonesMissing > 0 && $0.geometry != nil && !hit.contains($0.id) && seen.insert($0.id).inserted
+        }
         return r
     }
 }

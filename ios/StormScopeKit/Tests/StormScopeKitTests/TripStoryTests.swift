@@ -142,4 +142,81 @@ import Testing
         #expect(name("SPC Day 3 severe significant (hatched)") == "Very severe storms possible")
         #expect(name("Winter Storm Warning", .warning) == "Winter Storm Warning")
     }
+
+    static let heavyRain = Condition(code: "heavy-rain", label: "Very heavy rain", severity: .severe)
+    static let icy = Condition(code: "ice", label: "Icy — RWIS confirmed (S1, pavement 28 °F)", severity: .severe)
+
+    /// Des Moines to Chicago, Dec 23 2026: the headline read "Possible ice, icy road and very heavy rain on and off,
+    /// about 2 h 15 min in all" for ice at the start and rain at the end.
+    @Test func headlineSaysWhereEachHazardFalls() {
+        let s = Self.stretches([(Self.ice, 6), (Self.icy, 12), (Self.fair, 22), (Self.heavyRain, 20)])
+        #expect(s.map(\.name) == ["Possible ice", "Icy road", "Fair", "Very heavy rain"])
+        #expect(TripStory.headline(s) == "Ice for the first 1 h 30 min, very heavy rain for the last 1 h 35 min")
+        // The same weather coming and going is still "on and off".
+        let gusts = Self.stretches([(Self.gusty, 6), (Self.fair, 12), (Self.gusty, 6), (Self.fair, 12)])
+        #expect(TripStory.headline(gusts) == "Strong gusts on and off, about 1 h in all")
+        // Two kinds of ice in two places are one hazard coming and going.
+        let snowIce = JourneySample(idx: 0, lngLat: LngLat(lng: 0, lat: 0), offsetS: 0, eta: Self.t, distM: 0, snowCm: 1, minutely: false, isDay: true, condition: Self.ice)
+        #expect(TripStory.name(Self.ice, snowIce) == "Snow and possible ice")
+        let d = Self.drive([(Self.ice, 12), (Self.fair, 12), (Self.ice, 6), (Self.fair, 12)]).enumerated().map { k, x -> JourneySample in
+            var y = x
+            if k >= 24 && k < 30 { y.snowCm = 1 }
+            return y
+        }
+        let ices = TripStory.stretches(d, conditions: d.map(\.condition))
+        #expect(ices.map(\.name) == ["Possible ice", "Fair", "Snow and possible ice", "Fair"])
+        #expect(TripStory.headline(ices) == "Ice on and off, about 1 h 30 min in all")
+        // Three different hazards in three places: named (two at most) and counted, not "on and off".
+        let three = Self.stretches([(Self.ice, 6), (Self.fair, 8), (Self.heavyRain, 6), (Self.fair, 8), (Self.snowHeavy, 6), (Self.fair, 8)])
+        #expect(TripStory.headline(three) == "Possible ice, very heavy rain and more in 3 stretches, about 1 h 30 min in all")
+    }
+
+    static let snowHeavy = Condition(code: "heavy-snow", label: "Heavy snow", severity: .severe)
+
+    static func outlook(_ id: String, _ event: String, _ samples: [Int]) -> HazardHit {
+        let h = Hazard(id: id, tier: .outlook, event: event, severity: "", validFrom: t, validTo: t.addingTimeInterval(86400), source: "SPC")
+        return HazardHit(hazard: h, samples: samples, firstEta: t.addingTimeInterval(Double(samples.first!) * 300), lastEta: t.addingTimeInterval(Double(samples.last!) * 300),
+                         firstDistM: Double(samples.first!) * 8000, lastDistM: Double(samples.last!) * 8000)
+    }
+
+    /// SPC's areas are nested: five rows ("Thunderstorms possible", marginal, 2 %, slight, 5 %) are one line.
+    @Test func outlooksAreOneLine() {
+        let hits = [Self.outlook("a", "SPC Day 1 general thunderstorms", Array(10...40)), Self.outlook("b", "SPC Day 1 Marginal risk", Array(30...36)),
+                    Self.outlook("c", "SPC Day 1 tornado 2 %", Array(30...38)), Self.outlook("d", "SPC Day 1 Slight risk", Array(37...50)),
+                    Self.outlook("e", "SPC Day 1 tornado 5 %", Array(38...50))]
+        let warning = HazardHit(hazard: Hazard(id: "w", tier: .warning, event: "Blizzard Warning", severity: "", validFrom: Self.t, validTo: Self.t, source: "NWS"),
+                                samples: [0, 1, 2], firstEta: Self.t, lastEta: Self.t.addingTimeInterval(600), firstDistM: 0, lastDistM: 16000)
+        let r = HazardReport(hits: [warning] + hits, nearby: [], unresolved: [], warnings: .ok(count: 1, fetchedAt: Self.t, note: nil),
+                             watches: .ok(count: 0, fetchedAt: Self.t, note: nil), outlooks: .ok(count: 5, fetchedAt: Self.t, note: nil), evaluatedAt: Self.t)
+        let o = r.outlookSummary
+        #expect(o?.title == "Storm outlook: slight risk (2 of 5)")
+        #expect(o?.detail == "Tornado chance up to 5%" && o?.level == 2)
+        // The line says where the highest level applies, not where the outermost area begins.
+        #expect(o?.top.samples.first == 37 && o?.top.samples.last == 50)
+        #expect(o?.all.count == 5)
+        #expect(r.alertGroups.map(\.name) == ["Blizzard Warning"])
+        let only = HazardReport(hits: [hits[0]], nearby: [], unresolved: [], warnings: r.warnings, watches: r.watches, outlooks: r.outlooks, evaluatedAt: Self.t)
+        #expect(only.outlookSummary?.title == "Storm outlook: thunderstorms possible" && only.outlookSummary?.detail == nil && only.outlookSummary?.level == 0)
+        // An alert marks the stretches it falls on.
+        let s = Self.stretches([(Self.ice, 6), (Self.fair, 48)])
+        #expect(r.alertGroups[0].covers(s[0]) && !r.alertGroups[0].covers(s[1]))
+    }
+
+    @Test func roadsOfAPartOfTheRoute() {
+        let coords = (0...100).map { [-94 + Double($0) * 0.01, 41.6] }
+        let cum = (0...100).map { Double($0) * 800 }
+        let r = RouteResult(engine: .valhalla, coords: coords, cumM: cum, offsetS: cum.map { $0 / 30 }, distanceM: 80_000, durationS: 2700, summary: "",
+                            roads: [RoadSpan(name: "Grand Avenue", first: 0, last: 2), RoadSpan(name: "I-235", first: 2, last: 20), RoadSpan(name: "I-80", first: 20, last: 90),
+                                    RoadSpan(name: "I-88", first: 90, last: 100)])
+        #expect(r.roads(from: 0, to: 100) == "I-80")
+        #expect(r.roads(from: 0, to: 30) == "I-235, I-80")
+        #expect(r.roads(from: 70, to: 100) == "I-80, I-88")
+        #expect(r.roads(from: 40, to: 40) == nil)
+        #expect(RouteResult(engine: .osrm, coords: coords, cumM: cum, offsetS: cum, distanceM: 1, durationS: 1, summary: "").roads(from: 0, to: 100) == nil)
+        #expect(RouteResult.roadName(["I 80 East", "US 6"]) == "I-80")
+        #expect(RouteResult.roadName(["US 30"]) == "US-30")
+        #expect(RouteResult.roadName(["IA 141"]) == "IA-141")
+        #expect(RouteResult.roadName(["Grand Avenue"]) == "Grand Avenue")
+        #expect(RouteResult.roadName([]) == nil)
+    }
 }

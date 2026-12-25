@@ -20,7 +20,7 @@ struct HelpPage: View {
     var body: some View {
         List {
             Section {
-                Text("Each dot is a NOAA or USGS gauge. Its colour says how high the river is against that gauge's own flood marks.")
+                Text("Each dot is a NOAA river gauge. Its colour says how high the river is against that gauge's own flood marks.")
                 ForEach(Self.gaugeRows, id: \.1) { risk, name, text in
                     HStack(alignment: .top, spacing: 10) {
                         Circle().fill(risk.color).frame(width: 12, height: 12).padding(.top, 4).accessibilityHidden(true)
@@ -37,7 +37,7 @@ struct HelpPage: View {
             } header: {
                 Text("Wind streaks")
             } footer: {
-                Text("One second of animation is about 6 minutes of real drift. Streaks show direction and relative speed, not gusts: the wind for your place is on Now.")
+                Text("The streaks look the same at every zoom. They show direction and relative speed, not gusts: the wind for your place is in the line above the playback control, and on Now.")
             }
             Section {
                 Text("Each shaded disc is a 25 km circle around an EPA AirNow monitor with a reading less than 2 hours old, in the colour of that reading's US AQI category. Where discs overlap, the worse reading shows. No shading means no recent monitor there: the app never estimates between monitors.")
@@ -50,10 +50,10 @@ struct HelpPage: View {
             } header: {
                 Text("Air-quality discs")
             } footer: {
-                Text("The discs show smoke (PM2.5) or ozone, one at a time (switch in the map's Layers menu). The Air monitors layer adds a dot per monitor; a grey ring is stale or offline. AirNow data are preliminary.")
+                Text("The discs show smoke (PM2.5) or ozone, one at a time (switch under Air quality in Map layers). Each monitor is also a dot, coloured by its worst reading; a grey ring is stale or offline. AirNow data are preliminary.")
             }
             Section {
-                Text("Radar, satellite, rain and flood-risk colours are in the legend at the bottom of the map's Layers menu.")
+                Text("The colours for whatever is on are in the key on the map (bottom left) and, in full, under each choice in Map layers.")
                     .foregroundStyle(.secondary)
             }
         }

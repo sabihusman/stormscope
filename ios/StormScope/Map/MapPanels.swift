@@ -109,6 +109,46 @@ struct PlaybackControl: View {
     }
 }
 
+/// The key that stays on the map: what the colours of the layer on top mean, in one small line. The forecast that is on
+/// comes first (it is drawn over the live picture); with none, the radar. A tap opens Map layers, where the full
+/// scales are.
+struct MapLegendChip: View {
+    @Environment(MapModel.self) private var map
+    let open: () -> Void
+
+    private var key: (name: String, colors: [Color], low: String, high: String)? {
+        let ramp = { (stops: [ColorStop]) in stops.map { $0.color.opacity(max($0.a, 0.35)) } }
+        switch map.overlay {
+        case .rainfall: return ("Rain total", ramp(Ramps.rain), "less", "more")
+        case .flood: return ("Flood risk", ramp(Array(Ramps.flood.dropFirst())), "elevated", "severe")
+        case .nowcast: return ("Rain rate", ramp(Ramps.rain), "light", "heavy")
+        case .none: return map.background == .radar ? ("Radar", ImageryScale.radarStops, "light", "heavy") : nil
+        }
+    }
+
+    var body: some View {
+        if let k = key {
+            Button(action: open) {
+                HStack(spacing: 6) {
+                    Text(k.name).font(.caption.weight(.semibold))
+                    Text(k.low).font(.caption2).foregroundStyle(.secondary)
+                    HStack(spacing: 0) {
+                        ForEach(k.colors.indices, id: \.self) { Rectangle().fill(k.colors[$0]) }
+                    }
+                    .frame(width: 64, height: 8).clipShape(Capsule())
+                    Text(k.high).font(.caption2).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12).frame(minHeight: 32)
+                .background(.regularMaterial, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Map key: \(k.name), from \(k.low) to \(k.high)")
+            .accessibilityHint("Opens Map layers")
+        }
+    }
+}
+
 /// The colour scale for the imagery that is on (radar: the RainViewer "universal blue" ramp).
 struct ImageryScale: View {
     let background: MapModel.Background
@@ -392,14 +432,15 @@ struct LayerMenu: View {
         @Bindable var map = map
         NavigationStack {
             Form {
-                Section("Background") {
-                    Picker("Background", selection: $map.background) {
+                Section {
+                    Picker("Live picture", selection: $map.background) {
                         ForEach(MapModel.Background.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
+                    Text(map.background.summary).font(.subheadline).foregroundStyle(.secondary)
                     if map.background == .satellite {
-                        Picker("Satellite image", selection: $map.satProduct) {
-                            Text("GeoColor").tag(GIBS.Product.geocolor)
+                        Picker("Satellite picture", selection: $map.satProduct) {
+                            Text("True colour").tag(GIBS.Product.geocolor)
                             Text("Infrared").tag(GIBS.Product.ir)
                         }
                     }
@@ -407,42 +448,44 @@ struct LayerMenu: View {
                         ImageryScale(background: map.background, product: map.satProduct)
                         imageryFreshness
                     }
-                }
-                Section {
-                    Picker("Forecast overlay", selection: $map.overlay) {
-                        ForEach(MapModel.Overlay.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    overlayLegend
                 } header: {
-                    Text("Forecast overlay (one at a time)")
-                } footer: {
-                    Text(overlayFooter)
+                    Text("Happening now")
                 }
                 Section {
-                    ForEach(MapModel.PointLayer.allCases) { layer in
-                        Toggle(layer.title, isOn: Binding(
-                            get: { map.points.contains(layer) },
-                            set: { on in if on { map.points.insert(layer) } else { map.points.remove(layer) } }
-                        ))
+                    ForEach(MapModel.Overlay.allCases) { o in overlayRow(o) }
+                } header: {
+                    Text("Forecast · one at a time")
+                } footer: {
+                    if let note = overlayNote { Text(note) }
+                }
+                Section {
+                    pointToggle("River gauges", "Water levels within \(app.units.distance(40_000)) of your place",
+                                isOn: pointBinding([.rivers]))
+                    if map.points.contains(.rivers) { gaugeLegend }
+                    pointToggle("Weather station", "The nearest station's latest reading", isOn: pointBinding([.station]))
+                    if map.points.contains(.station), app.station.data != nil, app.station.data?.provider != .weatherGov {
+                        Text("No NWS station near this place.").font(.caption).foregroundStyle(.secondary)
                     }
-                    if map.points.contains(.airDiscs) {
-                        Picker("Discs show", selection: $map.aqPollutant) {
-                            Text("PM2.5").tag("PM2.5")
+                    // One switch for air quality: the monitors' dots and the 25 km discs around them go together.
+                    pointToggle("Air quality", "Monitor readings within \(app.units.distance(60_000)): smoke or ozone", isOn: pointBinding([.monitors, .airDiscs]))
+                    if airOn {
+                        Picker("Show", selection: $map.aqPollutant) {
+                            Text("Smoke (PM2.5)").tag("PM2.5")
                             Text("Ozone").tag("OZONE")
                         }
+                        airLegend
                     }
-                    pointLegend
                 } header: {
-                    Text("On the map")
+                    Text("Measured near \(app.place?.shortName ?? "your place")")
                 } footer: {
-                    Text("Air quality: EPA AirNow and the reporting agencies; preliminary data, not fully verified. A disc is drawn only around a monitor with a reading under two hours old — no estimate anywhere else.")
+                    if airOn {
+                        Text("Air quality: EPA AirNow and the reporting agencies; preliminary data, not fully verified. A disc is the picked pollutant within 25 km of a monitor with a reading under two hours old; a dot is that monitor's worst reading of any pollutant. No estimate anywhere else.")
+                    }
                 }
                 Section {
-                    Toggle("Terrain (shaded relief, tilted view)", isOn: $map.terrain)
+                    pointToggle("Hill shading", "Shade and tilt the map to show the terrain", isOn: $map.terrain)
                 } footer: {
-                    Text("Relief from AWS Terrain Tiles. The iOS map engine shades the terrain and tilts the view; it does not raise it in 3D.")
+                    Text("Relief from AWS Terrain Tiles. The map is shaded and tilted; the ground is not raised in 3D.")
                 }
                 Section("Map credits") {
                     Link("Basemap: OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors", destination: URL(string: "https://openfreemap.org")!)
@@ -462,12 +505,57 @@ struct LayerMenu: View {
         }
     }
 
-    private var overlayFooter: String {
+    private var airOn: Bool { !map.points.isDisjoint(with: [.monitors, .airDiscs]) }
+
+    /// A switch for one or more point layers that go together.
+    private func pointBinding(_ layers: Set<MapModel.PointLayer>) -> Binding<Bool> {
+        Binding(get: { !map.points.isDisjoint(with: layers) },
+                set: { on in if on { map.points.formUnion(layers) } else { map.points.subtract(layers) } })
+    }
+
+    private func pointToggle(_ title: String, _ summary: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(summary).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// One forecast choice: what it is called, what it shows, why it may show nothing yet, and its colours when it is on.
+    private func overlayRow(_ o: MapModel.Overlay) -> some View {
+        let on = map.overlay == o
+        return Button { map.overlay = o } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: on ? "largecircle.fill.circle" : "circle")
+                    .font(.title3).foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary)).frame(width: 26)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(o.title).foregroundStyle(Color.primary)
+                    if let d = o.summary(hours: map.rainHorizon) { Text(d).font(.subheadline).foregroundStyle(.secondary) }
+                    // Forecasts are drawn only once the map is zoomed in far enough: said here, where the choice is made.
+                    if o != .none, map.forecast.belowForecastZoom {
+                        Text("Zoom in to see this").font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
+                    }
+                    if on { overlayLegend }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// The small print for the forecast that is on.
+    private var overlayNote: String? {
         switch map.overlay {
-        case .none: return "Forecasts load for the map area only while an overlay is on."
-        case .rainfall: return "Open-Meteo hourly precipitation, added up from this hour. Play the timeline to see it build."
-        case .flood: return "A screening, not a forecast of flooding: forecast rain, ground lower than its surroundings (AWS terrain) and nearness to a mapped stream (USGS NHD, US only), over the next \(min(map.rainHorizon, 48)) h."
-        case .nowcast: return "Open-Meteo's hourly cloud and rain, moved along by its wind between hours, every 10 minutes for 6 hours (an in-app estimate). Arrows point the way the wind blows."
+        case .none: return "Forecasts load for the map area only while one is on."
+        case .rainfall: return "Open-Meteo hourly precipitation, added up from this hour. Play the timeline to see it build; the timeline also sets how many hours ahead."
+        case .flood: return "A screening, not a forecast of flooding: forecast rain, ground lower than its surroundings (AWS terrain) and nearness to a mapped stream (USGS NHD, US only)."
+        case .nowcast: return "Open-Meteo's hourly cloud and rain, moved along by its wind between hours (an in-app estimate). The streaks drift the way the wind is blowing."
         }
     }
 
@@ -486,31 +574,27 @@ struct LayerMenu: View {
         }
     }
 
-    @ViewBuilder private var pointLegend: some View {
-        if map.points.contains(.rivers) {
-            HStack(spacing: 10) {
-                ForEach([("normal", 0x22C55E), ("elevated", 0xFACC15), ("high", 0xF97316), ("flooding", 0xEF4444), ("no data", 0x94A3B8)], id: \.0) { name, c in
-                    HStack(spacing: 3) {
-                        Circle().fill(Color(hex: String(format: "#%06x", c))).frame(width: 9, height: 9)
-                        Text(name).font(.caption2)
-                    }
+    @ViewBuilder private var gaugeLegend: some View {
+        HStack(spacing: 10) {
+            ForEach([("normal", 0x22C55E), ("elevated", 0xFACC15), ("high", 0xF97316), ("flooding", 0xEF4444), ("no data", 0x94A3B8)], id: \.0) { name, c in
+                HStack(spacing: 3) {
+                    Circle().fill(Color(hex: String(format: "#%06x", c))).frame(width: 9, height: 9)
+                    Text(name).font(.caption2)
                 }
             }
-            sourceLine("NOAA gauges", map.pointData.gauges)
         }
-        if map.points.contains(.monitors) || map.points.contains(.airDiscs) {
-            HStack(spacing: 6) {
-                ForEach(AQICategory.all, id: \.rank) { c in
-                    RoundedRectangle(cornerRadius: 2).fill(Color(red: c.r / 255, green: c.g / 255, blue: c.b / 255)).frame(height: 8)
-                }
+        sourceLine("NOAA gauges", map.pointData.gauges)
+    }
+
+    @ViewBuilder private var airLegend: some View {
+        HStack(spacing: 6) {
+            ForEach(AQICategory.all, id: \.rank) { c in
+                RoundedRectangle(cornerRadius: 2).fill(Color(red: c.r / 255, green: c.g / 255, blue: c.b / 255)).frame(height: 8)
             }
-            .accessibilityLabel("AQI colours: good, moderate, unhealthy for sensitive groups, unhealthy, very unhealthy, hazardous")
-            Text("Good · Moderate · USG · Unhealthy · Very unhealthy · Hazardous; grey ring = no reading in 2 h").font(.caption2).foregroundStyle(.secondary)
-            sourceLine("AirNow monitors", map.pointData.monitors)
         }
-        if map.points.contains(.station), app.station.data?.provider != .weatherGov {
-            Text("No NWS station near this place.").font(.caption).foregroundStyle(.secondary)
-        }
+        .accessibilityLabel("AQI colours: good, moderate, unhealthy for sensitive groups, unhealthy, very unhealthy, hazardous")
+        Text("Good · Moderate · Unhealthy for sensitive groups · Unhealthy · Very unhealthy · Hazardous; grey ring = no reading in 2 h").font(.caption2).foregroundStyle(.secondary)
+        sourceLine("EPA AirNow monitors", map.pointData.monitors)
     }
 
     private func sourceLine<T>(_ name: String, _ r: Resource<T>) -> some View {
