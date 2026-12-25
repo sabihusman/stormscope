@@ -75,7 +75,7 @@ await page.waitForTimeout(200)
 const inside = await page.evaluate(() => !!document.activeElement?.closest('.trip-dialog'))
 await page.keyboard.press('Escape')
 await page.waitForTimeout(200)
-const esc = await page.evaluate(() => ({ dialogs: document.querySelectorAll('.trip-dialog').length, screen: window.__store.get().screen, departure: window.__store.get().journey.departure, focus: document.activeElement?.getAttribute('data-action') ?? '' }))
+const esc = await page.evaluate(() => ({ dialogs: document.querySelectorAll('.trip-dialog').length, screen: window.__store.get().screen, departure: window.__store.get().journey.departure, focus: document.activeElement?.dataset.action ?? '' }))
 check('Escape closes the dialog like Cancel: focus was inside it, the trip and the Trip screen stay, and focus returns to "Compare times"', inside && esc.dialogs === 0 && esc.screen === 'trip' && esc.departure === null && esc.focus === 'compare-times', JSON.stringify({ inside, ...esc }))
 // Pick another time (an hour on): nothing of the old time's weather or alerts is shown as the answer while the new
 // forecast loads; once it lands, the trip states its departure and the timeline runs departure → arrival.

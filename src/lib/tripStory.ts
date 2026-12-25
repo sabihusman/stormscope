@@ -92,7 +92,8 @@ const joined = (a: TripStretch, b: TripStretch, keeping: TripStretch): TripStret
 /** The neighbour a stretch folds into: one at least as bad (the worse one, then the longer one); null when neither is. */
 function neighbour(s: TripStretch[], i: number): number | null {
   const near = [i - 1, i + 1].filter((k) => k >= 0 && k < s.length && sev(s[k]) >= sev(s[i]))
-  return near.sort((a, b) => sev(s[b]) - sev(s[a]) || dur(s[b]) - dur(s[a]))[0] ?? null
+  near.sort((a, b) => sev(s[b]) - sev(s[a]) || dur(s[b]) - dur(s[a]))
+  return near[0] ?? null
 }
 
 /** The shortest stretch under `limit` that has a neighbour to fold into, and that neighbour. */
@@ -245,9 +246,11 @@ export function departureOption(samples: JourneySample[], departure: number, arr
   const alertMs = Math.max(0, ...hits.filter((h) => alertSeverity(h.hazard) === alert).map((h) => h.lastEta - h.firstEta))
   const severity = Math.max(alert, ...st.map(sev)) as Severity
   const weatherMs = st.filter((x) => sev(x) === severity).reduce((a, x) => a + dur(x), 0)
+  // The alerts count towards the worst of it only when they are the worst of it.
+  const inWorstAlert = alert === severity ? alertMs : 0
   const names = new Map<string, Severity>()
   for (const h of hits) names.set(plainName(h.hazard), alertSeverity(h.hazard))
-  return { departure, arrival, stretches: st, alerts: [...names].map(([name, severity]) => ({ name, severity })), severity, worstMs: severity === 0 ? 0 : Math.max(weatherMs, alert === severity ? alertMs : 0) }
+  return { departure, arrival, stretches: st, alerts: [...names].map(([name, severity]) => ({ name, severity })), severity, worstMs: severity === 0 ? 0 : Math.max(weatherMs, inWorstAlert) }
 }
 
 /** How bad, then for how many quarter hours. A few minutes of rain or gusts is no reason to leave later. */
