@@ -1019,20 +1019,27 @@ export function DataController() {
   )
 
   // ---- Active NWS alerts for the place: every 3 min while open; outside the US it says so ----
+  const alertsFor = useRef(placeKey)
   usePolling(
     async () => {
       if (!place) return
+      // Another place's alerts, or its "none", are never shown for this one: start again from nothing.
+      if (alertsFor.current !== placeKey) setResource('alerts', emptyResource())
+      alertsFor.current = placeKey
       const prev = store.get().alerts
       if (!likelyUS(place.lngLat)) {
         setResource('alerts', ready({ alerts: [], coverage: 'outside-us' } as AlertsData, 'NOAA NWS alerts', `${NWS_URL}/alerts`))
         return
       }
-      setResource('alerts', loading(prev))
+      // A failed check stays said while the retry runs; only an answer clears it.
+      setResource('alerts', { ...loading(prev), error: prev.error })
       try {
         const a = await fetchActiveAlerts(place.lngLat)
+        // The place changed while this was on its way: the answer is not for the place on screen.
+        if (alertsFor.current !== placeKey) return
         setResource('alerts', ready(a, 'NOAA NWS alerts (api.weather.gov)', `${NWS_URL}/alerts`))
       } catch (e) {
-        setResource('alerts', failed(store.get().alerts, e))
+        if (alertsFor.current === placeKey) setResource('alerts', failed(store.get().alerts, e))
       }
     },
     REFRESH.alerts,

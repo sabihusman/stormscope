@@ -87,6 +87,7 @@ const SUITES = [
   { name: 'desktop', script: 'desktop-check.mjs' },
   { name: 'horizon', script: 'horizon-check.mjs' },
   { name: 'summary', script: 'summary-check.mjs' },
+  { name: 'allclear', script: 'allclear-check.mjs' },
   { name: 'trust', script: 'trust-check.mjs' },
   { name: 'paths', script: 'paths-check.mjs' },
   { name: 'layout', script: 'layout-check.mjs' },

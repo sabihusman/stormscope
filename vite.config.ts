@@ -88,9 +88,10 @@ export default defineConfig({
             },
           },
           {
-            // Live data APIs: network first, fall back to the last good copy when offline.
+            // Live data APIs: network first, fall back to the last good copy when offline. Not the NWS alerts: a kept
+            // answer (up to a day old) came back as if just checked, so "no alerts" could be yesterday's.
             urlPattern:
-              /^https:\/\/(api\.rainviewer\.com|api\.open-meteo\.com|geocoding-api\.open-meteo\.com|api\.waterdata\.usgs\.gov|api\.water\.noaa\.gov|api\.weather\.gov|hydro\.nationalmap\.gov|nominatim\.openstreetmap\.org)\/.*/i,
+              /^https:\/\/(api\.rainviewer\.com|api\.open-meteo\.com|geocoding-api\.open-meteo\.com|api\.waterdata\.usgs\.gov|api\.water\.noaa\.gov|api\.weather\.gov(?!\/alerts)|hydro\.nationalmap\.gov|nominatim\.openstreetmap\.org)\/.*/i,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'live-data',
