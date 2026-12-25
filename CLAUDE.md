@@ -56,4 +56,8 @@ cd ios && xcodebuild -project StormScope.xcodeproj -scheme StormScope \
 - Alerts on the phone are local notifications from a background refresh and from widget refreshes. There is no push server yet.
 - The map is MapLibre Native, pinned at 6.31.0.
 - Other sessions on the same Mac share the simulators: pick one that no other session is using.
-- **TestFlight:** the app carries what an upload needs (the encryption declaration and the privacy manifests). The upload itself waits until the owner says their Apple Developer Program membership is active. Before uploading, check in Xcode › Settings › Accounts that the team's role is "Account Holder", not "Personal Team". An export that fails with "Team does not have permission to create iOS App Store provisioning profiles" means the membership is not active yet: do not change signing settings, bundle ids or teams to get round it.
+- **TestFlight:** version 1.0 (build 1) was uploaded on 2026-12-25, from `main` at 7d77861. Ask the owner before every upload. For the next one:
+  1. Raise `CURRENT_PROJECT_VERSION` in `ios/project.yml` (each upload needs a higher build number) and run `xcodegen generate -q`.
+  2. Archive the `StormScope` scheme in Release for `generic/platform=iOS` with `-allowProvisioningUpdates`.
+  3. Run `xcodebuild -exportArchive` with `method` `app-store-connect`, automatic signing, the team id and `destination` `export`; check the result, then repeat with `destination` `upload`.
+  Read the team id from the `DEVELOPMENT_TEAM =` line of `ios/Config/Local.xcconfig` and keep the options file out of the repo. "No Account for Team" means a wrong team id; "Error Downloading App Information" means App Store Connect has no app with this bundle id. A build stops working 90 days after its upload.
