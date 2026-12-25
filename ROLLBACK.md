@@ -1,5 +1,32 @@
 # Rollback target
 
+Recorded 2026-12-24, when `main` at 9951007 (bundle `index-CpWyrC7w.js`: everything merged since October 31, up to PR #32 and PR #29) was made live on the owner's word.
+
+| | Deployment |
+|---|---|
+| Rollback target (live until then) | `dpl_6vtcLbpfazXkmFHSTgyEXS2pU4NJ` |
+| URL | https://stormscope-7xxkzpiq0-sabihusman-4178s-projects.vercel.app |
+| Bundle | `index-DjJbrY6r.js` (commit 3d2c056, promoted 2026-10-31) |
+| Promoted over it (2026-12-24) | production build `dpl_2nDDExjnnkukPe7yB8XWi8Fi4BPV` (stormscope-1falcv3oc) of preview `dpl_7G2S9HjidzZLziq8HkJaEeakBBa6` (stormscope-jdxh15iec), bundle `index-CpWyrC7w.js` |
+
+One-line rollback (points stormscope-two.vercel.app back at the October 31 build; needs `vercel login` first):
+
+```bash
+npx vercel rollback dpl_6vtcLbpfazXkmFHSTgyEXS2pU4NJ --yes --scope sabihusman-4178s-projects
+```
+
+Verify after rolling back:
+
+```bash
+curl -s https://stormscope-two.vercel.app/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js'
+```
+
+Expected output: `assets/index-DjJbrY6r.js`.
+
+How it was deployed: a clean export of `main` without `ios/`, linked to the `stormscope` project, then `vercel deploy` for the preview and `vercel promote` for production. The preview's bundle had the same name as the local build, so the check scripts were run against the local one: `pwa` 8/8, `firstrun` 32/32, `alerts` 17/17, `freshness` 14/14, `units` 12/12, `flows` 25/25. About twenty other scripts fail on the development Mac, on this build and on older ones alike, mostly where they wait for the map to draw.
+
+## Earlier: 2026-10-31
+
 Recorded 2026-10-31, before promoting preview d383nfb6j (bundle `index-DjJbrY6r.js`, commit 3d2c056: audit round 2, the re-audit fixes, redesign prompts 1–12, the mockup polish A and desktop layout B, the playback horizon fix and the rain summary fix) to production, on the user's explicit word.
 
 | | Deployment |
