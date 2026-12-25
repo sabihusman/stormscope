@@ -74,6 +74,8 @@ await page.locator('[data-action="compare-times"]').tap()
 await page.waitForTimeout(200)
 const inside = await page.evaluate(() => !!document.activeElement?.closest('.trip-dialog'))
 await page.keyboard.press('Escape')
+// Until it has gone, not a fixed 200 ms: a busy machine took 1.3 s to deliver the dialog's close event (Dec 24).
+await until(() => !document.querySelector('.trip-dialog'), 5000)
 await page.waitForTimeout(200)
 const esc = await page.evaluate(() => ({ dialogs: document.querySelectorAll('.trip-dialog').length, screen: window.__store.get().screen, departure: window.__store.get().journey.departure, focus: document.activeElement?.dataset.action ?? '' }))
 check('Escape closes the dialog like Cancel: focus was inside it, the trip and the Trip screen stay, and focus returns to "Compare times"', inside && esc.dialogs === 0 && esc.screen === 'trip' && esc.departure === null && esc.focus === 'compare-times', JSON.stringify({ inside, ...esc }))

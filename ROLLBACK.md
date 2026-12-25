@@ -1,5 +1,32 @@
 # Rollback target
 
+Recorded 2026-12-24 (late evening), when `main` at 8cd1543 (PR #33: "All clear" only when the alerts were really checked) was made live on the owner's word.
+
+| | Deployment |
+|---|---|
+| Rollback target (live until then) | `dpl_2nDDExjnnkukPe7yB8XWi8Fi4BPV` |
+| URL | https://stormscope-1falcv3oc-sabihusman-4178s-projects.vercel.app |
+| Bundle | `index-CpWyrC7w.js` (commit 9951007, promoted earlier on 2026-12-24). It still says "All clear" when the alert check failed. |
+| Promoted over it | production build `dpl_2yFAUf44NDwgYHAYWEf5YCFBpUW6` (stormscope-6tyta45fb) of preview `dpl_EUzxJq6afVK2QbxoypuooSGEZgL2` (stormscope-23rk1h6iz), bundle `index-BQj21I2K.js` |
+
+One-line rollback (needs `vercel login` first):
+
+```bash
+npx vercel rollback dpl_2nDDExjnnkukPe7yB8XWi8Fi4BPV --yes --scope sabihusman-4178s-projects
+```
+
+Verify after rolling back:
+
+```bash
+curl -s https://stormscope-two.vercel.app/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js'
+```
+
+Expected output: `assets/index-CpWyrC7w.js`.
+
+Checked before promoting, on a local build with the preview's bundle name: `allclear` 10/10, `firstrun` 32/32, `pwa` 8/8, `alerts` 17/17, `freshness` 14/14, `summary` 3/3, `units` 12/12, `departure` 15/15 (after its Escape check was made to wait for the dialog), `trip` 14/14, `flows` 25/25.
+
+## Earlier on 2026-12-24
+
 Recorded 2026-12-24, when `main` at 9951007 (bundle `index-CpWyrC7w.js`: everything merged since October 31, up to PR #32 and PR #29) was made live on the owner's word.
 
 | | Deployment |
