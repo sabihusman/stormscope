@@ -3142,6 +3142,7 @@ h3.strip-title {
   margin-bottom: 6px;
 }
 .now-summary {
+  display: block; /* an <output> is inline by default */
   margin: 0 0 12px;
   padding: 10px 12px;
   border-radius: 12px;

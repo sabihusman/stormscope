@@ -3,25 +3,12 @@
 // place, and fails behind the offline worker once it has kept a good answer. Outside the US there is nothing to check.
 //   node scripts/allclear-check.mjs [base-url] [shots-dir] [--mock]
 import { chromium } from 'playwright'
-import { mkdirSync } from 'node:fs'
-import { assertBudget, trackTraffic } from './lib/qa-budget.mjs'
+import { checker, mockedOnly } from './lib/check-kit.mjs'
 import { installMocks } from './lib/mock-server.mjs'
+import { trackTraffic } from './lib/qa-budget.mjs'
 
-const argv = process.argv.slice(2)
-if (!argv.includes('--mock')) {
-  console.log('SKIP  allclear-check.mjs: mocked only (the alert service is made to fail)')
-  process.exit(3)
-}
-assertBudget('allclear-check.mjs (mock)')
-const positional = argv.filter((a) => !a.startsWith('--'))
-const BASE = positional[0] || 'http://localhost:4173/'
-const OUT = positional[1] || 'e2e-shots/allclear'
-mkdirSync(OUT, { recursive: true })
-const results = []
-const check = (name, ok, ev = '') => {
-  results.push(ok)
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ev ? '  — ' + ev : ''}`)
-}
+const { base: BASE, out: OUT } = mockedOnly('allclear-check.mjs', 'e2e-shots/allclear')
+const { check, finish } = checker()
 const HOME = { name: 'Johnston, Iowa', lngLat: { lng: -93.698, lat: 41.673 }, source: 'search' }
 const AMES = { name: 'Ames, Iowa', lngLat: { lng: -93.62, lat: 42.03 }, source: 'search' }
 const LONDON = { name: 'London', lngLat: { lng: -0.128, lat: 51.507 }, source: 'search' }
@@ -142,5 +129,4 @@ const cases = [
 // Three at a time: quick, without starving the pages of the processor.
 for (let i = 0; i < cases.length; i += 3) await Promise.all(cases.slice(i, i + 3).map((run) => run()))
 await browser.close()
-console.log(`${results.filter(Boolean).length}/${results.length} passed`)
-process.exit(results.every(Boolean) ? 0 : 1)
+finish()
