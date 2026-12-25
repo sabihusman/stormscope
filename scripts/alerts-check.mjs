@@ -194,8 +194,8 @@ if (MOCK) {
       return asked
     }, { place, ends }).catch((e) => ({ error: String(e) }))
     const n = Array.isArray(shown) ? shown[0] : null
-    check('On a push the worker asks for a notification titled with the alert type, naming the place from the device and when it ends', !!n && n.title === 'Tornado Warning' && /^For Ames until \d/.test(n.body) && n.tag === 'urn:oid:test' && n.zone === 'IAZ048', JSON.stringify(shown))
-  } else check('On a push the worker asks for a notification titled with the alert type, naming the place from the device and when it ends', false, 'no service worker in the context')
+    check('On a push the worker asks for a notification titled with the alert type, naming the place from the device and when it ends (with the day when that is not today)', !!n && n.title === 'Tornado Warning' && /^For Ames until (?:[A-Z][a-z]{2} )?\d/.test(n.body) && n.tag === 'urn:oid:test' && n.zone === 'IAZ048', JSON.stringify(shown))
+  } else check('On a push the worker asks for a notification titled with the alert type, naming the place from the device and when it ends (with the day when that is not today)', false, 'no service worker in the context')
   done()
   await ctx.close()
 }

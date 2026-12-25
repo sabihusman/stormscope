@@ -68,8 +68,9 @@ for (const [sys, u] of Object.entries(SYSTEMS)) {
   const trip = await tripText(page)
   const strip = await page.locator('.journey-strip').innerText().catch(() => '')
   const summary = await page.locator('.route-summary').innerText().catch(() => '')
-  const arrival = await page.locator('.arrival-card').innerText().catch(() => '')
-  check(`[${sys}] Trip: route distance, strip temperatures/gusts/precip, arrival card in ${sys} units; no km/h or °C mix`, u.dist.test(summary) && u.temp.test(strip) && u.temp.test(arrival) && u.dist.test(strip) && !u.wrong.test(strip) && !u.wrong.test(arrival) && !u.wrong.test(summary), `${summary.split('\n')[0]} · ${arrival.replace(/\n/g, ' | ')} · ${strip.split('\n').slice(0, 2).join(' | ')}`)
+  // The stretches carry the temperatures the arrival card used to.
+  const arrival = await page.locator('.stretches').innerText().catch(() => '')
+  check(`[${sys}] Trip: route distance, strip temperatures/gusts/precip, the stretches in ${sys} units; no km/h or °C mix`, u.dist.test(summary) && u.temp.test(strip) && u.temp.test(arrival) && u.dist.test(strip) && !u.wrong.test(strip) && !u.wrong.test(arrival) && !u.wrong.test(summary), `${summary.split('\n')[0]} · ${arrival.replaceAll('\n', ' | ')} · ${strip.split('\n').slice(0, 2).join(' | ')}`)
   // Lines that carry a gust *value*; the unit-free hazard label "Damaging gusts" / "Gusty" has none by design.
   const gustLines = trip.split('\n').filter((l) => /gusts\s*\d/i.test(l))
   check(`[${sys}] Trip: every gust value uses ${sys} units`, gustLines.length === 0 || gustLines.every((l) => u.speed.test(l) && !u.wrong.test(l)), gustLines.slice(0, 2).join(' | ') || 'no gust lines on this trip')

@@ -181,7 +181,24 @@ export async function fetchJourneyWeather(route: RouteResult, departureMs: numbe
   const locs = Array.isArray(raw) ? raw : [raw]
   if (locs.length !== pts.length) throw new Error(cachedRaw ? 'Cached replay weather does not match this route (re-record the fixture)' : 'Forecast returned an unexpected number of points')
 
-  const samples: JourneySample[] = idx.map((vi, k) => {
+  const samples = evaluateSamples(route, idx, pts, locs, departureMs)
+  const worst = samples.reduce((w, s) => (s.condition.severity > w.severity ? s.condition : w), samples[0].condition)
+  return {
+    samples,
+    worst,
+    fetchedAt: Date.now(),
+    departureMs,
+    calls: cachedRaw ? 0 : pts.length,
+    historical,
+    provider:
+      (historical ? (asIssued ? 'Open-Meteo Historical Forecast API — GFS as issued that day (not hindsight)' : 'Open-Meteo ERA5 reanalysis (hindsight, hourly)') : 'Open-Meteo forecast (hourly + 15-minutely)') +
+      (cachedRaw ? ' · response cached in the fixture, no live call' : ''),
+  }
+}
+
+/** The forecast valid at each sample's ETA for one departure, read from the points' series. */
+function evaluateSamples(route: RouteResult, idx: number[], pts: LngLat[], locs: OmPoint[], departureMs: number): JourneySample[] {
+  return idx.map((vi, k) => {
     const loc = locs[k]
     const eta = departureMs + route.offsetS[vi] * 1000
     const mt = loc.minutely_15?.time
@@ -217,18 +234,26 @@ export async function fetchJourneyWeather(route: RouteResult, departureMs: numbe
       condition: classify(code, precip, snow, temp, gust, vis),
     }
   })
-  const worst = samples.reduce((w, s) => (s.condition.severity > w.severity ? s.condition : w), samples[0].condition)
-  return {
-    samples,
-    worst,
-    fetchedAt: Date.now(),
-    departureMs,
-    calls: cachedRaw ? 0 : pts.length,
-    historical,
-    provider:
-      (historical ? (asIssued ? 'Open-Meteo Historical Forecast API — GFS as issued that day (not hindsight)' : 'Open-Meteo ERA5 reanalysis (hindsight, hourly)') : 'Open-Meteo forecast (hourly + 15-minutely)') +
-      (cachedRaw ? ' · response cached in the fixture, no live call' : ''),
-  }
+}
+
+/**
+ * The drive at several departure times, from one request: the same points of the route with the hourly forecast
+ * over the whole span (no 15-minutely data, so a departure can read slightly differently from the trip itself).
+ */
+export async function fetchDepartureSamples(route: RouteResult, departures: number[], signal?: AbortSignal): Promise<{ departure: number; arrival: number; samples: JourneySample[] }[]> {
+  if (!departures.length) return []
+  const idx = sampleRoute(route)
+  const pts = idx.map((i) => ({ lng: route.coords[i][0], lat: route.coords[i][1] }))
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 16)
+  const HOUR = 3_600_000
+  const url =
+    `${OPEN_METEO_URL}?latitude=${pts.map((p) => p.lat.toFixed(4)).join(',')}&longitude=${pts.map((p) => p.lng.toFixed(4)).join(',')}` +
+    `&hourly=temperature_2m,precipitation,rain,snowfall,wind_gusts_10m,visibility,weather_code,cloud_cover,is_day` +
+    `&start_hour=${iso(Math.min(...departures) - HOUR)}&end_hour=${iso(Math.max(...departures) + Math.min(route.durationS, TRIP_CAP_S) * 1000 + HOUR)}&timeformat=unixtime&timezone=GMT`
+  const raw = await openMeteoBudgeted(pts.length, () => fetchJSON<OmPoint | OmPoint[]>(url, { signal, timeoutMs: 60_000 }))
+  const locs = Array.isArray(raw) ? raw : [raw]
+  if (locs.length !== pts.length) throw new Error('Forecast returned an unexpected number of points')
+  return [...departures].sort((a, b) => a - b).map((d) => ({ departure: d, arrival: d + route.durationS * 1000, samples: evaluateSamples(route, idx, pts, locs, d) }))
 }
 
 export const isRateLimited = (e: unknown) => e instanceof HttpError && e.status === 429
