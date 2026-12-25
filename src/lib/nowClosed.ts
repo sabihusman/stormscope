@@ -1,3 +1,5 @@
+import type { AlertsUnknown } from './alertsKnown'
+
 /**
  * What was closed on the Now screen (the iOS app's NowDismissals). Each piece stays closed only while what it
  * said still holds:
@@ -37,7 +39,7 @@ export function statusKey(place: string, ids: string[]): string {
 }
 
 /** The summary line's identity: the alert set when it is about alerts, else its kind for this place today. */
-export function summaryKey(kind: 'alerts' | 'rainingNow' | 'rainLater' | 'allClear', place: string, ids: string[], day: string): string {
+export function summaryKey(kind: 'alerts' | 'rainingNow' | 'rainLater' | 'allClear' | `dry-${AlertsUnknown}`, place: string, ids: string[], day: string): string {
   return kind === 'alerts' ? statusKey(place, ids) : `${kind}|${place}|${day}`
 }
 

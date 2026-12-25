@@ -31,8 +31,9 @@ export interface FetchOptions extends RequestInit {
 
 import { WARM_CACHE_NO_REFETCH } from './perfFlags'
 
-/** Hosts the service worker's `live-data` NetworkFirst route covers (keep in step with vite.config.ts). */
-const LIVE_DATA = /^https:\/\/(api\.rainviewer\.com|api\.open-meteo\.com|geocoding-api\.open-meteo\.com|api\.waterdata\.usgs\.gov|api\.water\.noaa\.gov|api\.weather\.gov|hydro\.nationalmap\.gov|nominatim\.openstreetmap\.org)\//i
+/** Hosts the service worker's `live-data` NetworkFirst route covers (keep in step with vite.config.ts). Never the NWS alerts: a
+ *  kept answer would come back as if just checked. */
+const LIVE_DATA = /^https:\/\/(api\.rainviewer\.com|api\.open-meteo\.com|geocoding-api\.open-meteo\.com|api\.waterdata\.usgs\.gov|api\.water\.noaa\.gov|api\.weather\.gov(?!\/alerts)|hydro\.nationalmap\.gov|nominatim\.openstreetmap\.org)\//i
 
 export async function fetchJSON<T>(url: string, opts: FetchOptions = {}): Promise<T> {
   const { timeoutMs = 15_000, signal, ...init } = opts

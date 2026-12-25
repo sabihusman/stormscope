@@ -8,6 +8,7 @@ import { AIRNOW_CREDIT, isServiceNotConfigured, type MonitorParameter } from '..
 import { aqiCategory } from '../lib/aqi'
 import { nearestMeasured } from '../lib/airnowHere'
 import { floodHere, floodKeyFor, riskWord } from '../lib/floodHere'
+import { alertsKnown, type AlertsUnknown } from '../lib/alertsKnown'
 import { alertWhen, clock, readingAge, timeAgo } from '../lib/time'
 import { pruneClosed, statusKey, summaryKey } from '../lib/nowClosed'
 import { U, type Units } from '../lib/units'
@@ -15,7 +16,7 @@ import { currentUsgsOnly, reportingNoaa } from '../lib/rivers'
 import { wmo } from '../lib/wmo'
 import { compass } from '../lib/wind'
 import { endFullLook, go, setHourlySpan, setLayer, setNowClosed, setUnits, startPickOnMap, store, useApp, wantFlood, type HourlySpan } from '../state/store'
-import { REPLAY_IN_URL } from '../state/DataController'
+import { REFRESH, REPLAY_IN_URL } from '../state/DataController'
 import type { DayPoint, NwsAlert } from '../types'
 import { ErrorBoundary } from './ErrorBoundary'
 import { PlaceRow } from './PlaceRow'
@@ -182,6 +183,7 @@ export function AlertsCard() {
   const now = useNow()
   const retry = () => store.set((x) => ({ refreshNonce: x.refreshNonce + 1 }))
   const active = r.data?.alerts
+  const known = useAlertsKnown()
   // An alert that ended (or was replaced by an update) is forgotten, so the stored list never grows.
   useEffect(() => {
     if (active) setNowClosed((c) => pruneClosed(c, active.map((a) => a.id)))
@@ -193,7 +195,7 @@ export function AlertsCard() {
   const checked = `checked ${timeAgo(r.freshness?.fetchedAt, now)}${r.error ? ` · last refresh failed: ${r.error}` : ''}`
   const key = statusKey(placeName, list.map((a) => a.id))
   const closeRow = () => setNowClosed((c) => ({ ...c, statusKey: key }))
-  if (!list.length) return closed.statusKey === key ? null : <StatusRow icon="✓" title={`No active NWS alerts · ${checked}`} tone="ok" onClose={closeRow} />
+  if (!list.length) return closed.statusKey === key ? null : <StatusRow icon={'count' in known ? '✓' : 'ℹ'} title={`No active NWS alerts · ${checked}`} tone={'count' in known ? 'ok' : 'quiet'} onClose={closeRow} />
   const shown = list.filter((a) => !closed.alerts.includes(a.id))
   const hidden = list.length - shown.length
   return (
@@ -357,14 +359,31 @@ export function uvLabel(uv: number): string {
   return 'extreme'
 }
 
+/** No rain, but the official alerts are not known, so the line says why instead of "All clear" (the iPhone app's words). */
+const DRY_UNCHECKED: Record<AlertsUnknown, { icon: string; tone: 'quiet' | 'amber'; lead: string; rest: string }> = {
+  checking: { icon: '🌤', tone: 'quiet', lead: 'No rain expected.', rest: 'None now or in the next 24 h. Checking official alerts…' },
+  failed: { icon: '⚠', tone: 'amber', lead: 'No rain expected,', rest: "but official alerts couldn't be checked. This is not an all-clear." },
+  outsideUS: { icon: 'ℹ', tone: 'quiet', lead: 'No rain expected.', rest: "None now or in the next 24 h. Official alerts aren't available outside the US." },
+}
+
+/** What is known about the place's alerts right now: an answer older than two refreshes no longer counts as "none". */
+function useAlertsKnown() {
+  const r = useApp((s) => s.alerts)
+  const online = useOnline()
+  const now = useNow()
+  return alertsKnown(r, now, online, REFRESH.alerts * 2)
+}
+
 /**
  * One line that answers "anything to worry about?": active alerts first, else rain expected in the next 24 h, else
  * all clear — with the place's flood screening appended once it has been computed. Reads only what is already loaded.
+ * "All clear" needs both: no rain expected, and alerts that were checked and are none.
  */
 export function NowSummary() {
   const r = useApp((s) => s.conditions)
   const alertList = useApp((s) => s.alerts.data?.alerts)
-  const alerts = alertList?.length ?? 0
+  const known = useAlertsKnown()
+  const alerts = 'count' in known ? known.count : 0
   const closedKey = useApp((s) => s.nowClosed.summaryKey)
   const now = useNow()
   const place = useApp((s) => s.place)
@@ -385,7 +404,9 @@ export function NowSummary() {
   const here = place ? floodHere(flood, place.lngLat) : null
   const floodNote = here ? ` · Flood screening: ${riskWord(here.risk)}` : ''
   const total = rain24 >= 0.05 ? ` · about ${U.precip(rain24, units)} over the next 24 h` : ''
-  const kind = alerts > 0 ? 'alerts' : rainingNow ? 'rainingNow' : wetHours.length ? 'rainLater' : 'allClear'
+  const dry = 'unknown' in known ? (`dry-${known.unknown}` as const) : 'allClear'
+  const wet = rainingNow ? 'rainingNow' : wetHours.length ? 'rainLater' : null
+  const kind = alerts > 0 ? 'alerts' : (wet ?? dry)
   // Closed until it would say something else: other alerts, another place, a different kind of line, or a new day.
   const key = summaryKey(kind, place?.name ?? '', (alertList ?? []).map((a) => a.id), localDate(now, r.data.timezone))
   if (closedKey === key) return null
@@ -415,6 +436,16 @@ export function NowSummary() {
         {close}
       </p>
     )
+  if ('unknown' in known) {
+    const d = DRY_UNCHECKED[known.unknown]
+    return (
+      <p className={`now-summary ${d.tone} closable`} role="status">
+        {d.icon} <strong>{d.lead}</strong> {d.rest}
+        {floodNote}
+        {close}
+      </p>
+    )
+  }
   return (
     <p className="now-summary green closable" role="status">
       ✓ <strong>All clear for now.</strong> No rain now and none expected in the next 24 h{floodNote}
