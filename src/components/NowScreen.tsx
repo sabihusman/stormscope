@@ -8,6 +8,7 @@ import { AIRNOW_CREDIT, isServiceNotConfigured, type MonitorParameter } from '..
 import { aqiCategory } from '../lib/aqi'
 import { nearestMeasured } from '../lib/airnowHere'
 import { floodHere, floodKeyFor, riskWord } from '../lib/floodHere'
+import { alertsKnown, type AlertsUnknown } from '../lib/alertsKnown'
 import { alertWhen, clock, readingAge, timeAgo } from '../lib/time'
 import { pruneClosed, statusKey, summaryKey } from '../lib/nowClosed'
 import { U, type Units } from '../lib/units'
@@ -15,7 +16,7 @@ import { currentUsgsOnly, reportingNoaa } from '../lib/rivers'
 import { wmo } from '../lib/wmo'
 import { compass } from '../lib/wind'
 import { endFullLook, go, setHourlySpan, setLayer, setNowClosed, setUnits, startPickOnMap, store, useApp, wantFlood, type HourlySpan } from '../state/store'
-import { REPLAY_IN_URL } from '../state/DataController'
+import { REFRESH, REPLAY_IN_URL } from '../state/DataController'
 import type { DayPoint, NwsAlert } from '../types'
 import { ErrorBoundary } from './ErrorBoundary'
 import { PlaceRow } from './PlaceRow'
@@ -173,6 +174,12 @@ function StatusButton({ icon, title, tone, busy }: { icon: string; title: string
   )
 }
 
+/** "No active NWS alerts": with a green tick only while that check still holds. */
+function NoAlertsRow({ checked, onClose }: Readonly<{ checked: string; onClose: () => void }>) {
+  const holds = 'count' in useAlertsKnown()
+  return <StatusRow icon={holds ? '✓' : 'ℹ'} title={`No active NWS alerts · ${checked}`} tone={holds ? 'ok' : 'quiet'} onClose={onClose} />
+}
+
 export function AlertsCard() {
   const r = useApp((s) => s.alerts)
   const closed = useApp((s) => s.nowClosed)
@@ -193,7 +200,7 @@ export function AlertsCard() {
   const checked = `checked ${timeAgo(r.freshness?.fetchedAt, now)}${r.error ? ` · last refresh failed: ${r.error}` : ''}`
   const key = statusKey(placeName, list.map((a) => a.id))
   const closeRow = () => setNowClosed((c) => ({ ...c, statusKey: key }))
-  if (!list.length) return closed.statusKey === key ? null : <StatusRow icon="✓" title={`No active NWS alerts · ${checked}`} tone="ok" onClose={closeRow} />
+  if (!list.length) return closed.statusKey === key ? null : <NoAlertsRow checked={checked} onClose={closeRow} />
   const shown = list.filter((a) => !closed.alerts.includes(a.id))
   const hidden = list.length - shown.length
   return (
@@ -357,14 +364,40 @@ export function uvLabel(uv: number): string {
   return 'extreme'
 }
 
+interface SummaryLine {
+  icon: string
+  tone: 'green' | 'amber' | 'quiet'
+  /** The bold start of the line, and what follows it. */
+  lead: string
+  rest: string
+}
+const ALL_CLEAR: SummaryLine = { icon: '✓', tone: 'green', lead: 'All clear for now.', rest: ' No rain now and none expected in the next 24 h' }
+
+/** No rain, but the official alerts are not known, so the line says why instead of "All clear" (the iPhone app's words). */
+const DRY_UNCHECKED: Record<AlertsUnknown, SummaryLine> = {
+  checking: { icon: '🌤', tone: 'quiet', lead: 'No rain expected.', rest: ' None now or in the next 24 h. Checking official alerts…' },
+  failed: { icon: '⚠', tone: 'amber', lead: 'No rain expected,', rest: " but official alerts couldn't be checked. This is not an all-clear." },
+  outsideUS: { icon: 'ℹ', tone: 'quiet', lead: 'No rain expected.', rest: " None now or in the next 24 h. Official alerts aren't available outside the US." },
+}
+
+/** What is known about the place's alerts right now: an answer older than two refreshes no longer counts as "none". */
+function useAlertsKnown() {
+  const r = useApp((s) => s.alerts)
+  const online = useOnline()
+  const now = useNow()
+  return alertsKnown(r, now, online, REFRESH.alerts * 2)
+}
+
 /**
  * One line that answers "anything to worry about?": active alerts first, else rain expected in the next 24 h, else
  * all clear — with the place's flood screening appended once it has been computed. Reads only what is already loaded.
+ * "All clear" needs both: no rain expected, and alerts that were checked and are none.
  */
 export function NowSummary() {
   const r = useApp((s) => s.conditions)
   const alertList = useApp((s) => s.alerts.data?.alerts)
-  const alerts = alertList?.length ?? 0
+  const known = useAlertsKnown()
+  const alerts = 'count' in known ? known.count : 0
   const closedKey = useApp((s) => s.nowClosed.summaryKey)
   const now = useNow()
   const place = useApp((s) => s.place)
@@ -385,41 +418,27 @@ export function NowSummary() {
   const here = place ? floodHere(flood, place.lngLat) : null
   const floodNote = here ? ` · Flood screening: ${riskWord(here.risk)}` : ''
   const total = rain24 >= 0.05 ? ` · about ${U.precip(rain24, units)} over the next 24 h` : ''
-  const kind = alerts > 0 ? 'alerts' : rainingNow ? 'rainingNow' : wetHours.length ? 'rainLater' : 'allClear'
+  const dry = 'unknown' in known ? (`dry-${known.unknown}` as const) : 'allClear'
+  let kind: Parameters<typeof summaryKey>[0] = dry
+  if (alerts > 0) kind = 'alerts'
+  else if (rainingNow) kind = 'rainingNow'
+  else if (wetHours.length) kind = 'rainLater'
   // Closed until it would say something else: other alerts, another place, a different kind of line, or a new day.
   const key = summaryKey(kind, place?.name ?? '', (alertList ?? []).map((a) => a.id), localDate(now, r.data.timezone))
   if (closedKey === key) return null
-  const close = <CloseX label="Hide this line" onClick={() => setNowClosed((c) => ({ ...c, summaryKey: key }))} />
-  if (kind === 'alerts')
-    return (
-      <p className="now-summary amber closable" role="status">
-        ⚠ <strong>{alerts} active NWS alert{alerts === 1 ? '' : 's'}</strong> for this place — details above{floodNote}
-        {close}
-      </p>
-    )
-  if (kind === 'rainingNow')
-    return (
-      <p className="now-summary amber closable" role="status">
-        🌧 <strong>{rain24 < 2.5 ? 'Light rain now.' : 'Raining now.'}</strong>
-        {total}
-        {floodNote}
-        {close}
-      </p>
-    )
-  if (kind === 'rainLater')
-    return (
-      <p className="now-summary amber closable" role="status">
-        🌦 <strong>{rain24 < 2.5 ? 'Light rain likely' : 'Rain on the way'}</strong> from about {hourOfDay(wetHours[0].time, r.data.timezone)}
-        {total}
-        {floodNote}
-        {close}
-      </p>
-    )
+  const light = rain24 < 2.5
+  let line = 'unknown' in known ? DRY_UNCHECKED[known.unknown] : ALL_CLEAR
+  if (kind === 'alerts') line = { icon: '⚠', tone: 'amber', lead: `${alerts} active NWS alert${alerts === 1 ? '' : 's'}`, rest: ' for this place — details above' }
+  else if (kind === 'rainingNow') line = { icon: '🌧', tone: 'amber', lead: light ? 'Light rain now.' : 'Raining now.', rest: total }
+  else if (kind === 'rainLater')
+    line = { icon: '🌦', tone: 'amber', lead: light ? 'Light rain likely' : 'Rain on the way', rest: ` from about ${hourOfDay(wetHours[0].time, r.data.timezone)}${total}` }
   return (
-    <p className="now-summary green closable" role="status">
-      ✓ <strong>All clear for now.</strong> No rain now and none expected in the next 24 h{floodNote}
-      {close}
-    </p>
+    <output className={`now-summary ${line.tone} closable`}>
+      {line.icon} <strong>{line.lead}</strong>
+      {line.rest}
+      {floodNote}
+      <CloseX label="Hide this line" onClick={() => setNowClosed((c) => ({ ...c, summaryKey: key }))} />
+    </output>
   )
 }
 

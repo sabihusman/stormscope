@@ -2,6 +2,12 @@
 
 The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
 
+## 2026-12-24 — The same trust rule on the web
+
+- **"All clear for now." needs a good alert check**, as on the iPhone and in the same words. The web app also stops counting "none" once the last check failed, the connection is gone, or the answer is older than two refreshes (6 minutes). Alerts already found stay on screen whatever happens to later checks. The rule is `src/lib/alertsKnown.ts`.
+- **Alert answers are never kept for offline use.** The offline worker's cache could return one up to a day old, which the app then showed as "checked just now". Offline, the app now says alerts are unavailable, on Now and in Trip. Both the worker (`vite.config.ts`) and the first-visit copy (`src/lib/fetch.ts`) leave them out.
+- **One place's alerts are never shown for another**: a change of place starts from "not checked".
+
 ## 2026-12-23 — Alerts the app can be trusted on (iPhone)
 
 - **"All clear for now." is said only when the alerts were checked.** With the check failed, still running, or impossible (a place outside the US), the line says "No rain expected" and why the alerts are not known. Rain is still reported either way; it claims nothing about alerts.
