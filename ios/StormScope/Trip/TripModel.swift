@@ -277,7 +277,7 @@ final class TripModel {
     /// The drive as a few stretches of one kind of weather each.
     var stretches: [TripStretch] {
         guard let w = weather.data else { return [] }
-        return TripStory.stretches(w.samples, conditions: w.samples.map { condition($0, units: .imperial) })
+        return TripStory.stretches(w.samples, conditions: w.samples.map { condition($0, temps: TempStyle(.fahrenheit)) })
     }
 
     /// The town where stretch `s` ends: the destination for the last one.
@@ -324,7 +324,7 @@ final class TripModel {
 
     func roadSample(_ idx: Int) -> RoadSample? { road.data?.samples.first { $0.idx == idx } }
 
-    func condition(_ s: JourneySample, units: Units) -> Condition { RoadIce.effective(s, roadSample(s.idx), units: units) }
+    func condition(_ s: JourneySample, temps: TempStyle) -> Condition { RoadIce.effective(s, roadSample(s.idx), temps: temps) }
 }
 
 extension Place {

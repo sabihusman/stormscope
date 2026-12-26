@@ -16,6 +16,8 @@ public struct SharedStore: @unchecked Sendable {
     private enum Key {
         static let place = "shared.place"
         static let units = "shared.units"
+        static let tempScale = "shared.tempScale"
+        static let tempBoth = "shared.tempBoth"
         static let forecast = "shared.forecast"
         static let alerts = "shared.alerts"
         static let notify = "shared.notify"
@@ -45,6 +47,17 @@ public struct SharedStore: @unchecked Sendable {
     public var units: Units {
         get { defaults.string(forKey: Key.units).flatMap(Units.init(rawValue:)) ?? .deviceDefault() }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Key.units) }
+    }
+    /// The main temperature scale (the units' own until one is chosen) and whether the other is shown too.
+    public var temps: TempStyle {
+        get {
+            TempStyle(defaults.string(forKey: Key.tempScale).flatMap(TempScale.init(rawValue:)) ?? TempScale(units),
+                      both: defaults.bool(forKey: Key.tempBoth))
+        }
+        nonmutating set {
+            defaults.set(newValue.main.rawValue, forKey: Key.tempScale)
+            defaults.set(newValue.both, forKey: Key.tempBoth)
+        }
     }
     public var forecast: Snapshot<PlaceForecast>? {
         get { read(Snapshot<PlaceForecast>.self, Key.forecast) }

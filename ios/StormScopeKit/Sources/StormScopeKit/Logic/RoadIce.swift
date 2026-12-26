@@ -205,9 +205,9 @@ public enum RoadIce {
     }
 
     /// The forecast condition merged with the road report, for the strip and the route colours.
-    public static func effective(_ s: JourneySample, _ road: RoadSample?, units: Units) -> Condition {
+    public static func effective(_ s: JourneySample, _ road: RoadSample?, temps: TempStyle) -> Condition {
         let stn = road?.station.map { $0.name.replacingOccurrences(of: #"\s*\(.*\)$"#, with: "", options: .regularExpression) } ?? ""
-        let pav = road?.station?.pavementF.map { f in ", pavement \(units == .imperial ? "\(Int(f.rounded())) °F" : "\(Int(((f - 32) * 5 / 9).rounded())) °C")" } ?? ""
+        let pav = road?.station?.pavementF.map { ", pavement \(temps.text(($0 - 32) * 5 / 9))" } ?? ""
         if road?.status == .icyConfirmed, road?.station != nil {
             return Condition(code: "ice", label: "Icy — RWIS confirmed (\(stn)\(pav))", severity: .severe)
         }

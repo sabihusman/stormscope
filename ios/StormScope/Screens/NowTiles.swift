@@ -102,7 +102,7 @@ struct NowTiles: View {
     private var stationText: String {
         let r = app.station
         if let o = r.data, o.provider == .weatherGov {
-            return "\(app.units.temp(o.tempC)) at \(o.name), \(TimeText.readingAge(o.observedAt))"
+            return "\(app.temps.text(o.tempC)) at \(o.name), \(TimeText.readingAge(o.observedAt))"
         }
         if let n = app.stationNote { return n }
         return r.error.map { "Unavailable — \($0)" } ?? "Loading…"

@@ -108,7 +108,7 @@ struct MoreScreen: View {
         case .places:
             return app.savedPlaces.isEmpty ? "Keep places and switch between them in one tap" : "\(app.savedPlaces.count) saved · switch, share or remove"
         case .settings:
-            return "\(app.units == .imperial ? "Imperial" : "Metric") · \(app.rememberPlace ? "place remembered" : "place not remembered")"
+            return "\(app.units == .imperial ? "Imperial" : "Metric") · \(app.temps.name) · \(app.rememberPlace ? "place remembered" : "place not remembered")"
         case .sources: return "\(app.checkedLine.map { "\($0) · " } ?? "")when each source was last fetched"
         case .help: return "River gauge colours, wind streaks, air-quality discs"
         case .about: return "Map and data sources, with credits"

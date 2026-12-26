@@ -82,10 +82,10 @@ struct AlertNotifierTests {
 /// A value that rounds to zero shows no minus sign (the Now strip showed "-0°" at -0.3 °C).
 struct NegativeZeroTests {
     @Test func noMinusOnZero() {
-        #expect(Units.metric.tempShort(-0.3) == "0°")
-        #expect(Units.metric.tempShort(-0.6) == "-1°")
-        #expect(Units.metric.temp(-0.04, digits: 1) == "0.0 °C")
-        #expect(Units.imperial.tempShort(-17.9) == "0°")
-        #expect(Units.metric.tempShort(0) == "0°")
+        #expect(TempStyle(.celsius).short(-0.3) == "0°")
+        #expect(TempStyle(.celsius).short(-0.6) == "-1°")
+        #expect(TempStyle(.fahrenheit, both: true).text(-0.04) == "32 °F (0 °C)")
+        #expect(TempStyle(.fahrenheit).short(-17.9) == "0°")
+        #expect(TempStyle(.celsius).short(0) == "0°")
     }
 }

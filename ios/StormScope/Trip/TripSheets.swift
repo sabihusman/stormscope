@@ -275,7 +275,7 @@ struct StretchSheet: View {
         NavigationStack {
             List {
                 Section {
-                    line("Temperature", range(mine.compactMap(\.tempC)) { u.temp($0) })
+                    line("Temperature", temperature(mine.compactMap(\.tempC)))
                     if let p = mine.compactMap(\.precipMm).max(), p > 0 { line("Heaviest rain or snow", "\(u.precip(p)) an hour") }
                     if let s = mine.compactMap(\.snowCm).max(), s > 0 { line("Heaviest snowfall", "\(u.snow(s)) an hour") }
                     line("Strongest gust", u.speed(mine.compactMap(\.gustKmh).max().map { $0 / 3.6 }))
@@ -283,7 +283,7 @@ struct StretchSheet: View {
                 }
                 Section("Along this stretch") {
                     ForEach(Journey.thin(mine, max: 12)) { s in
-                        let c = trip.condition(s, units: u)
+                        let c = trip.condition(s, temps: app.temps)
                         HStack(spacing: 10) {
                             Image(systemName: TripText.symbol(c, isDay: s.isDay)).foregroundStyle(TripText.color(c.severity)).frame(width: 24)
                             VStack(alignment: .leading, spacing: 1) {
@@ -292,7 +292,7 @@ struct StretchSheet: View {
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 1) {
-                                Text(u.temp(s.tempC))
+                                Text(app.temps.text(s.tempC))
                                 Text("at \(u.distance(s.distM))").font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -308,9 +308,9 @@ struct StretchSheet: View {
 
     private func line(_ name: String, _ value: String) -> some View { LabeledContent(name, value: value) }
 
-    private func range(_ v: [Double], _ text: (Double) -> String) -> String {
+    private func temperature(_ v: [Double]) -> String {
         guard let lo = v.min(), let hi = v.max() else { return "—" }
-        return text(lo) == text(hi) ? text(lo) : "\(text(lo)) to \(text(hi))"
+        return app.temps.range(lo, hi)
     }
 }
 
@@ -435,7 +435,7 @@ struct ChecksSheet: View {
             Circle().fill(color).frame(width: 9, height: 9)
             VStack(alignment: .leading, spacing: 1) {
                 Text(st.name)
-                Text([st.pavementF.map { "Road \(app.units.temp(($0 - 32) * 5 / 9))" }, st.ageMin.map { $0 < 1 ? "just now" : "\($0) min ago" }].compactMap { $0 }.joined(separator: " · "))
+                Text([st.pavementF.map { "Road \(app.temps.text(($0 - 32) * 5 / 9))" }, st.ageMin.map { $0 < 1 ? "just now" : "\($0) min ago" }].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()

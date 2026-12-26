@@ -65,7 +65,6 @@ let chicago = LngLat(lng: -87.6298, lat: 41.8781)
     }
 
     @Test func unitsFormat() {
-        #expect(Units.imperial.temp(20) == "68 °F")
         #expect(Units.metric.speed(10) == "36 km/h")
         #expect(Units.imperial.precip(25.4) == "1.00 in")
         #expect(Units.imperial.distance(20_000) == "12 mi" && Units.imperial.distance(16_093) == "10.0 mi")

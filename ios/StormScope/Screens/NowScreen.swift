@@ -344,15 +344,21 @@ struct ConditionsCard: View {
         let stamp = model.now.formatted(Date.FormatStyle(timeZone: f.timeZone).weekday(.abbreviated).day().month(.abbreviated).hour().minute())
         Text("Now · \(stamp)").font(.caption).foregroundStyle(.secondary)
         HStack(alignment: .center, spacing: 14) {
-            Text(u.temp(c.tempC)).font(.system(size: tempSize, weight: .semibold, design: .rounded)).minimumScaleFactor(0.6)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(model.temps.big(c.tempC)).font(.system(size: tempSize, weight: .semibold, design: .rounded)).minimumScaleFactor(0.6)
+                if let s = model.temps.second(c.tempC) {
+                    Text(s).font(.system(.title3, design: .rounded).weight(.medium)).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
             VStack(alignment: .leading, spacing: 4) {
                 Label { Text(w.label) } icon: { WeatherIcon(code: w).accessibilityHidden(true) }.font(.headline)
                 Text(detailLine(c, u)).font(.subheadline).foregroundStyle(.secondary)
             }
         }
         if let o = NowLogic.observed(model.station.data, place: model.place, now: model.now) {
-            Text("Measured \(u.temp(o.tempC))\(measuredWind(o, u)) · \(TimeText.ago(o.observedAt, now: model.now)) at \(o.name)")
-                .font(.footnote).lineLimit(1).truncationMode(.tail)
+            Text("Measured \(model.temps.text(o.tempC))\(measuredWind(o, u)) · \(TimeText.ago(o.observedAt, now: model.now)) at \(o.name)")
+                .font(.footnote).lineLimit(model.temps.both ? 2 : 1).truncationMode(.tail)
         }
         if let d = NowLogic.today(f, now: model.now), d.sunrise != nil || d.sunset != nil || d.uvMax != nil {
             let clock = Date.FormatStyle(timeZone: f.timeZone).hour().minute()
@@ -369,7 +375,7 @@ struct ConditionsCard: View {
     }
 
     private func detailLine(_ c: CurrentConditions, _ u: Units) -> String {
-        var s = "Feels like \(u.temp(c.apparentC)) · wind \(c.windDirDeg.map { compass($0) + " " } ?? "")\(u.speed(c.windMs))"
+        var s = "Feels like \(model.temps.text(c.apparentC)) · wind \(c.windDirDeg.map { compass($0) + " " } ?? "")\(u.speed(c.windMs))"
         if let g = c.gustMs, g >= 11 { s += ", gusts \(u.speed(g))" }
         if let p = c.precipMm, p > 0 { s += " · rain \(u.precip(p))/h" }
         if let h = c.humidityPct { s += " · humidity \(Int(h.rounded())) %" }
@@ -439,7 +445,7 @@ struct HourlyCard: View {
                     VStack(spacing: 6) {
                         Text(i == 0 ? "Now" : label(h.time, tz: tz, withDay: crossed)).font(.caption).foregroundStyle(.secondary)
                         WeatherIcon(code: w).font(.title3).frame(height: 24)
-                        Text(u.tempShort(cur?.tempC ?? h.tempC)).font(.subheadline.weight(.semibold))
+                        StripTemp(temps: model.temps, c: cur?.tempC ?? h.tempC)
                         Text(h.precipProb.map { "\(Int($0.rounded())) %" } ?? " ").font(.caption2).foregroundStyle(.blue)
                         Text((h.precipMm ?? 0) >= 0.1 ? u.precip(h.precipMm, digits: u == .imperial ? 2 : 1) : " ")
                             .font(.caption2).foregroundStyle(.secondary)
@@ -452,6 +458,20 @@ struct HourlyCard: View {
 
     private func label(_ d: Date, tz: TimeZone, withDay: Bool) -> String {
         withDay ? d.formatted(Date.FormatStyle(timeZone: tz).weekday(.abbreviated).hour()) : d.formatted(Date.FormatStyle(timeZone: tz).hour())
+    }
+}
+
+/// An hour's temperature in a strip: the main scale, with the other one small under it when both are wanted.
+struct StripTemp: View {
+    let temps: TempStyle
+    let c: Double?
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Text(temps.short(c)).font(.subheadline.weight(.semibold))
+            // A missing hour keeps its row, so the columns stay level.
+            if temps.both { Text(temps.second(c) ?? " ").font(.caption2).foregroundStyle(.secondary) }
+        }
     }
 }
 
@@ -494,15 +514,20 @@ struct DailyCard: View {
     private struct DayIndex: Identifiable { let id: Int }
 
     private func row(_ d: DayPoint, today: String) -> some View {
-        let u = model.units
+        let t = model.temps
         let w = WMO.describe(d.code)
         return HStack {
             Text(Self.dayLabel(d, today: today)).frame(width: 84, alignment: .leading)
             WeatherIcon(code: w).frame(width: 28)
             Text(d.precipProb.map { "\(Int($0.rounded())) %" } ?? "").font(.caption).foregroundStyle(.blue).frame(width: 40, alignment: .trailing)
             Spacer()
-            Text(u.tempShort(d.minC)).foregroundStyle(.secondary)
-            Text(u.tempShort(d.maxC)).bold().frame(width: 40, alignment: .trailing)
+            VStack(alignment: .trailing, spacing: 1) {
+                HStack {
+                    Text(t.short(d.minC)).foregroundStyle(.secondary)
+                    Text(t.short(d.maxC)).bold().frame(width: 40, alignment: .trailing)
+                }
+                if let s = t.secondPair(d.minC, d.maxC) { Text(s).font(.caption2).foregroundStyle(.secondary) }
+            }
             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
         }
         .font(.subheadline)

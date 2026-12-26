@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of src/lib/units.ts. Data is stored in source units (mm, m/s, hPa, °C, m); these format for display.
+// Port of src/lib/units.ts. Data is stored in source units (mm, m/s, hPa, °C, m); these format for display. Temperatures are in Temperature.swift.
 
 public enum Units: String, Codable, Sendable, CaseIterable {
     case metric, imperial
@@ -15,20 +15,6 @@ public enum Units: String, Codable, Sendable, CaseIterable {
         let s = String(format: "%.\(digits)f", v)
         return s.hasPrefix("-") && (Double(s) ?? 1) == 0 ? String(s.dropFirst()) : s
     }
-
-    public func temp(_ c: Double?, digits: Int = 0) -> String {
-        guard let c else { return "—" }
-        return self == .imperial ? "\(f(c * 9 / 5 + 32, digits)) °F" : "\(f(c, digits)) °C"
-    }
-
-    /// The number alone with a degree sign, for compact strips ("72°").
-    public func tempShort(_ c: Double?) -> String {
-        guard let c else { return "—" }
-        return "\(f(self == .imperial ? c * 9 / 5 + 32 : c, 0))°"
-    }
-
-    /// The temperature as a number in these units, for charts.
-    public func tempValue(_ c: Double) -> Double { self == .imperial ? c * 9 / 5 + 32 : c }
 
     public func speed(_ ms: Double?) -> String {
         guard let ms else { return "—" }

@@ -269,7 +269,7 @@ enum SelectionText {
         let whereText = PointText.location(s.at, place: app.place, units: u)
         switch s.kind {
         case .point:
-            return Content(icon: "mappin.circle.fill", tint: .orange, caption: whereText, headline: PointText.headline(map.pointForecast, units: u),
+            return Content(icon: "mappin.circle.fill", tint: .orange, caption: whereText, headline: PointText.headline(map.pointForecast, units: u, temps: app.temps),
                            lines: [], source: "Forecast model (Open-Meteo)", updated: map.pointForecast.freshness?.fetchedAt)
         case .gauge(let id):
             guard let g = map.pointData.gauge(id) else { break }
@@ -286,7 +286,7 @@ enum SelectionText {
                            source: Monitors.credit, updated: map.pointData.monitors.freshness?.fetchedAt)
         case .station:
             guard let o = app.station.data else { break }
-            var lines = ["\(u.temp(o.tempC)) · \(o.textDescription ?? "")"]
+            var lines = ["\(app.temps.text(o.tempC)) · \(o.textDescription ?? "")"]
             if let w = o.windSpeedMs { lines.append("Wind \(o.windDirDeg.map { compass($0) + " " } ?? "")\(u.speed(w))\(o.windGustMs.map { ", gusts \(u.speed($0))" } ?? "")") }
             if let h = o.humidityPct { lines.append("Humidity \(Int(h.rounded())) %") }
             if let p = o.pressureHpa { lines.append("Pressure \(u.pressure(p))") }
@@ -328,10 +328,10 @@ enum PointText {
         return "\(units.distance(d)) \(Geo.bearingLabel(from: place.lngLat, to: p)) of \(name)"
     }
 
-    static func headline(_ r: Resource<PlaceForecast>, units u: Units) -> String {
+    static func headline(_ r: Resource<PlaceForecast>, units u: Units, temps: TempStyle) -> String {
         if let c = r.data?.current {
             let w = WMO.describe(c.code, isDay: c.isDay)
-            return "\(u.temp(c.tempC)) · \(w.label) · wind \(c.windDirDeg.map { compass($0) + " " } ?? "")\(u.speed(c.windMs))"
+            return "\(temps.text(c.tempC)) · \(w.label) · wind \(c.windDirDeg.map { compass($0) + " " } ?? "")\(u.speed(c.windMs))"
         }
         if let e = r.error { return "Conditions unavailable — \(e)" }
         return "Loading conditions…"
@@ -355,7 +355,7 @@ struct SelectionDetails: View {
                         if s.kind == .point, let f = map.pointForecast.data {
                             let rain = f.hourly.prefix(24).reduce(0) { $0 + ($1.precipMm ?? 0) }
                             Text("Rain next 24 h: \(app.units.precip(rain))").font(.subheadline)
-                            HourStrip(forecast: f, hours: 24, units: app.units)
+                            HourStrip(forecast: f, hours: 24, temps: app.temps)
                         }
                         ForEach(c.lines, id: \.self) { Text($0).font(.subheadline) }
                         Text(String(format: "%.4f, %.4f", s.at.lat, s.at.lng)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
@@ -397,7 +397,7 @@ struct SelectionDetails: View {
 struct HourStrip: View {
     let forecast: PlaceForecast
     let hours: Int
-    let units: Units
+    let temps: TempStyle
 
     var body: some View {
         let tz = forecast.timeZone
@@ -410,7 +410,7 @@ struct HourStrip: View {
                     VStack(spacing: 6) {
                         Text(i == 0 ? "Now" : h.time.formatted(Date.FormatStyle(timeZone: tz).hour())).font(.caption).foregroundStyle(.secondary)
                         WeatherIcon(code: w).font(.title3).frame(height: 24)
-                        Text(units.tempShort(cur?.tempC ?? h.tempC)).font(.subheadline.weight(.semibold))
+                        StripTemp(temps: temps, c: cur?.tempC ?? h.tempC)
                         Text(h.precipProb.map { "\(Int($0.rounded())) %" } ?? " ").font(.caption2).foregroundStyle(.blue)
                     }
                     .frame(minWidth: 44)

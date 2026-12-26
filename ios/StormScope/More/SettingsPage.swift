@@ -16,11 +16,24 @@ struct SettingsPage: View {
         List {
             Section("Units") {
                 Picker("Units", selection: $app.units) {
-                    Text("Imperial · °F mi in").tag(Units.imperial)
-                    Text("Metric · °C km mm").tag(Units.metric)
+                    Text("Imperial · mi in").tag(Units.imperial)
+                    Text("Metric · km mm").tag(Units.metric)
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
+            }
+            Section {
+                Picker("Main temperature", selection: $app.temps.main) {
+                    Text("°F").tag(TempScale.fahrenheit)
+                    Text("°C").tag(TempScale.celsius)
+                }
+                Toggle("Show both °F and °C", isOn: $app.temps.both)
+            } header: {
+                Text("Temperature")
+            } footer: {
+                Text(app.temps.both
+                     ? "\(app.temps.main.symbol) comes first and \(app.temps.main.other.symbol) is shown smaller beside it, for example \(app.temps.text(20))."
+                     : "Temperatures are shown in \(app.temps.main.symbol) only.")
             }
             Section {
                 Picker("Appearance", selection: Binding(get: { storedTheme }, set: setTheme)) {
