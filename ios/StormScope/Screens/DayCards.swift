@@ -82,8 +82,8 @@ struct DayCard: View {
         let tz = forecast.timeZone
         let hours = forecast.hourly.filter { TimeText.localDate($0.time, in: tz) == day.date }
         VStack(spacing: 12) {
-            hero(u, tz, hours)
-            if hours.count > 1 { chartCard(u, tz, hours) }
+            hero(tz, hours)
+            if hours.count > 1 { chartCard(tz, hours) }
             tiles(u, tz)
             Text("Open-Meteo forecast · \(TimeText.ago(model.conditions.freshness?.fetchedAt, now: model.now)) · times in \(forecast.timezone.replacingOccurrences(of: "_", with: " "))")
                 .font(.caption2).foregroundStyle(.secondary)
@@ -94,7 +94,7 @@ struct DayCard: View {
 
     // MARK: Header
 
-    private func hero(_ u: Units, _ tz: TimeZone, _ hours: [HourPoint]) -> some View {
+    private func hero(_ tz: TimeZone, _ hours: [HourPoint]) -> some View {
         let t = model.temps
         let w = WMO.describe(day.code)
         let isToday = title == "Today"
@@ -136,7 +136,7 @@ struct DayCard: View {
 
     // MARK: Chart
 
-    private func chartCard(_ u: Units, _ tz: TimeZone, _ hours: [HourPoint]) -> some View {
+    private func chartCard(_ tz: TimeZone, _ hours: [HourPoint]) -> some View {
         let temps = hours.compactMap(\.tempC).map(model.temps.main.value)
         let hi = temps.max() ?? 0
         let lo = temps.min() ?? 0
@@ -153,7 +153,7 @@ struct DayCard: View {
                 Text("Through the day").font(.headline)
                 Spacer()
             }
-            if let f = focus { readout(f, u, tz) }
+            if let f = focus { readout(f, tz) }
             Chart {
                 // Hours under 5 % draw nothing rather than a stray sliver.
                 ForEach(hours.filter { ($0.precipProb ?? 0) >= 5 }) { h in
@@ -209,7 +209,7 @@ struct DayCard: View {
         return hours.first(where: DaySummary.isWet) ?? hours.max { ($0.tempC ?? -99) < ($1.tempC ?? -99) }
     }
 
-    private func readout(_ h: HourPoint, _ u: Units, _ tz: TimeZone) -> some View {
+    private func readout(_ h: HourPoint, _ tz: TimeZone) -> some View {
         let w = WMO.describe(h.code, isDay: h.isDay)
         return HStack(spacing: 8) {
             WeatherIcon(code: w).font(.title3)
