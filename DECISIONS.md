@@ -2,6 +2,11 @@
 
 The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
 
+## 2026-12-25 — TestFlight build 2
+
+- **Version 1.0 (build 2) is on App Store Connect**, the same day as build 1, so that friends start with both temperatures. It is `main` at 1ee0399 with the build number raised, and stops working on 2027-03-25.
+- **Friends are to be invited to build 2**, not build 1: outside testers need Apple's review, and one review is enough.
+
 ## 2026-12-25 — Both temperatures, on the iPhone
 
 - **One main temperature, the other smaller beside it.** Settings has a main scale (°F or °C) and a switch, "Show both °F and °C", off by default. The second figure always carries its letter; the main one keeps its place and size.
