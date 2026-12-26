@@ -6,7 +6,7 @@ import { wmo } from '../lib/wmo'
 import { haversine } from '../lib/geo'
 import { bearingLabel, sampleBlocks } from '../lib/gridSample'
 import { clock, readingAge, timeAgo } from '../lib/time'
-import { T } from '../lib/temps'
+import { T, type TempStyle } from '../lib/temps'
 import { U, type Units } from '../lib/units'
 import { compass } from '../lib/wind'
 import { openMonitor, siteStyle } from '../lib/monitorSites'
@@ -45,6 +45,12 @@ function headline(sel: Selection): { icon: string; main: string; sub: string } {
   }
 }
 
+/** "72 °F · Clear · wind NW 8 mph" for a tapped point. */
+function pointLine(c: PlaceForecast['current'], sky: string, units: Units, temps: TempStyle): string {
+  const from = c.windDirDeg == null ? '' : `${compass(c.windDirDeg)} `
+  return `${T.text(c.tempC, temps)} · ${sky} · wind ${from}${U.speed(c.windMs, units)}`
+}
+
 /**
  * One tap model for the map: a small chip above the sheet with the headline for whatever was
  * tapped, and a Details control that expands the sheet. Nothing opens by itself.
@@ -75,7 +81,7 @@ export function PointChip() {
   const rain24 = pf.data ? pf.data.hourly.slice(0, 24).reduce((a, x) => a + (x.precipMm ?? 0), 0) : sample?.rain24Mm
   const main = isPoint
     ? c && w
-      ? `${T.text(c.tempC, temps)} · ${w.label} · wind ${c.windDirDeg != null ? compass(c.windDirDeg) + ' ' : ''}${U.speed(c.windMs, units)}`
+      ? pointLine(c, w.label, units, temps)
       : sample
         ? `${sample.precipNowMm >= 0.1 ? `${U.precip(sample.precipNowMm, units, 1)}/h now` : sample.cloudPct >= 70 ? 'Cloudy' : sample.cloudPct >= 30 ? 'Partly cloudy' : 'Clear'} · wind ${compass(sample.windDirDeg)} ${U.speed(sample.windMs, units)}`
         : pf.error

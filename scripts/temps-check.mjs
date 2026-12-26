@@ -72,7 +72,7 @@ await openNow(page)
 const on = await now()
 check('Now: the main figure is unchanged and the other one is under it', on.big === off.big && /^-?\d+ °C$/.test(on.second), `${on.big} | ${on.second}`)
 check('Now: "Feels like" and "Measured" give both', /Feels like -?\d+ °F \(-?\d+ °C\)/.test(on.card) && (!/Measured/.test(off.card) || /Measured -?\d+ °F \(-?\d+ °C\)/.test(on.card)), on.card.match(/(Feels|Measured)[^\n]*/g)?.join(' | '))
-check('Every hour and every day gives both', on.hours.length > 0 && on.hours.every((h) => /°F\n+-?\d+ °C/.test(h)) && on.days.length === 7 && on.days.every((d) => /°F.*°F\s+-?\d+.*°C$/s.test(d)), `${oneLine(on.hours[0])} · ${oneLine(on.days[0])}`)
+check('Every hour and every day gives both', on.hours.length > 0 && on.hours.every((h) => /°F\n+-?\d+ °C/.test(h)) && on.days.length === 7 && on.days.every((d) => /^-?\d+ °F \/ -?\d+ °F\s-?\d+° \/ -?\d+ °C$/.test(d)), `${oneLine(on.hours[0])} · ${oneLine(on.days[0])}`)
 check('Now on a phone: nothing runs out of its box, and the hour cards are one height', on.spill.length === 0 && !on.wide && on.heights === 1, on.spill)
 await shot('now')
 await page.locator('.daily').scrollIntoViewIfNeeded()
@@ -91,7 +91,7 @@ check('Trip on a phone: nothing wider than the screen', tripFits && (await page.
 
 await openMore(page, 'Station observations')
 const station = await pageText(page)
-check('Station: both', /-?\d+ °F \(-?\d+ °C\)/.test(station), station.match(/-?\d+ °F[^\n]*/)?.[0])
+check('Station: both', /\d °F \(-?\d+ °C\)/.test(station), station.split('\n').find((l) => l.includes('°F')))
 
 await openMap(page)
 await page.evaluate(() => { window.__store.set({ selection: { kind: 'point', lngLat: { lng: -93.6, lat: 41.6 }, title: 'Point', lines: [] }, sheet: 'peek' }) })

@@ -127,13 +127,15 @@ export function evaluateRoadIce(samples: JourneySample[], stations: RwisStation[
   return { samples: out, stations: [...chips.values()].sort((a, b) => a.distToRouteM - b.distToRouteM), evaluatedAt: Date.now(), now, mode }
 }
 
+const ONE_SCALE: TempStyle = { main: 'fahrenheit', both: false }
+
 /** Forecast condition merged with the road report for display/colouring. */
 /** Sensor condition text for display: feed placeholders ("NA", "N/A", blank) become "no reading". */
 export function condText(c: string | null | undefined): string {
   return c && !/^\s*(n\/?a|null|none|-+)?\s*$/i.test(c) ? c : 'no reading'
 }
 
-export function effectiveCondition(sample: JourneySample, road?: RoadSample, temps: TempStyle = { main: 'fahrenheit', both: false }): Condition {
+export function effectiveCondition(sample: JourneySample, road?: RoadSample, temps: TempStyle = ONE_SCALE): Condition {
   const c = sample.condition
   const stn = road?.station ? road.station.name.replace(/\s*\(.*\)$/, '') : ''
   const f = road?.station?.pavementF
