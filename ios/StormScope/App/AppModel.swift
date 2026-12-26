@@ -15,6 +15,16 @@ final class AppModel {
         didSet {
             defaults.set(units.rawValue, forKey: Keys.units)
             shared.units = units
+            // The units bring their own temperature scale; it can then be changed on its own.
+            temps.main = TempScale(units)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+    /// The main temperature scale, and whether the other one is shown smaller beside it.
+    var temps: TempStyle {
+        didSet {
+            guard temps != oldValue else { return }
+            shared.temps = temps
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -77,7 +87,10 @@ final class AppModel {
     private var clockTimer: Task<Void, Never>?
 
     init() {
-        units = (UserDefaults.standard.string(forKey: Keys.units)).flatMap(Units.init(rawValue:)) ?? .deviceDefault()
+        let savedUnits = UserDefaults.standard.string(forKey: Keys.units).flatMap(Units.init(rawValue:)) ?? .deviceDefault()
+        units = savedUnits
+        SharedStore.shared.units = savedUnits
+        temps = SharedStore.shared.temps
         recentPlaces = Self.read([Place].self, Keys.recent) ?? []
         savedPlaces = Self.read([Place].self, Keys.saved) ?? []
         dismissals = Self.read(NowDismissals.self, Keys.dismissals) ?? NowDismissals()
@@ -85,7 +98,6 @@ final class AppModel {
         notifyMore = SharedStore.shared.notifyMore
         rememberPlace = UserDefaults.standard.object(forKey: Keys.remember) as? Bool ?? true
         place = Self.read(Place.self, Keys.place)
-        shared.units = units
         if shared.place?.lngLat != place?.lngLat { shared.place = place }
         restoreOffline()
         // First run: no place yet, so the picker is the first screen.

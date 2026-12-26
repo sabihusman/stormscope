@@ -486,7 +486,7 @@ extension MapOverlays {
         var segments: [MLNPolylineFeature] = []
         var stops: [MLNPointFeature] = []
         if let w = trip.weather.data, !trip.outdated, w.samples.count > 1 {
-            let sev = w.samples.map { trip.condition($0, units: units).severity.rawValue }
+            let sev = w.samples.map { trip.condition($0, temps: TempStyle(TempScale(units))).severity.rawValue }
             for k in 1..<w.samples.count {
                 let a = w.samples[k - 1].idx
                 let b = w.samples[k].idx

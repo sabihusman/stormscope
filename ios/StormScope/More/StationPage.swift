@@ -38,7 +38,7 @@ struct StationPage: View {
                 Text(fetchedLine(r))
             }
             Section {
-                LabeledContent("Temperature · \(measured)", value: u.temp(o.tempC))
+                LabeledContent("Temperature · \(measured)", value: app.temps.text(o.tempC))
                 LabeledContent("Wind · \(measured)") {
                     VStack(alignment: .trailing) {
                         Text(wind(o, u))

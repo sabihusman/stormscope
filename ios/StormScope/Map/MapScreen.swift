@@ -115,7 +115,7 @@ struct MapScreen: View {
         pts.pollutant = map.aqPollutant
         if map.points.contains(.station), let o = app.station.data, o.provider == .weatherGov {
             pts.station = o
-            pts.stationLabel = app.units.tempShort(o.tempC)
+            pts.stationLabel = app.temps.shortText(o.tempC)
         }
         c.points = pts
         let trip = app.trip
@@ -185,7 +185,7 @@ struct MapScreen: View {
             map.selectFeature(.init(at: at, kind: CellText.describe(layer: layer, attributes: attrs, map: map, units: app.units)))
         case .tripStop(let idx, let at):
             guard let s = app.trip.weather.data?.samples.first(where: { $0.idx == idx }) else { return }
-            map.selectFeature(.init(at: at, kind: TripMapText.stop(s, trip: app.trip, units: app.units)))
+            map.selectFeature(.init(at: at, kind: TripMapText.stop(s, trip: app.trip, units: app.units, temps: app.temps)))
         case .tripHazard(let id, let at):
             guard let h = app.trip.hazards.data?.hits.first(where: { $0.hazard.id == id }) else { return }
             map.selectFeature(.init(at: at, kind: TripMapText.hazard(h, units: app.units)))
@@ -389,15 +389,15 @@ enum CellText {
 /// What a trip stop or a hazard on the route says when tapped on the map.
 @MainActor
 enum TripMapText {
-    static func stop(_ s: JourneySample, trip: TripModel, units u: Units) -> MapModel.Selection.Kind {
+    static func stop(_ s: JourneySample, trip: TripModel, units u: Units, temps: TempStyle) -> MapModel.Selection.Kind {
         let eta = s.eta.addingTimeInterval(trip.shift)
-        let c = trip.condition(s, units: u)
+        let c = trip.condition(s, temps: temps)
         var lines = [c.label]
         if let st = trip.roadSample(s.idx)?.station {
-            lines.append("RWIS \(st.name): \(RWIS.condText(st.condition))\(st.pavementF.map { ", pavement \(u.temp(($0 - 32) * 5 / 9))" } ?? "") at \(TripText.clock(st.obsTime))")
+            lines.append("RWIS \(st.name): \(RWIS.condText(st.condition))\(st.pavementF.map { ", pavement \(temps.text(($0 - 32) * 5 / 9))" } ?? "") at \(TripText.clock(st.obsTime))")
         }
         lines.append("\(u.distance(s.distM)) into the trip · ETA \(TripText.dayClock(eta))")
-        lines.append("\(u.temp(s.tempC)) · precipitation \(s.precipMm.map { "\(u.precip($0))/h" } ?? "—") · gusts \(u.speed(s.gustKmh.map { $0 / 3.6 }))")
+        lines.append("\(temps.text(s.tempC)) · precipitation \(s.precipMm.map { "\(u.precip($0))/h" } ?? "—") · gusts \(u.speed(s.gustKmh.map { $0 / 3.6 }))")
         return .cell(title: "Trip · \(TripText.clock(eta))", lines: lines, source: "Open-Meteo at ETA")
     }
 

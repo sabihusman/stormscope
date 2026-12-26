@@ -231,7 +231,7 @@ private struct StretchesCard: View {
                         Spacer(minLength: 6)
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(TripText.clock(s.start.addingTimeInterval(trip.shift))).font(.subheadline)
-                            Text(temps(s)).font(.subheadline).foregroundStyle(.secondary)
+                            temps(s)
                         }
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                     }
@@ -286,12 +286,12 @@ private struct StretchesCard: View {
         }
     }
 
-    private func temps(_ s: TripStretch) -> String {
+    /// The stretch's coldest to warmest, with the other scale on a small line of its own: the row has no room beside it.
+    @ViewBuilder private func temps(_ s: TripStretch) -> some View {
         let t = (app.trip.weather.data?.samples[s.first...s.last] ?? []).compactMap(\.tempC)
-        guard let lo = t.min(), let hi = t.max() else { return "—" }
-        let a = app.units.tempShort(lo)
-        let b = app.units.tempShort(hi)
-        return a == b ? a : "\(a) to \(b)"
+        let (lo, hi) = (t.min(), t.max())
+        Text(lo.flatMap { l in hi.map { app.temps.shortRange(l, $0) } } ?? "—").font(.subheadline).foregroundStyle(.secondary)
+        if let second = app.temps.secondPair(lo, hi, by: " to ") { Text(second).font(.caption).foregroundStyle(.secondary) }
     }
 }
 

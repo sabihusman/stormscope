@@ -2,6 +2,14 @@
 
 The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
 
+## 2026-12-25 — Both temperatures, on the iPhone
+
+- **One main temperature, the other smaller beside it.** Settings has a main scale (°F or °C) and a switch, "Show both °F and °C", off by default. The second figure always carries its letter; the main one keeps its place and size.
+- **The main scale is its own choice**, so °C can go with miles. Changing Units still sets it, so one tap is enough for most people.
+- **`TempStyle` (`StormScopeKit/Logic/Temperature.swift`) writes every temperature**, in the app and the widget; `Units` no longer does. Each scale rounds on its own from the stored °C, so "68° to 69° (20 °C)" is right.
+- **The chart's axis shows the main scale only**; the line above the chart gives both.
+- The web app has no such switch yet.
+
 ## 2026-12-25 — First TestFlight build
 
 - **Version 1.0 (build 1) is on App Store Connect**, uploaded from `main` at 7d77861 on the owner's word. It stops working on 2027-03-25, 90 days later.

@@ -24,7 +24,7 @@ struct NowWidget: Widget {
 struct NowEntry: TimelineEntry {
     let date: Date
     var place: Place?
-    var units: Units = .imperial
+    var temps = TempStyle(.fahrenheit)
     var forecast: SharedStore.Snapshot<PlaceForecast>?
     var alerts: SharedStore.Snapshot<AlertsData>?
     /// True for the gallery's placeholder (drawn redacted).
@@ -39,7 +39,7 @@ struct NowProvider: TimelineProvider {
 
     func getSnapshot(in _: Context, completion: @escaping (NowEntry) -> Void) {
         let s = SharedStore.shared
-        completion(NowEntry(date: .now, place: s.place, units: s.units, forecast: s.forecast, alerts: s.alerts))
+        completion(NowEntry(date: .now, place: s.place, temps: s.temps, forecast: s.forecast, alerts: s.alerts))
     }
 
     func getTimeline(in _: Context, completion: @escaping (Timeline<NowEntry>) -> Void) {
@@ -63,7 +63,7 @@ struct NowProvider: TimelineProvider {
         }
         // The same check the app's background refresh runs: it also notifies new warnings, if that is on.
         await AlertCheck.run(s, now: now)
-        return NowEntry(date: now, place: place, units: s.units, forecast: s.forecast, alerts: s.alerts)
+        return NowEntry(date: now, place: place, temps: s.temps, forecast: s.forecast, alerts: s.alerts)
     }
 }
 
@@ -98,49 +98,50 @@ struct NowWidgetView: View {
     @ViewBuilder
     private func content(_ place: Place, _ snap: SharedStore.Snapshot<PlaceForecast>) -> some View {
         let f = snap.data
-        let u = entry.units
+        let t = entry.temps
         let c = f.current
         let code = WMO.describe(c.code, isDay: c.isDay)
         let name = place.name.components(separatedBy: ",")[0]
         let today = NowLogic.today(f, now: entry.date)
-        let hiLo = today.map { "H \(u.tempShort($0.maxC))  L \(u.tempShort($0.minC))" } ?? ""
+        let hiLo = today.map { d in "H \(t.short(d.maxC))  L \(t.short(d.minC))" + (t.secondPair(d.maxC, d.minC).map { " (\($0))" } ?? "") } ?? ""
         switch family {
         case .accessoryInline:
-            Label("\(u.tempShort(c.tempC)) \(code.label) · \(name)", systemImage: code.symbol)
+            Label("\(t.shortText(c.tempC)) \(code.label) · \(name)", systemImage: code.symbol)
         case .accessoryCircular:
             VStack(spacing: 0) {
                 Image(systemName: code.symbol).font(.caption)
-                Text(u.tempShort(c.tempC)).font(.headline)
+                Text(t.short(c.tempC)).font(.headline)
+                if let s = t.second(c.tempC) { Text(s).font(.system(size: 10)) }
             }
             .widgetAccentable()
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
                 Text(name).font(.headline).widgetAccentable()
-                Label("\(u.tempShort(c.tempC)) \(code.label)", systemImage: code.symbol)
+                Label("\(t.shortText(c.tempC)) \(code.label)", systemImage: code.symbol)
                 if let a = topAlert { Text(a).font(.caption).bold() } else { Text(hiLo).font(.caption) }
             }
         case .systemMedium:
             HStack(alignment: .top, spacing: 12) {
-                small(name: name, temp: u.temp(c.tempC), code: code, hiLo: hiLo, fetched: snap.fetchedAt)
-                hours(f, u)
+                small(name: name, temp: t.big(c.tempC), second: t.second(c.tempC), code: code, hiLo: hiLo, fetched: snap.fetchedAt)
+                hours(f, t)
             }
         default:
-            small(name: name, temp: u.temp(c.tempC), code: code, hiLo: hiLo, fetched: snap.fetchedAt)
+            small(name: name, temp: t.big(c.tempC), second: t.second(c.tempC), code: code, hiLo: hiLo, fetched: snap.fetchedAt)
         }
     }
 
-    private func small(name: String, temp: String, code: WeatherCode, hiLo: String, fetched: Date?) -> some View {
+    private func small(name: String, temp: String, second: String? = nil, code: WeatherCode, hiLo: String, fetched: Date?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name).font(.subheadline.weight(.semibold)).lineLimit(1)
             HStack(spacing: 6) {
                 Text(temp).font(.system(.largeTitle, design: .rounded).weight(.semibold)).minimumScaleFactor(0.6)
                 WeatherIcon(code: code).font(.title2)
             }
-            Text(code.label).font(.caption).lineLimit(1)
+            Text((second.map { "\($0) · " } ?? "") + code.label).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
             if let a = topAlert {
                 Label(a, systemImage: "exclamationmark.triangle.fill").font(.caption2.bold()).foregroundStyle(.red).lineLimit(2)
             } else {
-                Text(hiLo).font(.caption2).foregroundStyle(.secondary)
+                Text(hiLo).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
             }
             Spacer(minLength: 0)
             if let fetched {
@@ -151,14 +152,15 @@ struct NowWidgetView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func hours(_ f: PlaceForecast, _ u: Units) -> some View {
+    private func hours(_ f: PlaceForecast, _ t: TempStyle) -> some View {
         let next = f.hourly.filter { $0.time > entry.date.addingTimeInterval(-3600) }.prefix(5)
         return VStack(alignment: .leading, spacing: 3) {
             ForEach(Array(next), id: \.time) { h in
                 HStack(spacing: 6) {
                     Text(h.time.formatted(Date.FormatStyle(timeZone: f.timeZone).hour())).font(.caption2).frame(width: 34, alignment: .leading)
                     WeatherIcon(code: WMO.describe(h.code, isDay: h.isDay)).font(.caption).frame(width: 18)
-                    Text(u.tempShort(h.tempC)).font(.caption.weight(.medium)).frame(width: 34, alignment: .trailing)
+                    Text(t.short(h.tempC)).font(.caption.weight(.medium)).frame(width: 30, alignment: .trailing)
+                    if t.both { Text(t.second(h.tempC) ?? "").font(.caption2).foregroundStyle(.secondary).frame(width: 34, alignment: .trailing) }
                     if let p = h.precipProb, p >= 10 {
                         Text("\(Int(p))%").font(.caption2).foregroundStyle(.blue)
                     }

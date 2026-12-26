@@ -82,8 +82,8 @@ struct DayCard: View {
         let tz = forecast.timeZone
         let hours = forecast.hourly.filter { TimeText.localDate($0.time, in: tz) == day.date }
         VStack(spacing: 12) {
-            hero(u, tz, hours)
-            if hours.count > 1 { chartCard(u, tz, hours) }
+            hero(tz, hours)
+            if hours.count > 1 { chartCard(tz, hours) }
             tiles(u, tz)
             Text("Open-Meteo forecast · \(TimeText.ago(model.conditions.freshness?.fetchedAt, now: model.now)) · times in \(forecast.timezone.replacingOccurrences(of: "_", with: " "))")
                 .font(.caption2).foregroundStyle(.secondary)
@@ -94,7 +94,8 @@ struct DayCard: View {
 
     // MARK: Header
 
-    private func hero(_ u: Units, _ tz: TimeZone, _ hours: [HourPoint]) -> some View {
+    private func hero(_ tz: TimeZone, _ hours: [HourPoint]) -> some View {
+        let t = model.temps
         let w = WMO.describe(day.code)
         let isToday = title == "Today"
         let story = DaySummary.sentence(hours: hours, isToday: isToday) { hourText($0, tz) }
@@ -104,14 +105,15 @@ struct DayCard: View {
                 WeatherIcon(code: w).font(.system(size: 48))
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(u.tempShort(day.maxC)).font(.system(size: 46, weight: .semibold, design: .rounded))
-                        Text("/ \(u.tempShort(day.minC))").font(.title2).foregroundStyle(.secondary)
+                        Text(t.short(day.maxC)).font(.system(size: 46, weight: .semibold, design: .rounded))
+                        Text("/ \(t.short(day.minC))").font(.title2).foregroundStyle(.secondary)
                     }
+                    if let s = t.secondPair(day.maxC, day.minC) { Text(s).font(.subheadline).foregroundStyle(.secondary) }
                     Text(w.label).font(.headline)
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(w.label), high \(u.tempShort(day.maxC)), low \(u.tempShort(day.minC))")
+            .accessibilityLabel("\(w.label), high \(t.shortText(day.maxC)), low \(t.shortText(day.minC))")
             if let story {
                 Text(story).font(.body)
                     .fixedSize(horizontal: false, vertical: true)
@@ -134,8 +136,8 @@ struct DayCard: View {
 
     // MARK: Chart
 
-    private func chartCard(_ u: Units, _ tz: TimeZone, _ hours: [HourPoint]) -> some View {
-        let temps = hours.compactMap(\.tempC).map(u.tempValue)
+    private func chartCard(_ tz: TimeZone, _ hours: [HourPoint]) -> some View {
+        let temps = hours.compactMap(\.tempC).map(model.temps.main.value)
         let hi = temps.max() ?? 0
         let lo = temps.min() ?? 0
         let span = max(hi - lo, 6)
@@ -151,7 +153,7 @@ struct DayCard: View {
                 Text("Through the day").font(.headline)
                 Spacer()
             }
-            if let f = focus { readout(f, u, tz) }
+            if let f = focus { readout(f, tz) }
             Chart {
                 // Hours under 5 % draw nothing rather than a stray sliver.
                 ForEach(hours.filter { ($0.precipProb ?? 0) >= 5 }) { h in
@@ -162,7 +164,7 @@ struct DayCard: View {
                 }
                 ForEach(hours) { h in
                     if let t = h.tempC {
-                        LineMark(x: .value("Hour", h.time), y: .value("Temperature", u.tempValue(t)))
+                        LineMark(x: .value("Hour", h.time), y: .value("Temperature", model.temps.main.value(t)))
                             .interpolationMethod(.monotone)
                             .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
                             .foregroundStyle(.orange)
@@ -171,7 +173,7 @@ struct DayCard: View {
                 if let f = focus {
                     RuleMark(x: .value("Hour", f.time)).foregroundStyle(Color.secondary.opacity(0.4))
                     if let t = f.tempC {
-                        PointMark(x: .value("Hour", f.time), y: .value("Temperature", u.tempValue(t)))
+                        PointMark(x: .value("Hour", f.time), y: .value("Temperature", model.temps.main.value(t)))
                             .foregroundStyle(.orange).symbolSize(70)
                     }
                 }
@@ -207,12 +209,12 @@ struct DayCard: View {
         return hours.first(where: DaySummary.isWet) ?? hours.max { ($0.tempC ?? -99) < ($1.tempC ?? -99) }
     }
 
-    private func readout(_ h: HourPoint, _ u: Units, _ tz: TimeZone) -> some View {
+    private func readout(_ h: HourPoint, _ tz: TimeZone) -> some View {
         let w = WMO.describe(h.code, isDay: h.isDay)
         return HStack(spacing: 8) {
             WeatherIcon(code: w).font(.title3)
             Text(hourText(h.time, tz)).font(.subheadline.weight(.semibold))
-            Text("\(w.label) · \(u.tempShort(h.tempC)) · \(h.precipProb.map { "\(Int($0.rounded())) %" } ?? "—")")
+            Text("\(w.label) · \(model.temps.shortText(h.tempC)) · \(h.precipProb.map { "\(Int($0.rounded())) %" } ?? "—")")
                 .font(.subheadline).foregroundStyle(.secondary)
             Spacer(minLength: 0)
         }
@@ -253,7 +255,8 @@ struct DayCard: View {
             GridRow {
                 DayTile(icon: "wind", title: "Wind", value: u.speed(day.windMaxMs), detail: wind)
                 DayTile(icon: "thermometer.medium", title: "Feels like",
-                        value: "\(u.tempShort(day.apparentMaxC)) / \(u.tempShort(day.apparentMinC))", detail: "high / low")
+                        value: "\(model.temps.short(day.apparentMaxC)) / \(model.temps.short(day.apparentMinC))",
+                        detail: (model.temps.secondPair(day.apparentMaxC, day.apparentMinC).map { "\($0) · " } ?? "") + "high / low")
             }
             GridRow {
                 DayTile(icon: "sun.horizon.fill", title: "Daylight", value: sun, detail: sunTimes)

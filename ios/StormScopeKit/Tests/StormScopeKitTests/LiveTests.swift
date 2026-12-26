@@ -105,7 +105,7 @@ struct LiveTripTests {
         let road = RoadIce.evaluate(w.samples, stations, now: .now)
         print("LIVE rwis", states, stations.count, "stations;", road.stations.count, "near route;", road.stations.prefix(3).map { "\($0.name) \($0.state) \($0.ageMin ?? -1) min" })
         #expect(!stations.isEmpty)
-        let st = TripStory.stretches(w.samples, conditions: w.samples.map { RoadIce.effective($0, nil, units: .imperial) })
+        let st = TripStory.stretches(w.samples, conditions: w.samples.map { RoadIce.effective($0, nil, temps: TempStyle(.fahrenheit)) })
         print("LIVE story", TripStory.headline(st) ?? "-", st.map(\.title), "via", r.via ?? "-")
         let o = try await Journey.compare(r, departures: Departures.candidates(now: .now, chosen: nil), hazards: h, units: .imperial)
         for x in o { print("LIVE leave", x.departure.formatted(), TripStory.headline(x.stretches) ?? "-", x.alerts.map(\.event), x.stretches.map(\.name)) }

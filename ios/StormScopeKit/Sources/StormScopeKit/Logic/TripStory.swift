@@ -253,7 +253,7 @@ public enum Departures {
     }
 
     public static func option(_ samples: [JourneySample], arrival: Date, departure: Date, hazards: HazardReport?, units: Units) -> DepartureOption {
-        let st = TripStory.stretches(samples, conditions: samples.map { RoadIce.effective($0, nil, units: units) })
+        let st = TripStory.stretches(samples, conditions: samples.map { RoadIce.effective($0, nil, temps: TempStyle(TempScale(units))) })
         let hits = (hazards?.reevaluated(samples).hits ?? []).filter { severity($0.hazard) > .clear }
         let worst = hits.map { severity($0.hazard) }.max()
         let alertS = hits.filter { severity($0.hazard) == worst }.map { $0.lastEta.timeIntervalSince($0.firstEta) }.max() ?? 0

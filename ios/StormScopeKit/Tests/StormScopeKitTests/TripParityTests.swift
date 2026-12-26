@@ -120,10 +120,10 @@ import Testing
         #expect(r.stations.map(\.confirmsIce) == [false, true, false])
         #expect(r.stations.map(\.watchOnTrip) == [false, false, false])
         #expect(r.stations.map(\.ageMin) == [110, -15, 10])
-        #expect(RoadIce.effective(Self.samples[3], r.samples[3], units: .imperial).label == "Icy — RWIS confirmed (S1, pavement 28 °F)")
-        #expect(RoadIce.effective(Self.samples[10], r.samples[10], units: .imperial).label == "Fair")
+        #expect(RoadIce.effective(Self.samples[3], r.samples[3], temps: TempStyle(.fahrenheit)).label == "Icy — RWIS confirmed (S1, pavement 28 °F)")
+        #expect(RoadIce.effective(Self.samples[10], r.samples[10], temps: TempStyle(.fahrenheit)).label == "Fair")
         var ice = Self.samples[3]
         ice.condition = Condition(code: "ice", label: "x", severity: .severe)
-        #expect(RoadIce.effective(ice, nil, units: .imperial).label == "Possible ice (forecast)")
+        #expect(RoadIce.effective(ice, nil, temps: TempStyle(.fahrenheit)).label == "Possible ice (forecast)")
     }
 }
