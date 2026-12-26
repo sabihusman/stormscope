@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { MapLayerMouseEvent } from 'maplibre-gl'
+import { T } from '../lib/temps'
 import { U } from '../lib/units'
 import { timeAgo } from '../lib/time'
 import { store, useApp } from '../state/store'
@@ -28,7 +29,7 @@ export function StationLayer() {
     }, labelLayer(map))
     const onClick = (e: MapLayerMouseEvent) => {
       e.preventDefault()
-      const units = store.get().units
+      const { units, temps } = store.get()
       store.set({
         selection: {
           kind: 'station',
@@ -38,7 +39,7 @@ export function StationLayer() {
             `${U.distance(obs.distanceM, units)} away · observed ${timeAgo(obs.observedAt)}`,
             `Pressure ${U.pressure(obs.pressureHpa, units)} · humidity ${obs.humidityPct == null ? '—' : obs.humidityPct.toFixed(0) + ' %'}`,
             `Wind ${windLabel(obs, units)}`,
-            `Temperature ${U.temp(obs.tempC, units, 1)}`,
+            `Temperature ${T.text(obs.tempC, temps, 1)}`,
           ],
           source: 'NOAA NWS',
           updated: obs.observedAt,

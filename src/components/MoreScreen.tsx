@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNow } from '../hooks/useMisc'
 import { Credits } from './Credits'
+import { T } from '../lib/temps'
 import { timeAgo } from '../lib/time'
 import { currentUsgsOnly, reportingNoaa } from '../lib/rivers'
 import { forgetPlaces, store, useApp, type MorePage } from '../state/store'
@@ -57,6 +58,7 @@ function MoreList() {
   const rivers = useApp((s) => s.rivers)
   const station = useApp((s) => s.station)
   const units = useApp((s) => s.units)
+  const temps = useApp((s) => s.temps)
   const mode = useApp((s) => s.mode)
   const savedCount = useApp((s) => s.savedPlaces.length)
   const now = useNow()
@@ -73,7 +75,7 @@ function MoreList() {
     rivers: noaa ? (high ? `${high} of ${noaa.length} reporting NOAA gauges high${usgsNote}` : `${noaa.length} NOAA gauges reporting${usgsNote}`) : rivers.state === 'loading' ? 'Loading gauges…' : 'Gauges and flood stages nearby',
     station: station.data ? `${station.data.name} · ${timeAgo(station.data.observedAt, now)}` : station.state === 'loading' ? 'Loading station…' : 'not loaded',
     places: savedCount ? `${savedCount} saved · switch, share or remove` : 'Keep places and switch between them in one tap',
-    settings: `Mode: ${mode === 'lite' ? 'Lite' : 'Full'} · ${units === 'imperial' ? 'Imperial' : 'Metric'} · saved place`,
+    settings: `Mode: ${mode === 'lite' ? 'Lite' : 'Full'} · ${units === 'imperial' ? 'Imperial' : 'Metric'} · ${T.name(temps)} · saved place`,
     sources: `${checked ? `${checked} · ` : ''}when each source was last fetched`,
     help: 'River gauge colours, wind streaks, air-quality discs',
     about: 'Map and data sources, with credits',

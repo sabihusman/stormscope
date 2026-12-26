@@ -6,6 +6,7 @@ import { wmo } from '../lib/wmo'
 import { haversine } from '../lib/geo'
 import { bearingLabel, sampleBlocks } from '../lib/gridSample'
 import { clock, readingAge, timeAgo } from '../lib/time'
+import { T } from '../lib/temps'
 import { U, type Units } from '../lib/units'
 import { compass } from '../lib/wind'
 import { openMonitor, siteStyle } from '../lib/monitorSites'
@@ -13,6 +14,7 @@ import { aqiCategory } from '../lib/aqi'
 import { go, setJourneyTo, setPlace, store, useApp, useVisibleBlocks, type Selection } from '../state/store'
 import type { PlaceForecast } from '../types'
 import { gaugeLines } from '../lib/gauges'
+import { BigTemp, HourTemp } from './Temps'
 
 /** A gauge selection redrawn from the current gauge list (one source for the list, the map and the sheet). */
 function useLiveSelection(sel: Selection | null): Selection | null {
@@ -52,6 +54,7 @@ export function PointChip() {
   const sheet = useApp((s) => s.sheet)
   const place = useApp((s) => s.place)
   const units = useApp((s) => s.units)
+  const temps = useApp((s) => s.temps)
   const blocks = useVisibleBlocks()
   const now = useNow()
   // The chip fades and slides in and out (150 ms); it stays mounted with its last selection while closing.
@@ -72,7 +75,7 @@ export function PointChip() {
   const rain24 = pf.data ? pf.data.hourly.slice(0, 24).reduce((a, x) => a + (x.precipMm ?? 0), 0) : sample?.rain24Mm
   const main = isPoint
     ? c && w
-      ? `${U.temp(c.tempC, units)} · ${w.label} · wind ${c.windDirDeg != null ? compass(c.windDirDeg) + ' ' : ''}${U.speed(c.windMs, units)}`
+      ? `${T.text(c.tempC, temps)} · ${w.label} · wind ${c.windDirDeg != null ? compass(c.windDirDeg) + ' ' : ''}${U.speed(c.windMs, units)}`
       : sample
         ? `${sample.precipNowMm >= 0.1 ? `${U.precip(sample.precipNowMm, units, 1)}/h now` : sample.cloudPct >= 70 ? 'Cloudy' : sample.cloudPct >= 30 ? 'Partly cloudy' : 'Clear'} · wind ${compass(sample.windDirDeg)} ${U.speed(sample.windMs, units)}`
         : pf.error
@@ -85,7 +88,7 @@ export function PointChip() {
       <span className="chip-ico" aria-hidden="true">
         {isPoint ? (w ? w.icon : '📍') : h.icon}
       </span>
-      <div className="chip-body">
+      <div className={`chip-body ${isPoint && temps.both ? 'both' : ''}`}>
         <strong>{main}</strong>
         <small className="muted">{sub}</small>
       </div>
@@ -238,7 +241,7 @@ function PointStrip({ hours, sample, rain24, modelTime, now }: Readonly<{ hours:
                 <span className="hour-i" aria-hidden="true">
                   {hw.icon}
                 </span>
-                <span className="hour-temp">{U.temp(x.tempC, units)}</span>
+                <HourTemp c={x.tempC} />
                 <span className="hour-p muted">{x.precipMm && x.precipMm >= 0.1 ? U.precip(x.precipMm, units, 1) : ''}</span>
               </li>
             )
@@ -269,6 +272,7 @@ export function PointDetails() {
   const sel = useLiveSelection(useApp((s) => s.selection))
   const place = useApp((s) => s.place)
   const units = useApp((s) => s.units)
+  const temps = useApp((s) => s.temps)
   const blocks = useVisibleBlocks()
   const now = useNow()
   const sample = useMemo(() => (sel ? sampleBlocks(blocks, sel.lngLat, now) : null), [sel, blocks, now])
@@ -301,13 +305,13 @@ export function PointDetails() {
       {!isPoint && !!sel.readings?.length && <MonitorRows sel={sel} now={now} />}
       {c && w && (
         <div className="cond-main">
-          <span className="cond-temp">{U.temp(c.tempC, units)}</span>
+          <BigTemp c={c.tempC} />
           <div className="cond-text">
             <strong>
               <span aria-hidden="true">{w.icon}</span> {w.label}
             </strong>
             <span className="muted">
-              Feels like {U.temp(c.apparentC, units)} · wind {c.windDirDeg != null ? compass(c.windDirDeg) + ' ' : ''}
+              Feels like {T.text(c.apparentC, temps)} · wind {c.windDirDeg != null ? compass(c.windDirDeg) + ' ' : ''}
               {U.speed(c.windMs, units)}
               {c.gustMs != null && c.gustMs >= 11 ? `, gusts ${U.speed(c.gustMs, units)}` : ''}
               {c.precipMm ? ` · rain ${U.precip(c.precipMm, units)}/h` : ''}
