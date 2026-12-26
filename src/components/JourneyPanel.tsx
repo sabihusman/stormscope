@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState } from 'react'
 import { useNow, useWide } from '../hooks/useMisc'
 import { clock, dayClock, timeAgo } from '../lib/time'
+import { fToC, T, type TempStyle } from '../lib/temps'
 import { U } from '../lib/units'
 import { isCapped, SEVERITY_COLORS, type JourneySample, type Severity } from '../lib/journey'
 import { go, selectRoute, setJourneyTo, store, useApp } from '../state/store'
@@ -60,6 +61,7 @@ export function JourneyPanel() {
   const place = useApp((s) => s.place)
   const placeLabel = useApp((s) => s.placeLabel)
   const units = useApp((s) => s.units)
+  const temps = useApp((s) => s.temps)
   const replay = useApp((s) => s.replay)
   const closeNonce = useApp((s) => s.closePanelsNonce)
   const [dialog, setDialog] = useState<'edit' | 'compare' | null>(null)
@@ -74,7 +76,7 @@ export function JourneyPanel() {
   const shift = w ? departure - w.departureMs : 0
   const road = j.road.data
   const roadByIdx = new Map<number, RoadSample>((road?.samples ?? []).map((r) => [r.idx, r]))
-  const cond = (s: JourneySample) => effectiveCondition(s, roadByIdx.get(s.idx), units)
+  const cond = (s: JourneySample) => effectiveCondition(s, roadByIdx.get(s.idx), temps)
   const st = w ? toStretches(w.samples, w.samples.map(cond)) : []
   const towns = useTowns(route && w ? st.slice(0, -1).map((x) => w.samples[Math.min(x.last + 1, w.samples.length - 1)]).map((s) => ({ idx: s.idx, lng: s.lngLat.lng, lat: s.lngLat.lat })) : [])
 
@@ -159,7 +161,7 @@ export function JourneyPanel() {
           <VerdictCard st={st} route={route} departure={departure} alertSev={Math.max(0, ...(j.hazards.data?.hits ?? []).map((h) => alertSeverity(h.hazard))) as Severity} story={story(st, townAtEnd, (ms) => clock(ms + shift))} failed={j.weather.state === 'error'} updating={j.weather.state === 'loading' && Math.abs(shift) > 60_000} units={units} />
           {/* Alerts you would drive into come right under the answer; otherwise the drive does. */}
           {alerted && alertsCard}
-          <StretchesCard st={st} samples={w.samples} cond={cond} shift={shift} from={shortName(from)} townAtEnd={townAtEnd} units={units} />
+          <StretchesCard st={st} samples={w.samples} cond={cond} shift={shift} from={shortName(from)} townAtEnd={townAtEnd} units={units} temps={temps} />
           {!alerted && alertsCard}
           <div className="trip-box route-card">
             <div className="route-summary">
@@ -192,7 +194,7 @@ export function JourneyPanel() {
           </div>
           <details className="trip-checked">
             <summary>How this was checked</summary>
-            <Checked j={j} cond={cond} shift={shift} roadByIdx={roadByIdx} units={units} replay={!!replay} />
+            <Checked j={j} cond={cond} shift={shift} roadByIdx={roadByIdx} units={units} temps={temps} replay={!!replay} />
           </details>
         </>
       )}
@@ -275,23 +277,22 @@ export function DriveBar({ st }: Readonly<{ st: TripStretch[] }>) {
   )
 }
 
-/** "37 °F to 41 °F", one value when they round to the same, or nothing without readings. */
-function tempRange(temps: number[], units: AppUnits): string {
-  if (!temps.length) return ''
-  const lo = Math.min(...temps)
-  const hi = Math.max(...temps)
-  return Math.round(lo) === Math.round(hi) ? U.temp(temps[0], units) : `${U.temp(lo, units)} to ${U.temp(hi, units)}`
+/** "37 °F to 41 °F" (one value when they round to the same) and the other scale's "3° to 5 °C"; nothing without readings. */
+function tempRange(readings: number[], temps: TempStyle): { main: string; second: string | null } {
+  if (!readings.length) return { main: '', second: null }
+  const lo = Math.min(...readings)
+  const hi = Math.max(...readings)
+  return { main: T.mainRange(lo, hi, temps), second: T.secondPair(lo, hi, temps, ' to ') }
 }
 
 /** The drive as a few stretches of one kind of weather each; a stretch opens to its numbers. */
-function StretchesCard({ st, samples, cond, shift, from, townAtEnd, units }: Readonly<{ st: TripStretch[]; samples: JourneySample[]; cond: (s: JourneySample) => ReturnType<typeof effectiveCondition>; shift: number; from: string; townAtEnd: (i: number) => string | null; units: AppUnits }>) {
+function StretchesCard({ st, samples, cond, shift, from, townAtEnd, units, temps }: Readonly<{ st: TripStretch[]; samples: JourneySample[]; cond: (s: JourneySample) => ReturnType<typeof effectiveCondition>; shift: number; from: string; townAtEnd: (i: number) => string | null; units: AppUnits; temps: TempStyle }>) {
   return (
     <div className="trip-box stretches">
       <DriveBar st={st} />
       {st.map((x, i) => {
         const part = samples.slice(x.first, x.last + 1)
-        const temps = part.map((s) => s.tempC).filter((t): t is number => t != null)
-        const range = tempRange(temps, units)
+        const range = tempRange(part.map((s) => s.tempC).filter((t): t is number => t != null), temps)
         const gust = Math.max(0, ...part.map((s) => s.gustKmh ?? 0))
         const vis = Math.min(...part.map((s) => s.visibilityM ?? Infinity))
         const a = i === 0 ? from : townAtEnd(i - 1)
@@ -313,12 +314,13 @@ function StretchesCard({ st, samples, cond, shift, from, townAtEnd, units }: Rea
               </span>
               <span className="stretch-side">
                 <span>{clock(x.start + shift)}</span>
-                <small className="muted">{range}</small>
+                <small className="muted">{range.main}</small>
+                {range.second && <small className="muted">{range.second}</small>}
               </span>
             </summary>
             <dl className="stretch-facts">
               <dt>Temperature</dt>
-              <dd>{range || '—'}</dd>
+              <dd>{range.second ? `${range.main} (${range.second})` : range.main || '—'}</dd>
               <dt>Strongest gust</dt>
               <dd>{gust ? U.speed(gust / 3.6, units) : '—'}</dd>
               <dt>Lowest visibility</dt>
@@ -394,7 +396,7 @@ function AlertsCard({ r, road, weatherAt, units }: Readonly<{ r: ReturnType<type
 }
 
 /** The technical notes, out of the way: every stop, each source and when it answered, and the road sensors. */
-function Checked({ j, cond, shift, roadByIdx, units, replay }: Readonly<{ j: ReturnType<typeof store.get>['journey']; cond: (s: JourneySample) => ReturnType<typeof effectiveCondition>; shift: number; roadByIdx: Map<number, RoadSample>; units: AppUnits; replay: boolean }>) {
+function Checked({ j, cond, shift, roadByIdx, units, temps, replay }: Readonly<{ j: ReturnType<typeof store.get>['journey']; cond: (s: JourneySample) => ReturnType<typeof effectiveCondition>; shift: number; roadByIdx: Map<number, RoadSample>; units: AppUnits; temps: TempStyle; replay: boolean }>) {
   const now = useNow()
   const w = j.weather.data!
   const route = j.routes.data?.routes[j.selected]
@@ -407,7 +409,7 @@ function Checked({ j, cond, shift, roadByIdx, units, replay }: Readonly<{ j: Ret
         {thin(w.samples, 14).map((s) => (
           <li key={s.idx} className={`sev-${cond(s).severity}`}>
             {/* A real button over the whole row, so the row opens from the keyboard too. */}
-            <button type="button" className="row-open" aria-label={`Details at ${clock(etaOf(s))}: ${cond(s).label}`} onClick={() => store.set({ selection: sampleSelection({ ...s, eta: etaOf(s) }, units, roadByIdx.get(s.idx)) })} />
+            <button type="button" className="row-open" aria-label={`Details at ${clock(etaOf(s))}: ${cond(s).label}`} onClick={() => store.set({ selection: sampleSelection({ ...s, eta: etaOf(s) }, units, temps, roadByIdx.get(s.idx)) })} />
             <span className="strip-time">{clock(etaOf(s))}</span>
             <span className="strip-icon" aria-hidden="true">
               {iconFor(cond(s), s)}
@@ -416,7 +418,7 @@ function Checked({ j, cond, shift, roadByIdx, units, replay }: Readonly<{ j: Ret
               {cond(s).label}
               <small className="muted">
                 {' '}
-                · {U.temp(s.tempC, units)}
+                · {T.text(s.tempC, temps)}
                 {s.precipMm ? ` · ${U.precip(s.precipMm, units)}/h` : ''}
                 {s.gustKmh && s.gustKmh >= 40 ? ` · gusts ${U.speed(s.gustKmh / 3.6, units)}` : ''}
                 {s.resolution === 'minutely' ? ' · 15-min' : ''}
@@ -509,9 +511,19 @@ function HitRow({ hits, units }: { hits: HazardHit[]; units: ReturnType<typeof s
 
 const STATE_LABEL: Record<string, string> = { ice: 'ICE', watch: 'Watch', wet: 'wet', dry: 'dry', unknown: 'no reading' }
 
+/** "pavement 34 °F, Wet — 12 min ago"; a replay gives the clock time of the reading instead of its age. */
+function sensorReading(st: RoadReport['stations'][number], temps: TempStyle, replay: boolean): string {
+  if (st.obsTime == null) return 'no observation'
+  const age = (st.ageMin ?? 0) < 1 ? 'just now' : `${st.ageMin} min ago`
+  const when = replay ? `obs ${clock(st.obsTime)}` : age
+  const pavement = T.text(st.pavementF == null ? null : fToC(st.pavementF), temps)
+  return `pavement ${pavement}, ${condText(st.condition)} — ${when}`
+}
+
 /** RWIS station chips + what they mean for this trip. Stale or empty sensors are "unknown", never "no ice". */
 function RoadSection({ r, replay }: { r: ReturnType<typeof store.get>['journey']['road']; replay: boolean }) {
   const units = useApp((s) => s.units)
+  const temps = useApp((s) => s.temps)
   const d: RoadReport | null = r.data
   const now = useNow()
   return (
@@ -541,9 +553,7 @@ function RoadSection({ r, replay }: { r: ReturnType<typeof store.get>['journey']
                 <li key={st.id} className={`chip-${st.stale ? 'stale' : st.state}`}>
                   <strong>{st.name}</strong>
                   <span>
-                    {st.obsTime == null
-                      ? 'no observation'
-                      : `pavement ${st.pavementF != null ? U.temp(((st.pavementF - 32) * 5) / 9, units) : '—'}, ${condText(st.condition)} — ${replay ? `obs ${clock(st.obsTime)}` : st.ageMin! < 1 ? 'just now' : `${st.ageMin} min ago`}`}
+                    {sensorReading(st, temps, replay)}
                     {st.stale ? ' · stale/unknown' : ''}
                     {st.confirmsIce
                       ? ' · confirms ICY on this trip'
@@ -576,16 +586,24 @@ function RoadSection({ r, replay }: { r: ReturnType<typeof store.get>['journey']
   )
 }
 
-export function sampleSelection(s: JourneySample, units: ReturnType<typeof store.get>['units'], road?: RoadSample) {
-  const c = effectiveCondition(s, road, units)
+/** The nearest road sensor's line in a stop's details. */
+function sensorLine(st: NonNullable<RoadSample['station']>, units: AppUnits, temps: TempStyle): string {
+  const pavement = st.pavementF == null ? '' : `, pavement ${T.text(fToC(st.pavementF), temps)}`
+  return `RWIS ${st.name}: ${condText(st.condition)}${pavement} at ${clock(st.obsTime)} (${U.distance(st.distM, units)} from route)`
+}
+
+export function sampleSelection(s: JourneySample, units: AppUnits, temps: TempStyle, road?: RoadSample) {
+  const c = effectiveCondition(s, road, temps)
+  const precip = s.precipMm == null ? '—' : `${U.precip(s.precipMm, units)}/h`
+  const snow = s.snowCm ? ` · snow ${s.snowCm.toFixed(1)} cm/h` : ''
   return {
     kind: 'journey' as const,
     lngLat: s.lngLat,
     title: `${clock(s.eta)} · ${c.label}`,
     lines: [
-      ...(road?.station ? [`RWIS ${road.station.name}: ${condText(road.station.condition)}${road.station.pavementF != null ? `, pavement ${U.temp(((road.station.pavementF - 32) * 5) / 9, units)}` : ''} at ${clock(road.station.obsTime)} (${U.distance(road.station.distM, units)} from route)`] : []),
+      ...(road?.station ? [sensorLine(road.station, units, temps)] : []),
       `${U.distance(s.distM, units)} into the trip · ETA ${dayClock(s.eta)}`,
-      `${U.temp(s.tempC, units)} · precip ${s.precipMm != null ? U.precip(s.precipMm, units) + '/h' : '—'}${s.snowCm ? ` · snow ${s.snowCm.toFixed(1)} cm/h` : ''}`,
+      `${T.text(s.tempC, temps)} · precip ${precip}${snow}`,
       `Gusts ${U.speed(s.gustKmh != null ? s.gustKmh / 3.6 : null, units)} · visibility ${U.distance(s.visibilityM, units)} · cloud ${s.cloudPct ?? '—'} %`,
       `Resolution: ${s.resolution === 'minutely' ? '15-minutely (native)' : 'hourly'}`,
     ],

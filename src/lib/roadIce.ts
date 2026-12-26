@@ -8,6 +8,7 @@
  * no readings is "unknown" — never "no ice".
  */
 import { haversine } from './geo'
+import { fToC, T, type TempStyle } from './temps'
 import type { JourneySample, Condition } from './journey'
 import { worstSensor, type PavementState, type RwisStation } from '../api/rwis'
 
@@ -126,17 +127,19 @@ export function evaluateRoadIce(samples: JourneySample[], stations: RwisStation[
   return { samples: out, stations: [...chips.values()].sort((a, b) => a.distToRouteM - b.distToRouteM), evaluatedAt: Date.now(), now, mode }
 }
 
+const ONE_SCALE: TempStyle = { main: 'fahrenheit', both: false }
+
 /** Forecast condition merged with the road report for display/colouring. */
 /** Sensor condition text for display: feed placeholders ("NA", "N/A", blank) become "no reading". */
 export function condText(c: string | null | undefined): string {
   return c && !/^\s*(n\/?a|null|none|-+)?\s*$/i.test(c) ? c : 'no reading'
 }
 
-export function effectiveCondition(sample: JourneySample, road?: RoadSample, units: 'metric' | 'imperial' = 'imperial'): Condition {
+export function effectiveCondition(sample: JourneySample, road?: RoadSample, temps: TempStyle = ONE_SCALE): Condition {
   const c = sample.condition
   const stn = road?.station ? road.station.name.replace(/\s*\(.*\)$/, '') : ''
   const f = road?.station?.pavementF
-  const pav = f != null ? `, pavement ${units === 'imperial' ? `${Math.round(f)} °F` : `${Math.round(((f - 32) * 5) / 9)} °C`}` : ''
+  const pav = f != null ? `, pavement ${T.text(fToC(f), temps)}` : ''
   if (road?.status === 'icy-confirmed' && road.station) {
     return { code: 'ice', label: `Icy — RWIS confirmed (${stn}${pav})`, severity: 3 }
   }

@@ -69,6 +69,7 @@ const SUITES = [
   { name: 'pwa', script: 'pwa-check.mjs', live: 'the service worker and caches of the real deployment' },
   { name: 'flows', script: 'flows-check.mjs', live: 'conditions within 15 s of a grant / an address on real latency' },
   { name: 'units', script: 'units-check.mjs' },
+  { name: 'temps', script: 'temps-check.mjs' },
   { name: 'playbar', script: 'playbar-check.mjs' },
   { name: 'flood-tile', script: 'flood-tile-check.mjs' },
   { name: 'daily', script: 'daily-check.mjs' },

@@ -2,6 +2,12 @@
 
 The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
 
+## 2026-12-25 — Both temperatures, on the web
+
+- **The same choice as on the iPhone**: a main scale and "Show both °F and °C", off by default, in More → Settings. `src/lib/temps.ts` writes every temperature; it and the iPhone's `TempStyle` are one rule, checked against the same values (`temps-check.mjs`): change both together.
+- **The °C / °F chip on Now still changes every unit with one tap**, until someone picks the main temperature apart from the units (°C with miles). Then it changes the temperature only, so a tap there and back never loses the miles. Picking units again joins the two.
+- **On the web the first figure of a pair keeps its letter** ("70 °F to 79 °F", then "21° to 26 °C" under it), as it had before.
+
 ## 2026-12-25 — TestFlight build 2
 
 - **Version 1.0 (build 2) is on App Store Connect**, the same day as build 1, so that friends start with both temperatures. It is `main` at 1ee0399 with the build number raised, and stops working on 2027-03-25.
@@ -13,7 +19,6 @@ The choices that shaped StormScope, newest first, each with its reason. `BUILD_L
 - **The main scale is its own choice**, so °C can go with miles. Changing Units still sets it, so one tap is enough for most people.
 - **`TempStyle` (`StormScopeKit/Logic/Temperature.swift`) writes every temperature**, in the app and the widget; `Units` no longer does. Each scale rounds on its own from the stored °C, so "68° to 69° (20 °C)" is right.
 - **The chart's axis shows the main scale only**; the line above the chart gives both.
-- The web app has no such switch yet.
 
 ## 2026-12-25 — First TestFlight build
 

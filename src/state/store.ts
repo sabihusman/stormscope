@@ -6,6 +6,7 @@ import type { NowcastResult, RainfallCellsResult } from '../workers/client'
 export type { LayerId } from '../types'
 import type { Flowline } from '../api/nhd'
 import { defaultUnits, type Units } from '../lib/units'
+import { BOTH_KEY, SCALE_KEY, savedScale, savedTemps, scaleOf, type TempScale, type TempStyle } from '../lib/temps'
 import type { BBox, LngLat } from '../lib/geo'
 import { blockBBox, parseBlockKey, type BlockId, type BlockLevel } from '../lib/blocks'
 import type { SatFrames, SatProduct } from '../api/gibs'
@@ -195,6 +196,10 @@ export interface AppState {
   hourlySpan: HourlySpan
   is3D: boolean
   units: Units
+  /** The main temperature scale, and whether the other one is shown beside it. */
+  temps: TempStyle
+  /** The main scale was picked apart from the units (°C with miles): the chip on Now then leaves the units alone. */
+  tempApart: boolean
   /** Which screen corner the layer button lives in (phones). */
   fabCorner: FabCorner
   /** Its corner of the map area on wide layouts (default: under the zoom column, top-right); remembered separately. */
@@ -367,6 +372,8 @@ export const store = createStore<AppState>({
   })(),
   is3D: false,
   units: defaultUnits(),
+  temps: savedTemps(),
+  tempApart: savedScale() != null,
   fabCorner: ((): FabCorner => {
     try {
       const v = localStorage.getItem('stormscope.fabCorner')
@@ -762,13 +769,44 @@ export function setSatProduct(satProduct: SatProduct) {
   }
 }
 
-export function setUnits(units: Units) {
-  store.set({ units })
+function keep(key: string, value: string | null) {
   try {
-    localStorage.setItem('stormscope.units', units)
+    if (value == null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
   } catch {
-    /* ignore */
+    /* private mode: it holds for this visit */
   }
+}
+
+/** The unit system; the main temperature goes with it (pick another one afterwards in Settings to keep, say, °C with miles). */
+export function setUnits(units: Units) {
+  store.set((s) => ({ units, tempApart: false, temps: { ...s.temps, main: scaleOf(units) } }))
+  keep('stormscope.units', units)
+  keep(SCALE_KEY, null)
+}
+
+/** Settings > Temperature: the main scale alone, whatever the units are. */
+export function setMainTemp(main: TempScale) {
+  const tempApart = main !== scaleOf(store.get().units)
+  store.set((s) => ({ tempApart, temps: { ...s.temps, main } }))
+  keep(SCALE_KEY, tempApart ? main : null)
+}
+
+/** Settings > Temperature: show the other scale beside the main one. */
+export function setBothTemps(both: boolean) {
+  store.set((s) => ({ temps: { ...s.temps, both } }))
+  keep(BOTH_KEY, both ? '1' : '0')
+}
+
+/**
+ * The °C / °F chip on Now: one tap changes every unit, as long as the temperature goes with the units. Once they
+ * were picked apart in Settings (°C with miles), it changes the temperature only, there and back.
+ */
+export function tapTempChip(main: TempScale) {
+  if (store.get().temps.main === main) return
+  if (!store.get().tempApart) return setUnits(main === 'fahrenheit' ? 'imperial' : 'metric')
+  store.set((s) => ({ temps: { ...s.temps, main } }))
+  keep(SCALE_KEY, main)
 }
 
 /**

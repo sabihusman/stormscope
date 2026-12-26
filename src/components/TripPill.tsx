@@ -6,14 +6,14 @@ import { go, store, useApp } from '../state/store'
 /** On the map while the trip's route shows (phones): what the trip is like, the way back to it, and a × that takes the route off the map. */
 export function TripPill() {
   const j = useApp((s) => s.journey)
-  const units = useApp((s) => s.units)
+  const temps = useApp((s) => s.temps)
   const w = j.weather.data
   if (!j.to || !w) return null
   const road = new Map((j.road.data?.samples ?? []).map((r) => [r.idx, r]))
   // Weather loaded for another departure is not this trip's answer.
   const shift = (j.departure ?? Date.now()) - w.departureMs
   const outdated = Math.abs(shift) > 15 * 60_000 && !(j.departure == null && shift > 0)
-  const line = outdated ? 'Not updated for the new time yet' : headline(stretches(w.samples, w.samples.map((s) => effectiveCondition(s, road.get(s.idx), units))))
+  const line = outdated ? 'Not updated for the new time yet' : headline(stretches(w.samples, w.samples.map((s) => effectiveCondition(s, road.get(s.idx), temps))))
   return (
     <div className="trip-pill card">
       <button type="button" className="trip-pill-main" onClick={() => go('trip')} aria-label={`Trip to ${shortName(j.to.name)}. ${line ?? ''}. Back to the trip`}>

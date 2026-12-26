@@ -1,7 +1,7 @@
 /**
  * Unit system. All data is stored in SI-ish source units (mm, m/s, hPa, °C,
  * metres) plus USGS/NOAA river units (ft, ft³/s); these helpers format for
- * display in the user's chosen system.
+ * display in the user's chosen system. Temperatures have their own setting and are written by temps.ts.
  */
 export type Units = 'metric' | 'imperial'
 
@@ -32,9 +32,6 @@ export function deviceRegion(): string | null {
 const fmt = (v: number, digits: number) => v.toFixed(digits)
 
 export const U = {
-  temp: (c: number | null | undefined, u: Units, digits = 0) =>
-    c == null ? '—' : u === 'imperial' ? `${fmt((c * 9) / 5 + 32, digits)} °F` : `${fmt(c, digits)} °C`,
-
   /** Wind / speed from m/s. */
   speed: (ms: number | null | undefined, u: Units) =>
     ms == null ? '—' : u === 'imperial' ? `${fmt(ms * 2.23694, 0)} mph` : `${fmt(ms * 3.6, 0)} km/h`,

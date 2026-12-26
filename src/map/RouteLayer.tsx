@@ -67,7 +67,7 @@ export function RouteLayer() {
       const sample = s.journey.weather.data?.samples.find((x) => x.idx === f?.properties?.idx)
       if (!sample) return
       e.preventDefault()
-      store.set({ selection: sampleSelection(sample, s.units, s.journey.road.data?.samples.find((x) => x.idx === sample.idx)) })
+      store.set({ selection: sampleSelection(sample, s.units, s.temps, s.journey.road.data?.samples.find((x) => x.idx === sample.idx)) })
     }
     const onAlt = (e: MapLayerMouseEvent) => {
       const i = e.features?.[0]?.properties?.i

@@ -1696,6 +1696,17 @@ small {
   white-space: nowrap;
   flex: none;
 }
+/* Both temperatures: the main one keeps its place and size, the other one sits smaller under it. */
+.cond-temps {
+  flex: none;
+  display: grid;
+  gap: 4px;
+}
+.cond-temp2 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.1;
+}
 .cond-text {
   display: flex;
   flex-direction: column;
@@ -1712,6 +1723,9 @@ small {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.cond-observed.both {
+  white-space: normal;
 }
 .cond-sun {
   display: flex;
@@ -2052,6 +2066,10 @@ small {
 .day-rows .day-hl .lo {
   color: var(--muted);
 }
+.day-rows .day-hl2 {
+  display: block;
+  font-size: 12px;
+}
 .day-rows .day-p,
 .day-rows .day-amt {
   color: var(--muted);
@@ -2121,6 +2139,11 @@ small {
 }
 .hour-temp {
   font-weight: 600;
+}
+.hour-temp2 {
+  font-size: 11px;
+  min-height: 14px;
+  white-space: nowrap;
 }
 .hour-p {
   font-size: 11px;
@@ -2559,6 +2582,10 @@ small {
   overflow: hidden;
   line-height: 1.25;
 }
+/* Both temperatures take more room: a third line, so the wind is never cut off. */
+.chip-body.both strong {
+  -webkit-line-clamp: 3;
+}
 .chip-body small {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2985,6 +3012,17 @@ h3.strip-title {
   min-height: 36px;
 }
 
+/* ---- Settings: the main temperature, and the other one beside it ---- */
+.temps-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.temps-main button {
+  min-width: 48px;
+}
+
 /* ---- Station page: observation age as the headline, the fetch time secondary ---- */
 .obs-head {
   display: flex;
@@ -3221,7 +3259,8 @@ h3.strip-title {
   text-align: right;
   color: var(--muted);
 }
-.privacy-card {
+.privacy-card,
+.temps-card {
   margin: 10px 0;
   padding: 12px;
   display: flex;

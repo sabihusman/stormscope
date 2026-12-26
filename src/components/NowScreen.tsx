@@ -11,15 +11,17 @@ import { floodHere, floodKeyFor, riskWord } from '../lib/floodHere'
 import { alertsKnown, type AlertsUnknown } from '../lib/alertsKnown'
 import { alertWhen, clock, readingAge, timeAgo } from '../lib/time'
 import { pruneClosed, statusKey, summaryKey } from '../lib/nowClosed'
+import { T } from '../lib/temps'
 import { U, type Units } from '../lib/units'
 import { currentUsgsOnly, reportingNoaa } from '../lib/rivers'
 import { wmo } from '../lib/wmo'
 import { compass } from '../lib/wind'
-import { endFullLook, go, setHourlySpan, setLayer, setNowClosed, setUnits, startPickOnMap, store, useApp, wantFlood, type HourlySpan } from '../state/store'
+import { endFullLook, go, setHourlySpan, setLayer, setNowClosed, startPickOnMap, store, tapTempChip, useApp, wantFlood, type HourlySpan } from '../state/store'
 import { REFRESH, REPLAY_IN_URL } from '../state/DataController'
 import type { DayPoint, NwsAlert } from '../types'
 import { ErrorBoundary } from './ErrorBoundary'
 import { PlaceRow } from './PlaceRow'
+import { BigTemp, HourTemp } from './Temps'
 
 interface Props {
   onLocate: () => void
@@ -71,7 +73,6 @@ export function NowScreen({ onLocate, locating, promptOpen = false }: Props) {
   )
 }
 
-/** One-tap °C / °F on the Now screen — the same setting as More → Settings (client-side conversion only). */
 /** ", wind NW 10 mph" for the measured line (empty when the station sent no wind). */
 function measuredWind(o: { windSpeedMs?: number | null; windDirDeg?: number | null }, units: Units): string {
   if (o.windSpeedMs == null) return ''
@@ -91,14 +92,15 @@ function PeekBanner() {
   )
 }
 
+/** One-tap °C / °F on the Now screen — the same settings as More → Settings (client-side conversion only). */
 export function UnitsChip() {
-  const units = useApp((s) => s.units)
+  const main = useApp((s) => s.temps.main)
   return (
     <div className="segmented small units-chip" role="radiogroup" aria-label="Temperature units">
-      <button role="radio" aria-checked={units === 'metric'} className={units === 'metric' ? 'on' : ''} onClick={() => setUnits('metric')}>
+      <button role="radio" aria-checked={main === 'celsius'} className={main === 'celsius' ? 'on' : ''} onClick={() => tapTempChip('celsius')}>
         °C
       </button>
-      <button role="radio" aria-checked={units === 'imperial'} className={units === 'imperial' ? 'on' : ''} onClick={() => setUnits('imperial')}>
+      <button role="radio" aria-checked={main === 'fahrenheit'} className={main === 'fahrenheit' ? 'on' : ''} onClick={() => tapTempChip('fahrenheit')}>
         °F
       </button>
     </div>
@@ -245,6 +247,7 @@ export function ConditionsCard() {
   const station = useApp((s) => s.station)
   const place = useApp((s) => s.place)
   const units = useApp((s) => s.units)
+  const temps = useApp((s) => s.temps)
   const now = useNow()
   const retry = () => store.set((x) => ({ refreshNonce: x.refreshNonce + 1 }))
   const c = r.data?.current
@@ -313,13 +316,13 @@ export function ConditionsCard() {
     <div className={`card now-card conditions ${r.stale ? 'stale' : ''}`}>
       <small className="muted cond-stamp">Now · {stamp}</small>
       <div className="cond-main">
-        <span className="cond-temp">{U.temp(c.tempC, units)}</span>
+        <BigTemp c={c.tempC} />
         <div className="cond-text">
           <strong>
             <span aria-hidden="true">{w.icon}</span> {w.label}
           </strong>
           <span className="muted">
-            Feels like {U.temp(c.apparentC, units)} · wind {c.windDirDeg != null ? compass(c.windDirDeg) + ' ' : ''}
+            Feels like {T.text(c.apparentC, temps)} · wind {c.windDirDeg != null ? compass(c.windDirDeg) + ' ' : ''}
             {U.speed(c.windMs, units)}
             {c.gustMs != null && c.gustMs >= 11 ? `, gusts ${U.speed(c.gustMs, units)}` : ''}
             {c.precipMm ? ` · rain ${U.precip(c.precipMm, units)}/h` : ''}
@@ -328,9 +331,9 @@ export function ConditionsCard() {
         </div>
       </div>
       {observed && (
-        <div className="cond-observed" title={`Measured at ${observed.name}`}>
-          {/* One line on a phone: the reading and its age first, the station name last (it is the part that may be cut). */}
-          Measured {U.temp(observed.tempC, units)}
+        <div className={`cond-observed ${temps.both ? 'both' : ''}`} title={`Measured at ${observed.name}`}>
+          {/* One line on a phone (two with both temperatures): the reading and its age first, the station name last (it is the part that may be cut). */}
+          Measured {T.text(observed.tempC, temps)}
           {measuredWind(observed, units)} · {timeAgo(observed.observedAt, now)} at {observed.name}
         </div>
       )}
@@ -472,6 +475,7 @@ function dayLabel(day: DayPoint, today: string): string {
 export function DailyCard() {
   const r = useApp((s) => s.conditions)
   const units = useApp((s) => s.units)
+  const temps = useApp((s) => s.temps)
   const now = useNow()
   const retry = () => store.set((x) => ({ refreshNonce: x.refreshNonce + 1 }))
   const days = r.data?.daily ?? []
@@ -514,7 +518,8 @@ export function DailyCard() {
                   {w.icon}
                 </span>
                 <span className="day-hl">
-                  <strong>{U.temp(d.maxC, units)}</strong> <span className="lo">/ {U.temp(d.minC, units)}</span>
+                  <strong>{T.big(d.maxC, temps)}</strong> <span className="lo">/ {T.big(d.minC, temps)}</span>
+                  {temps.both && <small className="day-hl2 muted">{T.secondPair(d.maxC, d.minC, temps)}</small>}
                 </span>
                 <span className="day-p">{d.precipProb != null ? `${Math.round(d.precipProb)} %` : ''}</span>
                 <span className="day-amt">{amount}</span>
@@ -608,7 +613,7 @@ export function HourlyCard({ fixedSpan }: Readonly<{ fixedSpan?: HourlySpan }> =
                 <span className="hour-i" aria-hidden="true">
                   {w.icon}
                 </span>
-                <span className="hour-temp">{U.temp(tempC, units)}</span>
+                <HourTemp c={tempC} />
                 {/* The chance of rain on every card (it used to show only from 20 %), and the amount under it from a trace up. */}
                 <span className="hour-p" title="Chance of rain">{x.precipProb != null ? `${Math.round(x.precipProb)} %` : ''}</span>
                 <span className="hour-amt muted">{x.precipMm && x.precipMm >= 0.1 ? U.precip(x.precipMm, units, units === 'imperial' ? 2 : 1) : ''}</span>

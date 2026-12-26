@@ -4,12 +4,13 @@ import { floodHere, floodKeyFor, riskLabel, riskWord } from '../lib/floodHere'
 import type { RainHorizon } from '../types'
 import { haversine } from '../lib/geo'
 import { clock, timeAgo } from '../lib/time'
+import { otherScale, T, tempSymbol, type TempScale } from '../lib/temps'
 import { U, type Units } from '../lib/units'
 import { useNow, useReducedMotion, useWide } from '../hooks/useMisc'
 import { compass, windLabel } from '../lib/wind'
 import { describeGauge, openGauge, RISK_COLORS } from '../lib/gauges'
 import { AlertSettingsCard } from './AlertNotify'
-import { aggregate, forgetPlaces, go, isFull, removeRecent, setLayer, setMode, setSavePlacePref, setUnits, store, useApp, useVisibleBlocks, wantFlood, type Block, type Mode } from '../state/store'
+import { aggregate, forgetPlaces, go, isFull, removeRecent, setBothTemps, setLayer, setMainTemp, setMode, setSavePlacePref, setUnits, store, useApp, useVisibleBlocks, wantFlood, type Block, type Mode } from '../state/store'
 import { REFRESH } from '../state/DataController'
 import { splitGauges } from '../lib/rivers'
 import { OPEN_METEO_URL, openMeteoBudget, openMeteoCallsToday } from '../api/openMeteo'
@@ -33,9 +34,42 @@ export function UnitsToggle() {
     <div className="segmented small" role="radiogroup" aria-label="Units">
       {(['metric', 'imperial'] as Units[]).map((u) => (
         <button key={u} role="radio" aria-checked={units === u} className={units === u ? 'on' : ''} onClick={() => setUnits(u)}>
-          {u === 'metric' ? 'Metric · °C km mm' : 'Imperial · °F mi in'}
+          {u === 'metric' ? 'Metric · km mm' : 'Imperial · mi in'}
         </button>
       ))}
+    </div>
+  )
+}
+
+const SCALES: TempScale[] = ['fahrenheit', 'celsius']
+
+/** Settings > Temperature: the main scale, and a switch for the other one beside it. */
+export function TempsSetting() {
+  const temps = useApp((s) => s.temps)
+  return (
+    <div className="card temps-card">
+      <div className="panel-title">
+        <strong>Temperature</strong>
+      </div>
+      <div className="temps-main">
+        <span id="temps-main-label">Main temperature</span>
+        <div className="segmented small" role="radiogroup" aria-labelledby="temps-main-label">
+          {SCALES.map((s) => (
+            <button key={s} type="button" role="radio" aria-checked={temps.main === s} className={temps.main === s ? 'on' : ''} onClick={() => setMainTemp(s)}>
+              {tempSymbol(s)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="toggle-row">
+        <input type="checkbox" checked={temps.both} onChange={(e) => setBothTemps(e.target.checked)} />
+        <span>Show both °F and °C</span>
+      </label>
+      <small className="muted">
+        {temps.both
+          ? `${tempSymbol(temps.main)} comes first and ${tempSymbol(otherScale(temps.main))} is shown smaller beside it, for example ${T.text(20, temps)}.`
+          : `Temperatures are shown in ${tempSymbol(temps.main)} only.`}
+      </small>
     </div>
   )
 }
@@ -147,6 +181,7 @@ export function SavePlaceToggle() {
 export function StationPanel() {
   const r = useApp((s) => s.station)
   const units = useApp((s) => s.units)
+  const temps = useApp((s) => s.temps)
   const now = useNow()
   const o = r.data
   if (!o)
@@ -192,7 +227,7 @@ export function StationPanel() {
         </div>
         <div className="stat">
           <small>Temperature{o.provider === 'weather.gov' ? ' · measured' : ' · model'}</small>
-          <strong>{U.temp(o.tempC, units)}</strong>
+          <strong>{T.text(o.tempC, temps)}</strong>
         </div>
         <div className="stat wide">
           <small>Precipitation totals</small>
@@ -448,6 +483,7 @@ export function SettingsPanel() {
       </div>
       <ModeToggle />
       <UnitsToggle />
+      <TempsSetting />
       <small className="muted">Motion: {reduced ? 'reduced (from your system setting) — animations are simplified' : 'full — set “reduce motion” in your OS to simplify animations'}</small>
 
       <AlertSettingsCard />
