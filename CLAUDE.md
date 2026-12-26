@@ -56,7 +56,7 @@ cd ios && xcodebuild -project StormScope.xcodeproj -scheme StormScope \
 - Alerts on the phone are local notifications from a background refresh and from widget refreshes. There is no push server yet.
 - The map is MapLibre Native, pinned at 6.31.0.
 - Other sessions on the same Mac share the simulators: pick one that no other session is using.
-- **TestFlight:** version 1.0 (build 1) was uploaded on 2026-12-25, from `main` at 7d77861. Ask the owner before every upload. For the next one:
+- **TestFlight:** version 1.0 (build 2) is the latest, uploaded on 2026-12-25 from `main` at 1ee0399 plus the build number (4af7126). Ask the owner before every upload. For the next one:
   1. Raise `CURRENT_PROJECT_VERSION` in `ios/project.yml` (each upload needs a higher build number) and run `xcodegen generate -q`.
   2. Archive the `StormScope` scheme in Release for `generic/platform=iOS` with `-allowProvisioningUpdates`.
   3. Run `xcodebuild -exportArchive` with `method` `app-store-connect`, automatic signing, the team id and `destination` `export`; check the result, then repeat with `destination` `upload`.
