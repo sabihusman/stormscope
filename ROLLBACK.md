@@ -1,5 +1,32 @@
 # Rollback target
 
+Recorded 2026-12-25 (evening), when `main` at 299d2ef (PR #39: both °F and °C) was made live on the owner's word.
+
+| | Deployment |
+|---|---|
+| Rollback target (live until then) | `dpl_2yFAUf44NDwgYHAYWEf5YCFBpUW6` |
+| URL | https://stormscope-6tyta45fb-sabihusman-4178s-projects.vercel.app |
+| Bundle | `index-BQj21I2K.js` (commit 8cd1543, promoted late on 2026-12-24) |
+| Promoted over it | production build `dpl_A8wvFdSKGbyvobfRur2hhPCKxcvx` (stormscope-wc4egl3x8) of preview `dpl_Emo6CW3boydGeyAbETda1jsEKYxJ` (stormscope-k3dc4fm3z), bundle `index-D_5ErMOx.js` |
+
+One-line rollback (needs `vercel login` first):
+
+```bash
+npx vercel rollback dpl_2yFAUf44NDwgYHAYWEf5YCFBpUW6 --yes --scope sabihusman-4178s-projects
+```
+
+Verify after rolling back:
+
+```bash
+curl -s https://stormscope-two.vercel.app/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js'
+```
+
+Expected output: `assets/index-BQj21I2K.js`.
+
+Checked before promoting, on a local build with the preview's bundle name: `temps` 17/17, `allclear` 10/10, `firstrun` 32/32, `pwa` 8/8, `alerts` 17/17, `freshness` 14/14, `summary` 3/3, `units` 12/12, `departure` 15/15, `trip` 14/14, `flows` 25/25.
+
+## Late evening of 2026-12-24
+
 Recorded 2026-12-24 (late evening), when `main` at 8cd1543 (PR #33: "All clear" only when the alerts were really checked) was made live on the owner's word.
 
 | | Deployment |
