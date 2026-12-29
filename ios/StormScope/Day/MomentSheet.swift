@@ -53,11 +53,11 @@ struct MomentSheet: View {
         Section("Outside in \(p.name.components(separatedBy: ",")[0]), \(app.day.clock(t))") {
             if let h = day.forecast(p)?.hour(at: t) {
                 let w = WMO.describe(h.code, isDay: h.isDay)
-                LabeledContent("Sky") { Label(w.label, systemImage: w.symbol) }
+                LabeledContent("Sky") { HStack(spacing: 6) { WeatherIcon(code: w).accessibilityHidden(true); Text(w.label) } }
                 LabeledContent("Temperature", value: app.temps.text(h.tempC))
                 LabeledContent("Feels like", value: app.temps.text(h.apparentC))
                 LabeledContent("Chance of rain or snow", value: h.precipProb.map { "\(Int($0.rounded())) %" } ?? "No forecast")
-                LabeledContent("Amount", value: h.precipMm.map { "\(u.precip($0)) in the hour" } ?? "No forecast")
+                LabeledContent("Amount in the hour", value: h.precipMm.map { u.precip($0) } ?? "No forecast")
                 LabeledContent("Wind", value: "\(u.speed(h.windMs)), gusts \(u.speed(h.gustMs))")
                 if let f = day.forecast(p) { HourStrip(forecast: f, hours: 24, temps: app.temps) }
             } else {
@@ -78,7 +78,7 @@ struct MomentSheet: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                ForEach(c.option.alerts) { h in Label("\(h.event), until \(app.day.clock(h.validTo))", systemImage: "exclamationmark.triangle.fill").foregroundStyle(DayColors.bad) }
+                ForEach(c.option.alerts) { h in Label("\(h.event), until \(day.when(h.validTo))", systemImage: "exclamationmark.triangle.fill").foregroundStyle(DayColors.bad) }
             } header: {
                 Text("Along the drive")
             } footer: {

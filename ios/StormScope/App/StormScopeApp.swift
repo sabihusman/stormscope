@@ -51,6 +51,8 @@ struct RootView: View {
         let colors = eclipse.showsDark ? AppColors.dark : AppColors.light
         VStack(spacing: 0) {
             AppHeader(eclipse: eclipse, colors: colors)
+                // Larger than this, the place's name no longer fits beside its button.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 // Above the content, so the switch's warm glow at totality spills over the veiled screen instead of
                 // being cut off along the header's bottom edge.
                 .zIndex(1)

@@ -266,7 +266,7 @@ struct DayScreen: View {
                         } label: {
                             VStack(spacing: 1) {
                                 Text(clock(p.start)).font(.footnote.weight(.semibold))
-                                Text(p.title).font(.subheadline.weight(.heavy)).lineLimit(1).frame(maxWidth: 130)
+                                Text(p.title).font(.subheadline.weight(.heavy)).lineLimit(1).frame(maxWidth: typeSize.isAccessibilitySize ? 260 : 130)
                             }
                         }
                         .buttonStyle(ChipStyle(on: current == p.id, bad: s.troubled.contains(p.id)))

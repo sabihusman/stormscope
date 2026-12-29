@@ -255,7 +255,7 @@ public struct Day: Sendable {
     }
 
     /// The time, with the weekday when it is not the day shown.
-    private func when(_ t: Date) -> String {
+    public func when(_ t: Date) -> String {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = forecast(timeline.home)?.timeZone ?? .current
         let day = timeline.plans.first?.start ?? from
@@ -461,6 +461,14 @@ public struct Day: Sendable {
 
     private func list(_ s: [String]) -> String { s.count < 2 ? s.first ?? "" : s.dropLast().joined(separator: ", ") + " and " + s.last! }
 
+    /// What the forecast shows for the place until `end`; nil when any of it is missing.
+    private func dayLine(to end: Date) -> String? {
+        let hours = (forecast(timeline.home)?.hourly ?? []).filter { $0.time.addingTimeInterval(3600) > from && $0.time < end }
+        // Hours the forecast has no rain for are not dry hours.
+        guard !hours.isEmpty, hours.allSatisfy({ Outside($0).kind != .unknown }) else { return nil }
+        return DaySummary.sentence(hours: hours, isToday: from == now, hourText: clock)
+    }
+
     /// The day in one line: the worst thing in it, or what the forecast shows when there is nothing.
     public func overview(kicker: String, end: Date) -> Advice {
         let issue = issues.first
@@ -471,7 +479,7 @@ public struct Day: Sendable {
         let start = from
         let local = alert(at: timeline.home, from: start, to: max(end, start))
         if let w = local, w.severity >= (issue?.severity ?? .caution), w.severity >= .hazardous || issue == nil {
-            let more = (issue.map { " \($0.head) \($0.body)" } ?? "") + (gapText.isEmpty ? "" : " " + gapText)
+            let more = (issue.map { " \($0.head) \($0.body)" } ?? dayLine(to: end).map { " \($0)" } ?? "") + (gapText.isEmpty ? "" : " " + gapText)
             return Advice(kicker: kicker, head: (w.covers(now, now.addingTimeInterval(1)) && from == now ? w.action : nil).map { $0 + "." } ?? line(w, at: from),
                           body: ((w.action == nil ? "In \(name(timeline.home))." : line(w, at: from)) + more).trimmingCharacters(in: .whitespaces), tone: tone(w.severity), planID: issue?.planID)
         }

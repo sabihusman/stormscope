@@ -219,6 +219,15 @@ import Testing
         #expect(Self.day([walk], Self.forecast { _, p in p.precipMm = nil; p.precipProb = nil }).better(for: walk) == nil)
     }
 
+    @Test func anAlertWithNoPlansStillSaysTheWeather() {
+        let fog = DayAlert(event: "Dense Fog Advisory", from: Self.h(6), to: Self.h(12))
+        let a = Self.day([], alerts: .known([fog])).overview(kicker: "", end: Self.h(22))
+        #expect(a.head == "Dense Fog Advisory until 12 PM." && a.body.hasPrefix("In Des Moines. ") && a.body.count > 16)
+        // Missing hours are not described.
+        let gap = Self.forecast { i, p in if i == 15 { p.precipMm = nil; p.precipProb = nil } }
+        #expect(Self.day([], gap, alerts: .known([fog])).overview(kicker: "", end: Self.h(22)).body == "In Des Moines.")
+    }
+
     @Test func aGapIsSaidOnce() {
         let ana = DayPlan(id: "a", title: "Ana", start: Self.h(11), end: Self.h(15), place: Self.city)
         let base = Self.day([ana])

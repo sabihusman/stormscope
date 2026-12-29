@@ -2,6 +2,19 @@
 
 The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
 
+## 2026-12-29 — My day (iPhone)
+
+- **The app opens on the person's day, not on a place.** Plans come from the phone's calendar or are typed. Each is checked where it is, with the drive or walk to it, and each moment says one thing to do. My day replaces the Now tab; what Now showed is the forecast page behind "7 days".
+- **It never says safe or clear.** The best it says is what the forecast shows. What could not be read is named ("Not checked: …"), and so is what is still being read ("Still checking …"). Road sensors are used only for a drive about to start.
+- **Moving a plan always takes a tap and a confirmation, and can be undone.** Only one's own event, with no guests, on a calendar that can be written to, and one occurrence of a series only. Everything else opens in Apple's own event editor.
+- **A move is put forward only where it is the person's to make**: typed plans, outdoor events and events with no place, within four hours, and never into the hours of an official alert. Moving the calendar's entry does not move a dentist.
+- **One occurrence of a repeating event gets a new identifier when it is moved.** `CalendarStore.move` returns it. Undo failed without it, and the person's corrections were lost.
+- **"Find a time" looks up to six days ahead** when the day has no good stretch, and says why today has none. A walk is offered down to a feels-like of -7 °C: "too cold" at freezing would say no all winter.
+- **What leaves the phone**: positions rounded to about a kilometre to the weather services, start and end points to the routing service, and the address of an event with no position of its own to Apple's lookup. Titles, guests and notes stay.
+- **The scene is a Metal shader kept as a Swift string and compiled when it is first shown**, because Xcode's Metal toolchain is a separate download the project does not need otherwise. A plain sky shows until it is ready. It is drawn from the forecast and the sun's height, at 30 frames a second, 60 while it moves fast and 24 in Low Power Mode; it is a still picture with Reduce Motion, and it stops when it is off the screen.
+- **The widget is given its lines by the app** through the App Group and reads no calendar itself. After three hours without a new forecast it stops showing the advice and asks to be opened; the plan and when to leave stay.
+- **Plan notifications are off until asked for**: plans in the next 18 hours, between 7 AM and 9 PM, once each and once more if the weather turns severe. Something already seen in the app is not announced. They come from the same background refresh as the alerts, so they can be late.
+
 ## 2026-12-29 — Missing values and the hour rain belongs to (both apps)
 
 - **A missing value is "No forecast", never "Fair".** `Journey.classify` treated a forecast without a rain amount as dry. It now returns the condition `unknown` ("No forecast", shown as a caution) whenever the rain amount is missing and nothing worse is known. The trip headline says how much of the drive has no forecast, and a departure with a gap is never recommended as the better one.
