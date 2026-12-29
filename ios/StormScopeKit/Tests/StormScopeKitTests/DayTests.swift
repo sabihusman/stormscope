@@ -240,6 +240,26 @@ import Testing
 
     // MARK: Away from the app
 
+    /// A plan added just before leaving the app reaches the widget before its weather is read, and says nothing of it.
+    @Test func theWidgetLearnsOfAPlanBeforeItsWeather() throws {
+        let walk = DayPlan(id: "w", title: "Walk", start: Self.h(12), end: Self.h(13))
+        let ana = DayPlan(id: "a", title: "Ana", start: Self.h(16), end: Self.h(17), place: Self.city)
+        let read = DayGlance(lines: Self.day([walk]).glance(), checkedAt: Self.h(6), ends: Self.h(24))
+        let more = DayGlance(unread: Self.day([walk, ana]).glance(), ends: Self.h(24))
+        #expect(!read.samePlans(as: more, at: Self.h(6)))
+        #expect(more.lines.map(\.title) == ["Walk", "Ana", "Nothing more planned"])
+        #expect(more.lines.allSatisfy { $0.head.isEmpty && $0.why.isEmpty && $0.note.isEmpty && !$0.bad })
+        #expect(!more.isRead && more.isOld(at: Self.h(6)) && read.isRead)
+        // The same plans keep the advice already there, also once one of them is over.
+        #expect(read.samePlans(as: DayGlance(unread: Self.day([walk]).glance(), ends: Self.h(24)), at: Self.h(6)))
+        let both = DayGlance(lines: Self.day([walk, ana]).glance(), checkedAt: Self.h(6), ends: Self.h(24))
+        #expect(both.samePlans(as: DayGlance(unread: Self.day([walk, ana], now: 14).glance(), ends: Self.h(24)), at: Self.h(14)))
+        // Yesterday's are never today's, and a removed last plan is a change.
+        #expect(!read.samePlans(as: DayGlance(unread: read.lines, ends: Self.h(48)), at: Self.h(6)))
+        #expect(!read.samePlans(as: DayGlance(unread: [], ends: Self.h(24)), at: Self.h(6)))
+        #expect(try JSONDecoder().decode(DayGlance.self, from: JSONEncoder().encode(more)) == more)
+    }
+
     @Test func theWidgetShowsTheNextPlan() {
         let walk = DayPlan(id: "w", title: "Walk", start: Self.h(12), end: Self.h(13))
         let ana = DayPlan(id: "a", title: "Ana", start: Self.h(16), end: Self.h(17), place: Self.city)

@@ -370,15 +370,25 @@ final class DayModel {
 
     // MARK: Away from the app
 
-    /// Keeps today for the widget, once everything in it has been read or has failed.
+    /// Keeps today for the widget, once everything in it has been read or has failed. Until then only a change of plans
+    /// is kept, without their weather: the widget must not go on saying "Nothing more planned" after one was added.
     private func share(_ day: Day) {
-        guard offset == 0, day.checking.isEmpty, let read = oldestForecast else { return }
+        guard offset == 0, let read = oldestForecast else { return }
+        guard day.checking.isEmpty else {
+            let g = DayGlance(unread: day.glance(), ends: dayStart(1))
+            if let held = shared ?? app.shared.day, held.samePlans(as: g, at: day.now) { return }
+            keep(g)
+            return
+        }
         if app.tab == .day, UIApplication.shared.applicationState == .active {
             // Seen on the screen: not announced afterwards as if new.
             let seen = PlanNotifier.toNotify(day, notified: Set(app.shared.notifiedPlans))
             if !seen.isEmpty { app.shared.notifiedPlans = AlertNotifier.remember(seen.map(\.id), in: app.shared.notifiedPlans) }
         }
-        let g = DayGlance(lines: day.glance(), checkedAt: read, ends: dayStart(1))
+        keep(DayGlance(lines: day.glance(), checkedAt: read, ends: dayStart(1)))
+    }
+
+    private func keep(_ g: DayGlance) {
         guard g != shared else { return }
         shared = g
         app.shared.day = g
