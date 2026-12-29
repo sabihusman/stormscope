@@ -344,6 +344,36 @@ import Testing
     }
 }
 
+@Suite struct SkyToneTests {
+    static func tone(known: Bool = true, storm: Bool = false, snow: Bool = false, rain: Bool = false, fog: Bool = false, light: Bool = true, cloud: Double = 0.2) -> SkyTone {
+        SkyTone(known: known, storm: storm, snowOrIce: snow, rain: rain, fog: fog, light: light, cloud: cloud)
+    }
+
+    @Test func theWorstOutsideGivesTheColour() {
+        #expect(Self.tone() == .sun && Self.tone(cloud: 0.9) == .cloud && Self.tone(light: false) == .night)
+        #expect(Self.tone(rain: true, fog: true, light: false) == .rain && Self.tone(fog: true, light: false) == .fog)
+        #expect(Self.tone(storm: true, snow: true, rain: true) == .storm && Self.tone(snow: true, rain: true) == .snow)
+        // A forecast that was not read is never a sunny button.
+        #expect(Self.tone(known: false) == .unknown)
+    }
+
+    /// The words on every colour can be read: a contrast of at least 4.5 to 1.
+    @Test func theWordsCanBeRead() {
+        func light(_ c: UInt) -> Double {
+            let p = [16, 8, 0].map { s -> Double in
+                let v = Double((c >> UInt(s)) & 0xFF) / 255
+                return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
+        }
+        for t in SkyTone.allCases {
+            let (a, b) = (light(t.fill), light(t.ink))
+            #expect((max(a, b) + 0.05) / (min(a, b) + 0.05) >= 4.5, "\(t)")
+        }
+        #expect(Set(SkyTone.allCases.map(\.fill)).count == SkyTone.allCases.count)
+    }
+}
+
 @Suite struct CalendarRulesTests {
     static func event(_ edit: (inout CalendarEventFacts) -> Void = { _ in /* As it is. */ }) -> CalendarEventFacts {
         var e = CalendarEventFacts(id: "1", title: "Lunch", start: DayTests.h(12), end: DayTests.h(13))

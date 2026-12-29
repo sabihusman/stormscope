@@ -38,6 +38,13 @@ struct SceneState: Equatable {
     var winter = false
     var spots: [Spot] = [Spot(x: 0, kind: .home)]
     var signs: [Sign] = []
+    /// Whether there is a forecast behind it.
+    var known = true
+
+    /// The weather drawn, as the buttons' colour. Frozen ground alone, up to half, is only cold.
+    var tone: SkyTone {
+        SkyTone(known: known, storm: storm, snowOrIce: snows || ice > 0.6, rain: rain > 0, fog: fog, light: alt > -4, cloud: cloud)
+    }
 }
 
 /// The day laid out as one path, so any time can be drawn.
@@ -136,11 +143,22 @@ struct ScenePath {
         return s
     }
 
+    /// Now is what is read now, as the line above the picture says; later is the hour's forecast.
+    private func read(_ h: HourPoint, _ f: PlaceForecast, _ t: Date) -> HourPoint {
+        guard abs(t.timeIntervalSince(day.now)) < 600, abs(day.now.timeIntervalSince(f.current.time)) < 3600, let code = f.current.code else { return h }
+        var h = h
+        h.code = code
+        if WMO.isFalling(code) { h.precipProb = 100 }
+        return h
+    }
+
     private func weather(_ s: inout SceneState, _ t: Date, _ m: DayTimeline.Moment) {
-        guard let f = day.forecast(m.place), let h = f.hour(at: t) else {
+        guard let f = day.forecast(m.place), let hour = f.hour(at: t) else {
             s.cloud = 0.95
+            s.known = false
             return
         }
+        let h = read(hour, f, t)
         let k = t.timeIntervalSince(h.time) / 3600
         let next = f.hour(at: t.addingTimeInterval(3600))
         let mix = { (a: Double?, b: Double?, d: Double) -> Double in
@@ -148,6 +166,7 @@ struct ScenePath {
             return a + ((b ?? a) - a) * k
         }
         let o = Outside(h)
+        s.known = o.kind != .unknown
         s.cloud = mix(h.cloudPct, next?.cloudPct, 50) / 100
         s.gustMph = mix(h.windMs.map { max($0, (h.gustMs ?? 0) * 0.8) }, next?.windMs.map { max($0, (next?.gustMs ?? 0) * 0.8) }, 3) * 2.237
         let c = mix(h.tempC, next?.tempC, 12)
@@ -163,6 +182,7 @@ struct ScenePath {
             s.snows = false
             s.fog = false
             s.storm = x.condition.code == "storm"
+            s.known = x.condition != .noForecast
             s.ice = 0
             switch x.condition.code {
             case "rain": s.rain = 0.8

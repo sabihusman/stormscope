@@ -303,11 +303,11 @@ struct CalendarSheet: View {
                     point("hand.raised", "Nothing in your calendar changes unless you tap Move and confirm. Events with guests are never moved.")
                     if c.access == .denied {
                         Text("Calendar access is off for StormScope. Turn on Full Access in Settings to use it.").font(.subheadline).foregroundStyle(.secondary)
-                        Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.buttonStyle(BigButton(.ink))
+                        Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.buttonStyle(BigButton(.main))
                     } else if c.access == .on {
                         Button("Stop using my calendar") { c.turnOff(); dismiss() }.buttonStyle(BigButton(.outline))
                     } else {
-                        Button("Use my calendar") { Task { await c.turnOn(); if c.access == .on { dismiss() } } }.buttonStyle(BigButton(.ink))
+                        Button("Use my calendar") { Task { await c.turnOn(); if c.access == .on { dismiss() } } }.buttonStyle(BigButton(.main))
                         Text("iOS will ask for full access, because that is the only kind that can read events.").font(.footnote).foregroundStyle(.secondary)
                     }
                     Button("Type plans instead") { dismiss() }.frame(maxWidth: .infinity).padding(.top, 4)

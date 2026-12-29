@@ -58,6 +58,7 @@ struct DayScreen: View {
             }
         }
         .background(Color(.systemBackground))
+        .environment(\.skyTone, tone)
         .sheet(item: $sheet) { which in
             Group {
                 switch which {
@@ -117,6 +118,9 @@ struct DayScreen: View {
     }
 
     private func found(_ s: DayModel.Shown, _ a: Activity) -> FoundTime { s.day.find(a, from: s.start, to: s.end) }
+
+    /// The weather in the picture, which the buttons take their colour from.
+    private var tone: SkyTone { model.shown.map { $0.path.state(at: at($0)).tone } ?? .unknown }
 
     private func at(_ s: DayModel.Shown) -> Date { min(max(t ?? s.day.from, s.start), s.end) }
 
@@ -341,14 +345,14 @@ struct DayScreen: View {
                         leaveFinding()
                         look(d, s)
                     }
-                    .buttonStyle(BigButton(.ink))
+                    .buttonStyle(BigButton(.main))
                 }
                 if let a = activity, found(s, a).start == nil, let l = later {
                     Button("\(model.title(l.offset)), \(clock(l.time.start!))") {
                         keeping = a
                         model.show(l.offset)
                     }
-                    .buttonStyle(BigButton(.ink))
+                    .buttonStyle(BigButton(.main))
                 }
                 Button("Back to my day") { leave() }.buttonStyle(BigButton(.outline))
             } else {
@@ -363,10 +367,10 @@ struct DayScreen: View {
                     Button("Undo the move") { model.undoMove() }.buttonStyle(BigButton(.outline))
                 }
                 if t != nil {
-                    Button("Whole day") { leave() }.buttonStyle(BigButton(fix == nil ? .ink : .outline))
+                    Button("Whole day") { leave() }.buttonStyle(BigButton(fix == nil ? .main : .outline))
                 }
                 if t == nil || fix == nil {
-                    Button("Find a time") { gliding?.cancel(); t = nil; finding = true }.buttonStyle(BigButton(fix == nil && t == nil && model.undo == nil ? .ink : .outline))
+                    Button("Find a time") { gliding?.cancel(); t = nil; finding = true }.buttonStyle(BigButton(fix == nil && t == nil && model.undo == nil ? .main : .outline))
                 }
             }
         }
@@ -470,6 +474,11 @@ struct DayStrip: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The weather outside at the moment shown on My day.
+    @Entry var skyTone = SkyTone.cloud
+}
+
 enum DayColors {
     static let wet = Color(hex: 0x0B6470)
     static let bad = Color(hex: 0xC2330B)
@@ -499,51 +508,76 @@ private struct SceneButton: ButtonStyle {
     }
 }
 
+/// The colour the weather gives a button: full, or as a light wash with an edge.
+private struct Tinted: ViewModifier {
+    enum Look { case full, wash, bad }
+    let look: Look
+    let corner: CGFloat
+    /// The chosen one among red ones.
+    var ringed = false
+    @Environment(\.skyTone) private var tone
+
+    private var fill: Color {
+        switch look {
+        case .full: Color(hex: tone.fill)
+        case .wash: Color(hex: tone.fill).opacity(0.2)
+        case .bad: DayColors.bad
+        }
+    }
+
+    private var ink: Color {
+        switch look {
+        case .full: Color(hex: tone.ink)
+        case .wash: .primary
+        case .bad: .white
+        }
+    }
+
+    private var edge: Color {
+        if ringed { return .primary }
+        // Darker on white and lighter on black, so the edge shows on both.
+        return look == .wash ? Color(hex: tone.fill).mix(with: .primary, by: 0.35) : .clear
+    }
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(ink)
+            .background(RoundedRectangle(cornerRadius: corner).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: corner).strokeBorder(edge, lineWidth: ringed ? 3 : 1.5))
+            .animation(.easeInOut(duration: 0.35), value: tone)
+    }
+}
+
 private struct ChipStyle: ButtonStyle {
     let on: Bool
     let bad: Bool
 
-    private var fill: Color {
-        if bad { return DayColors.bad }
-        return on ? .primary : .clear
-    }
-
-    private var ink: Color {
-        if bad { return .white }
-        return on ? Color(.systemBackground) : .primary
+    private var look: Tinted.Look {
+        if bad { return .bad }
+        return on ? .full : .wash
     }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.subheadline.bold())
-            .foregroundStyle(ink)
             .padding(.horizontal, 12).frame(minHeight: 52)
-            .background(RoundedRectangle(cornerRadius: 11).fill(fill))
-            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(bad && !on ? DayColors.bad : Color.primary, lineWidth: bad && on ? 3 : 1.5))
+            .modifier(Tinted(look: look, corner: 11, ringed: bad && on))
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(Rectangle())
     }
 }
 
 struct BigButton: ButtonStyle {
-    enum Kind { case ink, red, outline }
+    enum Kind { case main, red, outline }
     let kind: Kind
     init(_ kind: Kind) { self.kind = kind }
     func makeBody(configuration: Configuration) -> some View {
-        let fill: Color = switch kind {
-        case .ink: .primary
-        case .red: DayColors.bad
-        case .outline: .clear
-        }
-        let ink: Color = switch kind {
-        case .ink: Color(.systemBackground)
-        case .red: .white
-        case .outline: .primary
+        let look: Tinted.Look = switch kind {
+        case .main: .full
+        case .red: .bad
+        case .outline: .wash
         }
         configuration.label.font(.headline).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.center)
-            .foregroundStyle(ink)
             .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 50)
-            .background(RoundedRectangle(cornerRadius: 13).fill(fill))
-            .overlay { if kind == .outline { RoundedRectangle(cornerRadius: 13).strokeBorder(Color.primary, lineWidth: 1.5) } }
+            .modifier(Tinted(look: look, corner: 13))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Rectangle())
     }
