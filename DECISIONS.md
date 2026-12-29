@@ -5,7 +5,7 @@ The choices that shaped StormScope, newest first, each with its reason. `BUILD_L
 ## 2026-12-29 — TestFlight build 3
 
 - **Version 1.0 (build 3) is on App Store Connect**: My day, its widget and plan notifications, and the buttons coloured by the weather. It was made from 0a81a79 (`main` at c4b2bef has the same files) and stops working on 2027-03-29. The internal group gets it by itself.
-- **The web app was not promoted with it**: its forecast fixes are on `main` but not on the live site.
+- **The web app was promoted the same day**, with the two forecast fixes: see `ROLLBACK.md`.
 
 ## 2026-12-29 — My day (iPhone)
 

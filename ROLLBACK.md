@@ -1,5 +1,32 @@
 # Rollback target
 
+Recorded 2026-12-29, when the web app on `main` at 942b894 (two forecast fixes, a7d2d6e: a missing forecast never reads as fair, and rain is shown in the right hour) was made live on the owner's word.
+
+| | Deployment |
+|---|---|
+| Rollback target (live until then) | `dpl_A8wvFdSKGbyvobfRur2hhPCKxcvx` |
+| URL | https://stormscope-wc4egl3x8-sabihusman-4178s-projects.vercel.app |
+| Bundle | `index-D_5ErMOx.js` (commit 299d2ef, promoted on 2026-12-25) |
+| Promoted over it | production build `dpl_3GNS3chsmqZyLfHPs1qrEmbgZxa1` (stormscope-o5e810rhy) of preview `dpl_AgdrieAACCuEvYiXXLdMYW3XgnvP` (stormscope-qu2e00xif), bundle `index-BWjPYVyx.js` |
+
+One-line rollback (needs `vercel login` first):
+
+```bash
+npx vercel rollback dpl_A8wvFdSKGbyvobfRur2hhPCKxcvx --yes --scope sabihusman-4178s-projects
+```
+
+Verify after rolling back:
+
+```bash
+curl -s https://stormscope-two.vercel.app/ | grep -o 'assets/index-[A-Za-z0-9_-]*\.js'
+```
+
+Expected output: `assets/index-D_5ErMOx.js`.
+
+Checked before promoting, on a local build whose files are the same as the preview's: `temps` 17/17, `allclear` 10/10, `firstrun` 32/32, `pwa` 8/8, `alerts` 17/17, `freshness` 14/14, `summary` 3/3, `units` 12/12, `departure` 15/15, `trip` 14/14, `flows` 25/25. `allclear`, `departure` and `flows` had failed while the Mac was overloaded (load averages from 35 to several hundred) and passed when rerun; with the load near 5, `allclear` and `flows` passed the first time.
+
+## Evening of 2026-12-25
+
 Recorded 2026-12-25 (evening), when `main` at 299d2ef (PR #39: both °F and °C) was made live on the owner's word.
 
 | | Deployment |
