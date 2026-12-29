@@ -46,6 +46,17 @@ public enum WMO {
         guard let c else { return false }
         return (51...67).contains(c) || (80...82).contains(c) || c >= 95
     }
+
+    /// Codes for something falling, rain or snow: 51 and up.
+    public static func isFalling(_ c: Int?) -> Bool { (c ?? 0) >= 51 }
+
+    /// The code for the hour (or quarter hour) that starts at `start`. Open-Meteo's code at a time says what fell
+    /// before it, and what the sky looks like at it; so anything falling is read from the code at the end, and the sky
+    /// from the code at the start.
+    public static func during(start: Int?, end: Int?) -> Int? {
+        if isFalling(end) { return end }
+        return isFalling(start) ? end : start
+    }
 }
 
 /// The WHO / EPA UV index bands, by the rounded index.

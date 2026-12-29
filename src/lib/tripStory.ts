@@ -3,7 +3,7 @@
  * becomes a handful of stretches ("Fair", "Rain", "Snow"), and the stretches become one headline. Nothing worse than
  * what is shown is ever folded away: a short stretch only joins a neighbour that is at least as bad.
  */
-import type { Condition, JourneySample, Severity } from './journey'
+import { NO_FORECAST, type Condition, type JourneySample, type Severity } from './journey'
 import { evaluateHazards, type Hazard, type HazardReport } from './hazardEngine'
 import { plainName } from './hazardNames'
 
@@ -153,6 +153,18 @@ function list(names: string[]): string {
 
 /** The drive in one line, from its worst weather: "Snow for the last 1 h 30 min", "Fair all the way". */
 export function headline(s: TripStretch[]): string | null {
+  // A part with no forecast is always said, whatever the rest is like.
+  const gaps = s.filter((x) => x.condition.code === NO_FORECAST.code)
+  if (!gaps.length) return knownHeadline(s)
+  const known = s.filter((x) => x.condition.code !== NO_FORECAST.code)
+  if (!known.length) return 'No forecast for this drive'
+  const missing = storyDuration(gaps.reduce((a, x) => a + dur(x), 0))
+  if (known.every((x) => sev(x) === 0)) return `Fair where there is a forecast; none for ${missing} of the drive`
+  const quiet = s.map((x) => (x.condition.code === NO_FORECAST.code ? { ...x, condition: { ...x.condition, severity: 0 as Severity } } : x))
+  return `${knownHeadline(quiet)}; no forecast for ${missing} of the drive`
+}
+
+function knownHeadline(s: TripStretch[]): string | null {
   if (!s.length) return null
   const worst = Math.max(...s.map(sev))
   if (worst === 0) return 'Fair all the way'
@@ -254,22 +266,30 @@ export function departureOption(samples: JourneySample[], departure: number, arr
 }
 
 /** How bad, then for how many quarter hours. A few minutes of rain or gusts is no reason to leave later. */
-const rank = (o: DepartureOption): [number, number] => (o.severity === 1 && o.worstMs < 900_000 ? [0, 0] : [o.severity, Math.round(o.worstMs / 900_000)])
+const rank = (o: DepartureOption): [number, number] => {
+  // Part of it is not known: neither fair nor comparable with the others.
+  if (!hasWholeForecast(o)) return [4, 0]
+  return o.severity === 1 && o.worstMs < 900_000 ? [0, 0] : [o.severity, Math.round(o.worstMs / 900_000)]
+}
+/** False when some of the drive has no forecast. */
+const hasWholeForecast = (o: DepartureOption) => !o.stretches.some((x) => x.condition.code === NO_FORECAST.code || x.also.includes(NO_FORECAST.label))
 const alike = (a: DepartureOption, b: DepartureOption) => rank(a)[0] === rank(b)[0] && rank(a)[1] === rank(b)[1]
 
 /** Milder first, the earlier among equals. */
 const byRank = (a: DepartureOption, b: DepartureOption) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1] || a.departure - b.departure
 
-/** The mildest option, the earliest among equals (within a quarter of an hour of the worst weather). */
+/** The mildest option, the earliest among equals (within a quarter of an hour of the worst weather). Only a whole forecast can be the best. */
 export function bestDeparture(o: DepartureOption[]): DepartureOption | null {
-  return [...o].sort(byRank)[0] ?? null
+  return o.filter(hasWholeForecast).sort(byRank)[0] ?? null
 }
 
 /** What the comparison says about the chosen departure: "Leaving Tue 1 PM avoids the snow". */
 export function departureAdvice(o: DepartureOption[], chosen: number, clock: (ms: number) => string): string | null {
   const best = bestDeparture(o)
   const mine = [...o].sort((a, b) => Math.abs(a.departure - chosen) - Math.abs(b.departure - chosen))[0]
-  if (o.length < 2 || !best) return null
+  if (o.length < 2) return null
+  if (!hasWholeForecast(mine)) return 'Part of your drive has no forecast'
+  if (!best) return null
   if (alike(best, mine)) {
     if (rank(mine)[0] === 0) return o.every((x) => rank(x)[0] === 0) ? 'Fair at every one of these times' : 'Your departure time looks fair'
     return o.every((x) => alike(x, mine)) ? 'About the same whenever you leave' : 'None of these times is better than yours'

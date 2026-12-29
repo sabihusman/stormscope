@@ -1,5 +1,6 @@
 import { fetchJSON, limitTier } from '../lib/fetch'
 import type { LngLat } from '../lib/geo'
+import { codeDuring } from '../lib/wmo'
 import type { GridSpec, HourlyGrid, PlaceForecast, StationObs } from '../types'
 
 export const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast'
@@ -85,16 +86,18 @@ export async function fetchHourlyGrid(
   const url =
     `${OPEN_METEO_URL}?latitude=${lat}&longitude=${lng}` +
     `&hourly=precipitation,cloud_cover,wind_speed_10m,wind_direction_10m` +
-    `&forecast_hours=${forecastHours}&past_hours=1&timeformat=unixtime&timezone=GMT&wind_speed_unit=ms&models=best_match`
+    `&forecast_hours=${forecastHours + 1}&past_hours=1&timeformat=unixtime&timezone=GMT&wind_speed_unit=ms&models=best_match`
   const raw = await budgeted(spec.points.length, () => fetchJSON<OmLocation | OmLocation[]>(url, { signal, timeoutMs: 25_000 }))
   const locs = Array.isArray(raw) ? raw : [raw]
   if (locs.length !== spec.points.length) throw new Error('Open-Meteo returned unexpected point count')
-  const times = locs[0].hourly.time.map((t) => t * 1000)
-  const pick = (h: OmHourly, k: keyof OmHourly) => Float32Array.from(h[k].map((v) => (v == null ? 0 : v)))
+  const times = locs[0].hourly.time.slice(0, -1).map((t) => t * 1000)
+  const pick = (h: OmHourly, k: keyof OmHourly) => Float32Array.from(h[k].slice(0, -1).map((v) => v ?? 0))
+  // Rain is given for the hour before each time: one step on, it is the rain that falls in the hour from each time.
+  const ahead = (h: OmHourly) => Float32Array.from(h.precipitation.slice(1).map((v) => v ?? 0))
   return {
     spec,
     times,
-    precipitation: locs.map((l) => pick(l.hourly, 'precipitation')),
+    precipitation: locs.map((l) => ahead(l.hourly)),
     cloudCover: locs.map((l) => pick(l.hourly, 'cloud_cover')),
     windSpeed: locs.map((l) => pick(l.hourly, 'wind_speed_10m')),
     windDir: locs.map((l) => pick(l.hourly, 'wind_direction_10m')),
@@ -179,7 +182,7 @@ export async function fetchPlaceForecast(p: LngLat, signal?: AbortSignal): Promi
     `&current=temperature_2m,apparent_temperature,weather_code,precipitation,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,is_day` +
     `&hourly=temperature_2m,apparent_temperature,weather_code,precipitation,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,is_day` +
     `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7` +
-    `&forecast_hours=48&past_hours=1&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&models=best_match`
+    `&forecast_hours=49&past_hours=1&timeformat=unixtime&timezone=auto&wind_speed_unit=ms&models=best_match`
   const j = await budgeted(1, () => fetchJSON<OmPlaceResponse>(url, { signal, timeoutMs: 20_000 }))
   const h = j.hourly
   const nowSec = j.current.time
@@ -201,16 +204,18 @@ export async function fetchPlaceForecast(p: LngLat, signal?: AbortSignal): Promi
         uvMax: d.uv_index_max?.[i] ?? null,
       }))
     : []
+  // Each hour runs from its time to the next. Open-Meteo gives rain, its chance, gusts and the wet weather codes for the
+  // hour before each time, so those come from the next row; the last hour has none.
   const hourly = h.time
     .map((t, i) => ({
       time: t * 1000,
       tempC: h.temperature_2m[i] ?? null,
       apparentC: h.apparent_temperature[i] ?? null,
-      code: h.weather_code[i] ?? null,
-      precipMm: h.precipitation[i] ?? null,
-      precipProb: h.precipitation_probability?.[i] ?? null,
+      code: codeDuring(h.weather_code[i], h.weather_code[i + 1]),
+      precipMm: h.precipitation[i + 1] ?? null,
+      precipProb: h.precipitation_probability?.[i + 1] ?? null,
       windMs: h.wind_speed_10m[i] ?? null,
-      gustMs: h.wind_gusts_10m[i] ?? null,
+      gustMs: h.wind_gusts_10m[i + 1] ?? null,
       windDirDeg: h.wind_direction_10m[i] ?? null,
       cloudPct: h.cloud_cover[i] ?? null,
       // Day or night at that hour (Open-Meteo's is_day; a response without it is treated as day).

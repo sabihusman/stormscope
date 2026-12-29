@@ -161,14 +161,17 @@ public enum OpenMeteo {
                 ))
             }
         }
+        // Each hour runs from its time to the next. Open-Meteo gives rain, its chance, gusts and the wet weather codes
+        // for the hour before each time, so those come from the next row; the last hour has none.
         let hourStart = floor(j.current.time / 3600) * 3600
+        let codeAt = { (i: Int) -> Int? in i < h.weatherCode.count ? h.weatherCode[i] : nil }
         var hourly: [HourPoint] = []
         for (i, t) in h.time.enumerated() where t >= hourStart {
             hourly.append(HourPoint(
                 time: date(t), tempC: at(h.temperature2m, i), apparentC: at(h.apparentTemperature, i),
-                code: i < h.weatherCode.count ? h.weatherCode[i] : nil,
-                precipMm: at(h.precipitation, i), precipProb: at(h.precipitationProbability, i),
-                windMs: at(h.windSpeed10m, i), gustMs: at(h.windGusts10m, i), windDirDeg: at(h.windDirection10m, i),
+                code: WMO.during(start: codeAt(i), end: codeAt(i + 1)),
+                precipMm: at(h.precipitation, i + 1), precipProb: at(h.precipitationProbability, i + 1),
+                windMs: at(h.windSpeed10m, i), gustMs: at(h.windGusts10m, i + 1), windDirDeg: at(h.windDirection10m, i),
                 cloudPct: at(h.cloudCover, i),
                 isDay: h.isDay.map { i < $0.count ? $0[i] != 0 : true } ?? true
             ))

@@ -76,6 +76,9 @@ let chicago = LngLat(lng: -87.6298, lat: 41.8781)
         #expect(WMO.describe(0, isDay: false).symbol == "moon.stars.fill")
         #expect(WMO.describe(nil).label == "—")
         #expect(WMO.isWet(61) && !WMO.isWet(3))
+        // Falling is read from the end of the hour, the sky from its start.
+        #expect(WMO.during(start: 1, end: 63) == 63 && WMO.during(start: 63, end: 3) == 3 && WMO.during(start: 1, end: 3) == 1)
+        #expect(WMO.during(start: 45, end: nil) == 45 && WMO.during(start: 63, end: nil) == nil)
         #expect(uvLabel(5.4) == "moderate" && uvLabel(11) == "extreme")
     }
 }
@@ -202,9 +205,9 @@ let chicago = LngLat(lng: -87.6298, lat: 41.8781)
          "current":{"time":1797822000,"is_day":0,"temperature_2m":2.5,"apparent_temperature":-1,"weather_code":0,
                     "precipitation":0,"relative_humidity_2m":75,"wind_speed_10m":2.2,"wind_direction_10m":315,
                     "wind_gusts_10m":5,"cloud_cover":0},
-         "hourly":{"time":[1797822000],"is_day":[0],"temperature_2m":[2.5],"apparent_temperature":[-1],"weather_code":[0],
-                   "precipitation":[0],"precipitation_probability":[3],"wind_speed_10m":[2.2],"wind_direction_10m":[315],
-                   "wind_gusts_10m":[5],"cloud_cover":[0]},
+         "hourly":{"time":[1797822000,1797825600],"is_day":[0,0],"temperature_2m":[2.5,2],"apparent_temperature":[-1,-1],"weather_code":[63,3],
+                   "precipitation":[4,0],"precipitation_probability":[90,3],"wind_speed_10m":[2.2,2],"wind_direction_10m":[315,315],
+                   "wind_gusts_10m":[5,6],"cloud_cover":[0,0]},
          "daily":{"time":[1797746400],"weather_code":[1],"temperature_2m_max":[10],"temperature_2m_min":[-1],
                   "precipitation_sum":[0],"precipitation_probability_max":[1],"sunrise":[1797787020],"sunset":[1797820020],
                   "uv_index_max":[2.1]}}
@@ -212,7 +215,11 @@ let chicago = LngLat(lng: -87.6298, lat: 41.8781)
         let f = try OpenMeteo.parsePlace(Data(body.utf8))
         #expect(f.current.tempC == 2.5)
         #expect(f.utcOffsetSec == -21600)
-        #expect(f.hourly.first?.precipProb == 3)
+        // Open-Meteo's rain at a time fell in the hour before it: the 4 mm is over, and the hour ahead is dry.
+        #expect(f.hourly.first?.precipProb == 3 && f.hourly.first?.precipMm == 0 && f.hourly.first?.gustMs == 6)
+        #expect(f.hourly.first?.code == 3 && f.hourly.first?.tempC == 2.5)
+        // Nothing is known about the hour after the last row.
+        #expect(f.hourly.last?.precipMm == nil && f.hourly.last?.precipProb == nil)
         #expect(f.daily.first?.maxC == 10)
         #expect(f.daily.first?.uvMax == 2.1)
         #expect(f.daily.first?.date == "2026-12-20")

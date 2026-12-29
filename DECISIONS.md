@@ -2,6 +2,13 @@
 
 The choices that shaped StormScope, newest first, each with its reason. `BUILD_LOG.md` has the web app's full history; this file is the short version someone needs before changing either app.
 
+## 2026-12-29 — Missing values and the hour rain belongs to (both apps)
+
+- **A missing value is "No forecast", never "Fair".** `Journey.classify` treated a forecast without a rain amount as dry. It now returns the condition `unknown` ("No forecast", shown as a caution) whenever the rain amount is missing and nothing worse is known. The trip headline says how much of the drive has no forecast, and a departure with a gap is never recommended as the better one.
+- **Rain belongs to the hour before its time.** Open-Meteo's precipitation, chance, gusts and wet weather codes describe the hour (or 15 minutes) that ends at the time given; temperature, cloud and wind are for that instant. Both apps showed rain an hour late. Hour *i* now takes those values from row *i + 1*, so requests ask for one more hour (49 for the place, one more for the grid).
+- Fifteen-minute data is used only where it has a rain amount; otherwise the hourly value is used.
+- Web checks that could not settle this here: `blocks` and `nowmap` fail the same way on unchanged `main` on this Mac (the headless map never draws), so the shifted map grid is covered by the package tests, not by a picture.
+
 ## 2026-12-25 — Both temperatures, on the web
 
 - **The same choice as on the iPhone**: a main scale and "Show both °F and °C", off by default, in More → Settings. `src/lib/temps.ts` writes every temperature; it and the iPhone's `TempStyle` are one rule, checked against the same values (`temps-check.mjs`): change both together.

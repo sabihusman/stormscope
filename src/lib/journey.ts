@@ -5,6 +5,7 @@
 import { fetchJSON, HttpError } from '../lib/fetch'
 import type { LngLat } from './geo'
 import type { RouteResult } from '../api/routing'
+import { codeDuring } from './wmo'
 import { OPEN_METEO_URL, openMeteoBudgeted } from '../api/openMeteo'
 
 export const MAX_SAMPLES = 120
@@ -14,7 +15,7 @@ export const FINE_HOURS = 6
 export type Severity = 0 | 1 | 2 | 3 // clear · caution · hazardous · severe
 export const SEVERITY_COLORS: Record<Severity, string> = { 0: '#22c55e', 1: '#facc15', 2: '#f97316', 3: '#ef4444' }
 export interface Condition {
-  code: string // 'clear' | 'rain' | 'heavy-rain' | 'snow' | 'heavy-snow' | 'ice' | 'fog' | 'wind' | 'storm'
+  code: string // 'clear' | 'rain' | 'heavy-rain' | 'snow' | 'heavy-snow' | 'ice' | 'fog' | 'wind' | 'storm' | 'unknown' (no forecast)
   label: string
   severity: Severity
 }
@@ -91,7 +92,10 @@ export function sampleRoute(route: RouteResult, fineStepS = 300, coarseStepS = 9
   return idx
 }
 
-/** WMO weather code → coarse class. */
+/** The forecast has no value here. It counts as caution, so it is never folded away or shown as good weather. */
+export const NO_FORECAST: Condition = { code: 'unknown', label: 'No forecast', severity: 1 }
+
+/** WMO weather code → coarse class. Without an amount of rain there is no saying it is dry: that is "no forecast", never "Fair". */
 export function classify(code: number | null, precipMmH: number | null, snowCmH: number | null, tempC: number | null, gustKmh: number | null, visM: number | null): Condition {
   const p = precipMmH ?? 0
   const s = snowCmH ?? 0
@@ -108,6 +112,7 @@ export function classify(code: number | null, precipMmH: number | null, snowCmH:
   if (gustKmh != null && gustKmh >= 50) return { code: 'wind', label: 'Gusty', severity: 1 }
   if (p > 0.2 || (code != null && code >= 51 && code <= 65)) return { code: 'rain', label: 'Rain', severity: 1 }
   if (code != null && [45, 48].includes(code)) return { code: 'fog', label: 'Fog', severity: 1 }
+  if (precipMmH == null) return NO_FORECAST
   return { code: 'clear', label: 'Fair', severity: 0 }
 }
 
@@ -130,14 +135,14 @@ export interface OmPoint {
   minutely_15?: OmSeries
 }
 
-/** Value of `key` valid at time t (ms): the interval containing t. */
-function at(series: OmSeries | undefined, key: keyof OmSeries, t: number, stepMs: number): number | null {
+/** Value of `key` at the start of the interval containing t (ms), or `ahead` intervals later. */
+function at(series: OmSeries | undefined, key: keyof OmSeries, t: number, stepMs: number, ahead = 0): number | null {
   if (!series?.time) return null
   const arr = series[key] as (number | null)[] | undefined
   if (!arr) return null
-  const i = Math.floor((t / 1000 - series.time[0]) / (stepMs / 1000))
+  const i = Math.floor((t / 1000 - series.time[0]) / (stepMs / 1000)) + ahead
   if (i < 0 || i >= arr.length) return null
-  return arr[i]
+  return arr[i] ?? null
 }
 
 /**
@@ -202,18 +207,22 @@ function evaluateSamples(route: RouteResult, idx: number[], pts: LngLat[], locs:
     const loc = locs[k]
     const eta = departureMs + route.offsetS[vi] * 1000
     const mt = loc.minutely_15?.time
-    const useMin = !!mt && mt.length > 1 && eta >= mt[0] * 1000 && eta < (mt[mt.length - 1] + 900) * 1000
+    // The 15-minute series only where it has a value; else the hourly one, which may still know.
+    const useMin = !!mt && mt.length > 1 && at(loc.minutely_15, 'precipitation', eta, 15 * 60_000, 1) != null
     const S = useMin ? loc.minutely_15! : loc.hourly
     const step = useMin ? 15 * 60_000 : 3_600_000
     const v = (key: keyof OmSeries) => at(S, key, eta, step)
+    // Open-Meteo gives rain, snow and gusts for the hour (or quarter hour) before each time: the one at the interval's end.
+    const during = (key: keyof OmSeries) => at(S, key, eta, step, 1)
     // Precip in a 15-min step is mm per 15 min → ×4 for an hourly-equivalent rate.
     const rate = useMin ? 4 : 1
-    const precip = v('precipitation') != null ? (v('precipitation') as number) * rate : null
-    const snow = v('snowfall') != null ? (v('snowfall') as number) * rate : null
+    const scaled = (x: number | null) => (x == null ? null : x * rate)
+    const precip = scaled(during('precipitation'))
+    const snow = scaled(during('snowfall'))
     const temp = v('temperature_2m')
-    const gust = v('wind_gusts_10m')
+    const gust = during('wind_gusts_10m')
     const vis = v('visibility')
-    const code = v('weather_code')
+    const code = codeDuring(v('weather_code'), during('weather_code'))
     return {
       idx: vi,
       lngLat: pts[k],
@@ -222,7 +231,7 @@ function evaluateSamples(route: RouteResult, idx: number[], pts: LngLat[], locs:
       distM: route.cumM[vi],
       tempC: temp,
       precipMm: precip,
-      rainMm: v('rain') != null ? (v('rain') as number) * rate : null,
+      rainMm: scaled(during('rain')),
       snowCm: snow,
       gustKmh: gust,
       visibilityM: vis,
