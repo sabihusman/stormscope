@@ -183,12 +183,12 @@ struct PlanDetails: View {
                         if let leg {
                             LabeledContent("Leave at", value: "\(m.clock(leg.depart)) · \(PlanEditor.length(max(1, Int(leg.duration / 60)))) \(leg.mode == .drive ? "drive" : "walk")")
                             if leg.estimated { Text("The travel time is an estimate from the distance.").font(.footnote).foregroundStyle(.secondary) }
-                            if leg.tight { Text("You would have to leave before the plan before it ends.").font(.footnote).foregroundStyle(DayColors.bad) }
+                            if leg.tight { Text("You would have to leave before your last plan is over.").font(.footnote).foregroundStyle(DayColors.bad) }
                         }
                     }
                     if let leg { adviceSection(leg.mode == .drive ? "The drive" : "The walk", day.advice(at: max(leg.depart, day.from))) }
                     adviceSection("There", day.advice(at: max(p.start, day.from)))
-                    if let b = day.better(for: p) { betterSection(b) }
+                    if let b = day.better(for: p), b.isWorthOffering { betterSection(b) }
                 }
                 Section {
                     if p.place != nil { TravelPicker(travel: Binding(get: { p.travel }, set: { v in change({ $0.travel = v }, { $0.travel = v }) })) }

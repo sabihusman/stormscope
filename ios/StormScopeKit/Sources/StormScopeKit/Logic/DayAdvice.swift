@@ -326,6 +326,10 @@ public struct Day: Sendable {
                 let head = switch after?.kind {
                 case nil, .unknown: "Outside: \(lower(o.word))."
                 case .maybeRain: "Maybe rain when you leave."
+                case .fog: "Fog when you leave."
+                case .wind: "Windy when you leave."
+                case .cold: "Very cold when you leave."
+                case .heat: "Hot when you leave."
                 default: "Dry when you leave."
                 }
                 a = Advice(kicker: kicker, head: head, body: "Outside: \(lower(o.detail(temps, units)))", tone: .good, planID: nil)
@@ -402,7 +406,7 @@ public struct Day: Sendable {
         var out: [Issue] = []
         for l in timeline.legs where l.arrive > from {
             if l.mode == .walk {
-                add(&out, onFoot("", l.depart, l.to, l.depart, l.arrive, planID: l.planID), at: l.depart)
+                add(&out, onFoot("", l.depart, l.to, l.depart, l.arrive, planID: l.planID), at: l.depart, title: l.isHome ? "Walk back" : "Walk to \(planTitle(l.planID) ?? name(l.to))")
             } else if case .ready(let c)? = drives[l.id], c.option.severity > .clear, !(c.option.severity == .caution && c.option.worstS < 900) || !c.option.hasWholeForecast {
                 let (head, body, _) = driveSays(l)
                 let whom = l.isHome ? "\(clock(l.depart)) drive back" : "\(clock(l.depart)) drive to \(name(l.to))"
@@ -459,7 +463,7 @@ public struct Day: Sendable {
 
     /// The day in one line: the worst thing in it, or what the forecast shows when there is nothing.
     public func overview(kicker: String, end: Date) -> Advice {
-        let gapText = [gaps.isEmpty ? "" : "Not checked: \(gaps.joined(separator: ", ")).", checking.isEmpty ? "" : "Still checking \(list(checking))."].filter { !$0.isEmpty }.joined(separator: " ")
+        let gapText = [gaps.isEmpty ? "" : "Not checked: \(gaps.joined(separator: ", ")).", checking.isEmpty ? "" : "Still checking \(checking.count > 2 ? "\(checking.count) more things" : list(checking))."].filter { !$0.isEmpty }.joined(separator: " ")
         let unread = !gaps.isEmpty || !checking.isEmpty
         let start = from
         let local = alert(at: timeline.home, from: start, to: max(end, start))

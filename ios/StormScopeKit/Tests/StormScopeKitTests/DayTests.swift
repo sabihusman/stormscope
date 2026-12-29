@@ -209,11 +209,26 @@ import Testing
         let walk = DayPlan(id: "w", title: "Walk", start: Self.h(12), end: Self.h(13))
         let f = Self.forecast { i, p in if (10..<14).contains(i) { p.precipMm = 1; p.precipProb = 90; p.code = 61 } }
         #expect(Self.day([walk], f).better(for: walk)?.start == Self.h(14))
+        // Nor into the hours of an official alert, even a lesser one.
+        let fog = DayAlert(event: "Dense Fog Advisory", from: Self.h(13), to: Self.h(16))
+        #expect(Self.day([walk], f, alerts: .known([fog])).better(for: walk)?.start != Self.h(14))
         // Four o'clock is taken, and it is never moved into the dark.
         let busy = DayPlan(id: "b", title: "Work", start: Self.h(14), end: Self.h(22))
         #expect(Self.day([walk, busy], f).better(for: walk)?.start == Self.h(9))
         #expect(Self.day([walk]).better(for: walk) == nil)
         #expect(Self.day([walk], Self.forecast { _, p in p.precipMm = nil; p.precipProb = nil }).better(for: walk) == nil)
+    }
+
+    @Test func onlyOffersWhatIsYoursToMove() {
+        func offer(_ hours: Double, _ edit: (inout DayPlan) -> Void) -> Bool {
+            var p = DayPlan(id: "p", title: "Dentist", start: Self.h(10), end: Self.h(11), place: Self.city)
+            edit(&p)
+            return BetterTime(plan: p, start: Self.h(10 + hours), depart: nil, why: "").isWorthOffering
+        }
+        #expect(!offer(2) { $0.source = .calendar })
+        #expect(offer(2) { $0.source = .calendar; $0.title = "Walk" })
+        #expect(offer(2) { $0.source = .calendar; $0.place = nil })
+        #expect(offer(2) { _ in } && !offer(6) { _ in })
     }
 
     @Test func findsATime() {

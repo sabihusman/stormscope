@@ -166,6 +166,7 @@ struct DayScreen: View {
                 }
             }
             Divider()
+            Button(model.calendar.access == .on ? "My calendar" : "Use my calendar", systemImage: "calendar") { sheet = .calendar }
             Button("Refresh", systemImage: "arrow.clockwise") { Task { await app.refresh(); model.reload() } }
         } label: {
             Label(model.title(model.offset), systemImage: "chevron.down").labelStyle(TrailingIcon())
@@ -246,7 +247,8 @@ struct DayScreen: View {
     }
 
     private func chips(_ s: DayModel.Shown) -> some View {
-        let plans = s.day.timeline.plans
+        // What is over is no longer something to do.
+        let plans = s.day.timeline.plans.filter { $0.end > s.day.now }
         let here = t.map { s.day.timeline.moment($0) }
         let current = here?.leg?.planID ?? here?.plan?.id
         return ScrollViewReader { reader in

@@ -91,8 +91,12 @@ final class CalendarStore {
         return store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: nil))
     }
 
-    /// Repeats of one event share its identifier, so the occurrence's own date is part of it.
-    private static func id(_ e: EKEvent) -> String { "\(e.eventIdentifier ?? e.calendarItemIdentifier)|\(Int((e.occurrenceDate ?? e.startDate).timeIntervalSince1970))" }
+    /// Repeats of one event share its identifier, so the occurrence's own date is part of it. A single event keeps the
+    /// same id when it is moved.
+    private static func id(_ e: EKEvent) -> String {
+        let one = e.eventIdentifier ?? e.calendarItemIdentifier
+        return e.hasRecurrenceRules || e.isDetached ? "\(one)|\(Int((e.occurrenceDate ?? e.startDate).timeIntervalSince1970))" : one
+    }
 
     private static func facts(_ e: EKEvent) -> CalendarEventFacts {
         let me = e.attendees?.first { $0.isCurrentUser }
@@ -132,8 +136,12 @@ final class CalendarStore {
         var c = corrections[p.id] ?? PlanCorrection()
         change(&c)
         corrections[p.id] = c
-        if let d = try? JSONEncoder().encode(corrections) { UserDefaults.standard.set(d, forKey: Keys.corrections) }
+        storeCorrections()
         onChange()
+    }
+
+    private func storeCorrections() {
+        if let d = try? JSONEncoder().encode(corrections) { UserDefaults.standard.set(d, forKey: Keys.corrections) }
     }
 
     // MARK: Changing (only after the person confirmed it)
@@ -153,7 +161,8 @@ final class CalendarStore {
         events(from: p.start.addingTimeInterval(-60), to: p.end.addingTimeInterval(60)).first { Self.id($0) == p.id }.map { ($0, store) }
     }
 
-    func move(_ p: DayPlan, to start: Date) throws {
+    /// Moves the event and returns its id from now on: iOS gives one repeat a new one when it leaves its series.
+    func move(_ p: DayPlan, to start: Date) throws -> String {
         guard let e = events(from: p.start.addingTimeInterval(-60), to: p.end.addingTimeInterval(60)).first(where: { Self.id($0) == p.id }) else { throw MoveError.gone }
         // Checked again at the moment of the change: a guest may have been added since.
         guard CalendarRules.canMove(Self.facts(e)) else { throw MoveError.notYours }
@@ -166,6 +175,12 @@ final class CalendarStore {
             e.refresh()
             throw error
         }
+        let new = Self.id(e)
+        if new != p.id, let c = corrections.removeValue(forKey: p.id) {
+            corrections[new] = c
+            storeCorrections()
+        }
+        return new
     }
 }
 

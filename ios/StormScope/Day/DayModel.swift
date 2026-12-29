@@ -144,9 +144,10 @@ final class DayModel {
     /// Moves a plan, after the person confirmed it. A calendar event is changed in the calendar, this one occurrence only.
     func move(_ b: BetterTime) {
         moveError = nil
+        var before = b.plan
         if b.plan.source == .calendar {
             do {
-                try calendar.move(b.plan, to: b.start)
+                before.id = try calendar.move(b.plan, to: b.start)
             } catch {
                 moveError = "The event could not be moved: \(error.localizedDescription)"
                 return
@@ -155,7 +156,7 @@ final class DayModel {
             typed[i] = typed[i].moved(to: b.start)
             store()
         }
-        undo = (b.plan, b.start)
+        undo = (before, b.start)
         reload()
     }
 
@@ -163,9 +164,10 @@ final class DayModel {
     func undoMove() {
         guard let u = undo else { return }
         moveError = nil
+        undo = nil
         if u.plan.source == .calendar {
             do {
-                try calendar.move(u.plan.moved(to: u.movedTo), to: u.plan.start)
+                _ = try calendar.move(u.plan.moved(to: u.movedTo), to: u.plan.start)
             } catch {
                 moveError = "The event could not be moved back: \(error.localizedDescription)"
                 return
@@ -174,7 +176,6 @@ final class DayModel {
             typed[i] = typed[i].moved(to: u.plan.start)
             store()
         }
-        undo = nil
         reload()
     }
 
@@ -349,7 +350,7 @@ final class DayModel {
         let overview = day.overview(kicker: kicker, end: end)
         let troubled = Set(issues.compactMap(\.planID))
         var fixes: [String: BetterTime] = [:]
-        for p in tl.plans where troubled.contains(p.id) { fixes[p.id] = day.better(for: p) }
+        for p in tl.plans where troubled.contains(p.id) { if let b = day.better(for: p), b.isWorthOffering { fixes[p.id] = b } }
         let fix = overview.planID.flatMap { fixes[$0] } ?? tl.plans.lazy.compactMap { fixes[$0.id] }.first
         shown = Shown(day: day, start: start, end: end, overview: overview, fixes: fixes, fix: fix, troubled: troubled,
                       path: ScenePath(day), cells: Self.cells(day, start, end))

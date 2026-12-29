@@ -10,6 +10,12 @@ public struct BetterTime: Sendable, Hashable {
     public var depart: Date?
     /// "Fair all the way", "Partly cloudy, 48°."
     public var why: String
+
+    /// Whether to put it forward unasked. Moving the calendar's entry does not move a dentist or a class, so an event
+    /// somewhere indoors is left alone; and a dinner is not moved to breakfast.
+    public var isWorthOffering: Bool {
+        abs(start.timeIntervalSince(plan.start)) <= 4 * 3600 && (plan.source == .typed || plan.isOutdoors || (plan.place == nil && plan.unknownPlace == nil))
+    }
 }
 
 extension Departures {
@@ -70,7 +76,9 @@ extension Day {
         let place = p.place ?? timeline.home
         let light = Sun.isLight(p.start, at: place.lngLat)
         let good = candidateStarts(for: p).compactMap { t -> (Date, Outside)? in
-            guard let o = worst(p, at: t), o.severity == .clear, o.kind != .maybeRain, alert(at: place, from: t, to: t.addingTimeInterval(p.duration)).map({ $0.severity < .hazardous }) ?? true,
+            guard let o = worst(p, at: t), o.severity == .clear, o.kind != .maybeRain,
+                  // A time under an official alert is not a better one, whatever the forecast for the hour says.
+                  alert(at: place, from: t, to: t.addingTimeInterval(p.duration)) == nil,
                   !light || (Sun.isLight(t, at: place.lngLat) && Sun.isLight(t.addingTimeInterval(p.duration), at: place.lngLat)) else { return nil }
             return (t, o)
         }
