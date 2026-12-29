@@ -137,17 +137,19 @@ public enum Activity: String, Sendable, CaseIterable, Identifiable {
         if sun <= (self == .walk ? -4 : 3) { return .dark }
         if o.isWet || o.kind == .maybeRain { return .rain }
         let (low, high, gust): (Double, Double, Double) = switch self {
-        case .walk: (4.5, 27, 11.2)
+        // Dressed for it: a cold day is not a reason to stay in, a biting one is.
+        case .walk: (-7, 30, 11.2)
         case .eat: (15.5, 28, 8)
         default: (7, 40, 13.4)
         }
+        if o.kind == .fog && self != .wash { return .fog }
         if t < low { return .cold }
         if t > high { return .hot }
         if (h.gustMs ?? 0) >= gust { return .windy }
         return nil
     }
 
-    public enum Reason: Sendable, Hashable { case unknown, light, dark, rain, cloud, cold, hot, windy, busy }
+    public enum Reason: Sendable, Hashable { case unknown, light, dark, rain, cloud, fog, cold, hot, windy, busy, alert }
 }
 
 /// The answer to "Find a time": the stretches that suit, the best of them, and why the rest do not.
@@ -183,6 +185,7 @@ extension Day {
                 why = .busy
             } else {
                 why = f?.hour(at: t).map { a.suits($0, sun: Sun.altitude(t.addingTimeInterval(step / 2), at: p)) } ?? .unknown
+                if why == nil, let w = alert(at: timeline.home, from: t, to: t.addingTimeInterval(step)), w.severity >= .hazardous { why = .alert }
                 if why == nil, a.needsYou, timeline.busy(from: t, to: t.addingTimeInterval(step)) { why = .busy }
                 if let why { reasons[why, default: 0] += 1 }
             }
@@ -195,7 +198,10 @@ extension Day {
             let until = b.at.addingTimeInterval(Double(b.n) * step)
             let o = Outside(h)
             let more = a == .stars ? "The sky is dark and the forecast has little cloud" : a.needsYou ? "You are free and the forecast stays good" : "The forecast stays dry"
-            return FoundTime(activity: a, start: b.at, goodUntil: until, cells: cells, head: clock(b.at) + ".", body: "\(o.detail(temps, units)) \(more) until \(clock(until)).")
+            var body = "\(o.detail(temps, units)) \(more) until \(clock(until))."
+            if let w = alert(at: timeline.home, from: b.at, to: until) { body += " " + line(w, at: b.at) }
+            if case .known = alertState(timeline.home) {} else { body += " Official alerts were not checked." }
+            return FoundTime(activity: a, start: b.at, goodUntil: until, cells: cells, head: clock(b.at) + ".", body: body)
         }
         return FoundTime(activity: a, start: nil, goodUntil: nil, cells: cells, head: "No good time.", body: Self.reason(a, reasons))
     }
@@ -207,6 +213,8 @@ extension Day {
         case .unknown: return "The forecast for these hours could not be read."
         case .rain: return "Rain or snow is likely in most of the hours that would suit."
         case .cloud: return "Cloud covers the sky while it is dark."
+        case .fog: return "Fog is forecast in most of the hours that would suit."
+        case .alert: return "An official watch or warning covers the hours that would suit."
         case .cold: return "It is too cold in the daylight hours."
         case .hot: return "It is too hot in the daylight hours."
         case .windy: return "It is too windy in the daylight hours."

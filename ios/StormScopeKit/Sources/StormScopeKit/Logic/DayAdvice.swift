@@ -240,7 +240,7 @@ public struct Day: Sendable {
 
     public func forecast(_ p: Place) -> PlaceForecast? { forecasts[Self.key(p.lngLat)] }
     public func outside(_ t: Date, at p: Place) -> Outside { Outside(forecast(p)?.hour(at: t)) }
-    private func alertState(_ p: Place) -> AlertState { alerts[Self.key(p.lngLat)] ?? .checking }
+    func alertState(_ p: Place) -> AlertState { alerts[Self.key(p.lngLat)] ?? .checking }
 
     /// The worst alert at a place over a stretch of time.
     func alert(at p: Place, from a: Date, to b: Date) -> DayAlert? {
@@ -249,7 +249,7 @@ public struct Day: Sendable {
     }
 
     /// "Winter Storm Warning until 6 PM."
-    private func line(_ a: DayAlert, at t: Date) -> String {
+    func line(_ a: DayAlert, at t: Date) -> String {
         if let f = a.from, f > t { return "\(a.event) from \(when(f))." }
         return a.to.map { "\(a.event) until \(when($0))." } ?? "\(a.event)."
     }
@@ -260,6 +260,7 @@ public struct Day: Sendable {
         cal.timeZone = forecast(timeline.home)?.timeZone ?? .current
         let day = timeline.plans.first?.start ?? from
         guard !cal.isDate(t, inSameDayAs: day) else { return clock(t) }
+        if cal.isDate(day, inSameDayAs: now), let next = cal.date(byAdding: .day, value: 1, to: now), cal.isDate(t, inSameDayAs: next) { return "\(clock(t)) tomorrow" }
         cal.locale = Locale(identifier: "en_US")
         return "\(cal.shortWeekdaySymbols[cal.component(.weekday, from: t) - 1]) \(clock(t))"
     }
@@ -289,10 +290,13 @@ public struct Day: Sendable {
         guard let hours = forecast(p)?.hours(from: a, to: b) else { return missing(kicker, p) }
         let o = hours.map { Outside($0) }.min { $0.kind < $1.kind } ?? Outside(nil)
         guard o.kind != .unknown else { return missing(kicker, p) }
-        if let w = alert(at: p, from: a, to: b), w.severity >= o.severity, w.severity >= .hazardous {
+        let w = alert(at: p, from: a, to: b)
+        if let w, w.severity >= o.severity, w.severity >= .hazardous {
             return Advice(kicker: kicker, head: (w.action ?? (o.severity > .clear ? o.action : w.event)) + ".", body: "\(line(w, at: t)) \(o.detail(temps, units))", tone: .bad, planID: planID, severity: w.severity)
         }
-        return Advice(kicker: kicker, head: o.action + ".", body: o.detail(temps, units), tone: tone(o.severity), planID: o.severity >= .caution ? planID : nil, severity: o.severity)
+        // A lesser alert does not change what to do, but it is said.
+        let also = w.map { " \(line($0, at: t))" } ?? ""
+        return Advice(kicker: kicker, head: o.action + ".", body: o.detail(temps, units) + also, tone: tone(o.severity), planID: o.severity >= .caution ? planID : nil, severity: o.severity)
     }
 
     private func missing(_ kicker: String, _ p: Place) -> Advice {
@@ -425,26 +429,43 @@ public struct Day: Sendable {
         let missing = places.filter { forecast($0) == nil }
         if !missing.isEmpty { out.append("the forecast for " + missing.map(name).joined(separator: " and ")) }
         let states = places.map(alertState)
-        if states.contains(.failed) { out.append("official alerts") } else if states.contains(.checking) { out.append("official alerts (still checking)") }
+        if states.contains(.failed) { out.append("official alerts") }
         if states.contains(.outsideUS) { out.append("official alerts outside the US") }
         for l in timeline.legs where l.mode == .drive && l.arrive > now {
             switch drives[l.id] {
             case .ready(let c): for u in c.unchecked where !out.contains(u) { out.append(u) }
             case .failed: out.append(l.isHome ? "the drive back" : "the drive to \(name(l.to))")
-            case .checking, nil: out.append((l.isHome ? "the drive back" : "the drive to \(name(l.to))") + " (still checking)")
+            case .checking, nil: break
             }
         }
         return out
     }
 
+    /// What is being read right now: not an all-clear, and not a failure either.
+    public var checking: [String] {
+        var places: [Place] = [timeline.home]
+        places += timeline.plans.compactMap(\.place)
+        var out = places.map(alertState).contains(.checking) ? ["official alerts"] : []
+        for l in timeline.legs where l.mode == .drive && l.arrive > now {
+            switch drives[l.id] {
+            case .checking, nil: out.append(l.isHome ? "the drive back" : "the drive to \(name(l.to))")
+            default: break
+            }
+        }
+        return out
+    }
+
+    private func list(_ s: [String]) -> String { s.count < 2 ? s.first ?? "" : s.dropLast().joined(separator: ", ") + " and " + s.last! }
+
     /// The day in one line: the worst thing in it, or what the forecast shows when there is nothing.
     public func overview(kicker: String, end: Date) -> Advice {
-        let gapText = gaps.isEmpty ? "" : "Not checked: \(gaps.joined(separator: ", "))."
+        let gapText = [gaps.isEmpty ? "" : "Not checked: \(gaps.joined(separator: ", ")).", checking.isEmpty ? "" : "Still checking \(list(checking))."].filter { !$0.isEmpty }.joined(separator: " ")
+        let unread = !gaps.isEmpty || !checking.isEmpty
         let start = from
         let local = alert(at: timeline.home, from: start, to: max(end, start))
         let issue = issues.first
         if let w = local, w.severity >= (issue?.severity ?? .caution), w.severity >= .hazardous || issue == nil {
-            let more = issue.map { " \($0.head) \($0.body)" } ?? ""
+            let more = (issue.map { " \($0.head) \($0.body)" } ?? "") + (gapText.isEmpty ? "" : " " + gapText)
             return Advice(kicker: kicker, head: (w.covers(now, now.addingTimeInterval(1)) && from == now ? w.action : nil).map { $0 + "." } ?? line(w, at: from),
                           body: ((w.action == nil ? "In \(name(timeline.home))." : line(w, at: from)) + more).trimmingCharacters(in: .whitespaces), tone: tone(w.severity), planID: issue?.planID)
         }
@@ -460,9 +481,9 @@ public struct Day: Sendable {
         let whole = !hours.isEmpty && hours.allSatisfy { Outside($0).kind != .unknown }
         let hasPlans = timeline.plans.contains { $0.end > from }
         if !whole { return Advice(kicker: kicker, head: "Part of the forecast is missing.", body: gapText, tone: .unknown, planID: nil) }
-        if hasPlans && gaps.isEmpty {
+        if hasPlans && !unread {
             return Advice(kicker: kicker, head: "No bad weather forecast for your plans.", body: sentence.map { "In \(name(timeline.home)): \(lower($0))" } ?? "", tone: .good, planID: nil)
         }
-        return Advice(kicker: kicker, head: sentence ?? "No forecast for the rest of the day.", body: gapText, tone: gaps.isEmpty ? .good : .unknown, planID: nil)
+        return Advice(kicker: kicker, head: sentence ?? "No forecast for the rest of the day.", body: gapText, tone: unread ? .unknown : .good, planID: nil)
     }
 }

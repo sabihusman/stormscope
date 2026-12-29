@@ -92,6 +92,7 @@ struct RootView: View {
     private var tabs: some View {
         @Bindable var model = model
         return TabView(selection: $model.tab) {
+            Tab("My day", systemImage: "calendar.day.timeline.left", value: AppModel.Tab.day) { DayScreen().modifier(TabTheme(tab: .day, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
             Tab("Now", systemImage: "cloud.sun", value: AppModel.Tab.now) { NowScreen().modifier(TabTheme(tab: .now, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
             Tab("Map", systemImage: "map", value: AppModel.Tab.map) { MapScreen().modifier(TabTheme(tab: .map, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
             Tab("Trip", systemImage: "car", value: AppModel.Tab.trip) { TripScreen().modifier(TabTheme(tab: .trip, visibleDark: visibleDark, offscreenDark: offscreenDark)) }

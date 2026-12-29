@@ -7,9 +7,9 @@ import WidgetKit
 /// App state and data loading: the iOS counterpart of src/state/store.ts + DataController.tsx (Now-screen slice).
 @MainActor @Observable
 final class AppModel {
-    enum Tab: Hashable { case now, map, trip, more }
+    enum Tab: Hashable { case day, now, map, trip, more }
 
-    var tab: Tab = .now
+    var tab: Tab = .day
     var place: Place? { didSet { placeChanged(from: oldValue) } }
     var units: Units {
         didSet {
@@ -17,6 +17,7 @@ final class AppModel {
             shared.units = units
             // The units bring their own temperature scale; it can then be changed on its own.
             temps.main = TempScale(units)
+            day.rebuild()
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -25,6 +26,7 @@ final class AppModel {
         didSet {
             guard temps != oldValue else { return }
             shared.temps = temps
+            day.rebuild()
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -57,6 +59,8 @@ final class AppModel {
     private(set) var pickTarget = PickTarget.place
     /// The trip from the place (the Trip tab).
     let trip = TripModel()
+    /// "My day": the plans, their weather and the drives between them.
+    let day = DayModel()
 
     var conditions = Resource<PlaceForecast>()
     var alerts = Resource<AlertsData>()
@@ -97,13 +101,15 @@ final class AppModel {
         notifyAlerts = SharedStore.shared.notify
         notifyMore = SharedStore.shared.notifyMore
         rememberPlace = UserDefaults.standard.object(forKey: Keys.remember) as? Bool ?? true
+        // Before the place: setting it asks for the day.
+        day.app = self
         place = Self.read(Place.self, Keys.place)
         if shared.place?.lngLat != place?.lngLat { shared.place = place }
         restoreOffline()
         // First run: no place yet, so the picker is the first screen.
         pickerOpen = place == nil
         trip.placeChanged(place?.lngLat)
-        if place != nil { reload() }
+        if place != nil { reload(); day.reload() }
         startTimers()
     }
 
@@ -230,6 +236,7 @@ final class AppModel {
         trip.clear()
         trip.forgetRecentDests()
         place = nil
+        day.forget()
         conditions = Resource()
         alerts = Resource()
         station = Resource()
@@ -254,6 +261,7 @@ final class AppModel {
         stationNote = nil
         restoreOffline()
         reload()
+        day.placeChanged()
     }
 
     // MARK: - Loading
@@ -294,6 +302,7 @@ final class AppModel {
             guard place?.lngLat == p, !Task.isCancelled else { return }
             conditions.fail(describeError(error))
         }
+        day.rebuild()
     }
 
     private func loadAlerts(_ p: LngLat) async {
@@ -313,6 +322,7 @@ final class AppModel {
             guard place?.lngLat == p, !Task.isCancelled else { return }
             alerts.fail(describeError(error))
         }
+        day.rebuild()
     }
 
     private func loadStation(_ p: LngLat) async {
@@ -344,6 +354,7 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(NowLogic.alertsEvery))
                 guard let self, let p = self.place?.lngLat else { continue }
                 await self.loadAlerts(p)
+                self.day.reload()
             }
         }
         clockTimer = Task { [weak self] in
@@ -364,6 +375,8 @@ final class AppModel {
                   let t = alerts.freshness?.fetchedAt, now.timeIntervalSince(t) > NowLogic.alertsEvery {
             Task { await loadAlerts(p) }
         }
+        day.calendar.refreshStatus()
+        day.reload()
         Task { await refreshNotificationStatus() }
     }
 

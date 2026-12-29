@@ -47,6 +47,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocationWhenInUseUsageDescription: StormScope uses your location to show the weather, alerts and radar where you are. It is not stored on any server.
+        # Reading events needs full access; iOS has no read-only kind.
+        NSCalendarsFullAccessUsageDescription: StormScope reads the time and place of your events to show the weather for each one. Titles, guests and notes stay on your phone, and nothing in your calendar changes unless you confirm it.
         AppGroup: $(APP_GROUP)
         # The only encryption is HTTPS through the system, which is exempt: uploads do not stop to ask.
         ITSAppUsesNonExemptEncryption: false

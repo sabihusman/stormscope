@@ -28,6 +28,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>StormScope reads the time and place of your events to show the weather for each one. Titles, guests and notes stay on your phone, and nothing in your calendar changes unless you confirm it.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>StormScope uses your location to show the weather, alerts and radar where you are. It is not stored on any server.</string>
 	<key>UIBackgroundModes</key>

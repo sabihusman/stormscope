@@ -120,7 +120,7 @@ import Testing
         let walk = DayPlan(id: "w", title: "Walk", start: Self.h(7), end: Self.h(8))
         for a in [Day.AlertState.failed, .checking, .outsideUS] {
             let o = Self.day([walk], alerts: a).overview(kicker: "", end: Self.h(22))
-            #expect(o.tone == .unknown && o.body.contains("Not checked: official alerts") && !o.head.contains("No bad weather"))
+            #expect(o.tone == .unknown && o.body.contains(a == .checking ? "Still checking official alerts." : "Not checked: official alerts") && !o.head.contains("No bad weather"))
         }
         let none = Self.day([walk], nil)
         #expect(none.overview(kicker: "", end: Self.h(22)).tone == .unknown && none.advice(at: Self.h(7.5)).head == "No forecast for this.")
@@ -148,7 +148,7 @@ import Testing
         #expect(tornado.overview(kicker: "", end: Self.h(22)).head == "Take shelter now.")
         // One for tomorrow names the day.
         let later = Self.day([walk], alerts: .known([DayAlert(event: "Blizzard Warning", from: Self.h(15), to: Self.h(9, day: 30))]))
-        #expect(later.advice(at: Self.h(16.5)).body.contains("until Wed 9 AM"))
+        #expect(later.advice(at: Self.h(16.5)).body.contains("until 9 AM tomorrow"))
     }
 
     @Test func aPlaceThatWasNotFoundIsSaid() {
@@ -227,6 +227,13 @@ import Testing
         let clear = Self.day([work], Self.forecast { _, p in p.cloudPct = 5 })
         #expect(clear.find(.stars, from: Self.h(6), to: Self.h(22)).start == Self.h(18))
         #expect(Self.day([work], nil).find(.walk, from: Self.h(6), to: Self.h(22)).body == "The forecast for these hours could not be read.")
+        // Never offered under a warning, and an alert check that failed is said.
+        let storm = DayAlert(event: "Winter Storm Warning", from: Self.h(6), to: Self.h(22))
+        #expect(Self.day([work], alerts: .known([storm])).find(.walk, from: Self.h(6), to: Self.h(22)).start == nil)
+        #expect(Self.day([work], alerts: .failed).find(.walk, from: Self.h(6), to: Self.h(22)).body.hasSuffix("Official alerts were not checked."))
+        // A cold day still has room for a walk; fog does not.
+        #expect(Self.day([work], Self.forecast { _, p in p.tempC = -2; p.apparentC = -5 }).find(.walk, from: Self.h(6), to: Self.h(22)).start != nil)
+        #expect(Self.day([work], Self.forecast { _, p in p.code = 45 }).find(.walk, from: Self.h(6), to: Self.h(22)).body.hasPrefix("Fog is forecast"))
     }
 }
 
