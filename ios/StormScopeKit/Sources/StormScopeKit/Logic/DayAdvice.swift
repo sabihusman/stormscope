@@ -73,7 +73,9 @@ public struct Outside: Sendable, Hashable {
         }
         switch kind {
         case .ice where !(h.code.map { [56, 57, 66, 67].contains($0) } ?? false): word = "Rain near freezing"
-        case .rain, .storm, .snow, .ice: word = WMO.isFalling(h.code) ? WMO.describe(h.code, isDay: h.isDay).label : (kind == .snow ? "Snow likely" : "Rain likely")
+        case .rain, .storm, .snow, .ice:
+            let likely = kind == .snow ? "Snow likely" : "Rain likely"
+            word = WMO.isFalling(h.code) ? WMO.describe(h.code, isDay: h.isDay).label : likely
         default: word = h.code.map { WMO.isFalling($0) ? "Cloudy" : WMO.describe($0, isDay: h.isDay).label } ?? "Dry"
         }
     }
@@ -168,7 +170,9 @@ public struct DayAlert: Sendable, Hashable {
     public init(_ a: NwsAlert) { self.init(event: a.event, from: a.onset, to: a.ends ?? a.expires) }
 
     public var severity: Condition.Severity {
-        event.hasSuffix("Warning") ? .severe : event.hasSuffix("Watch") ? .hazardous : event.hasSuffix("Advisory") ? .caution : .clear
+        if event.hasSuffix("Warning") { return .severe }
+        if event.hasSuffix("Watch") { return .hazardous }
+        return event.hasSuffix("Advisory") ? .caution : .clear
     }
 
     public func covers(_ a: Date, _ b: Date) -> Bool { (from ?? .distantPast) < b && a < (to ?? .distantFuture) }
@@ -211,6 +215,19 @@ public struct Day: Sendable {
         }
     }
 
+    /// How the person reads numbers and times.
+    public struct Style: Sendable {
+        public var units: Units
+        public var temps: TempStyle
+        public var clock: @Sendable (Date) -> String
+
+        public init(units: Units, temps: TempStyle, clock: @escaping @Sendable (Date) -> String) {
+            self.units = units
+            self.temps = temps
+            self.clock = clock
+        }
+    }
+
     public var timeline: DayTimeline
     public var forecasts: [String: PlaceForecast]
     public var alerts: [String: AlertState]
@@ -223,16 +240,16 @@ public struct Day: Sendable {
     public var clock: @Sendable (Date) -> String
 
     public init(timeline: DayTimeline, forecasts: [String: PlaceForecast], alerts: [String: AlertState], drives: [String: LegState], now: Date, from: Date? = nil,
-                units: Units, temps: TempStyle, clock: @escaping @Sendable (Date) -> String) {
+                style: Style) {
         self.timeline = timeline
         self.forecasts = forecasts
         self.alerts = alerts
         self.drives = drives
         self.now = now
         self.from = max(now, from ?? now)
-        self.units = units
-        self.temps = temps
-        self.clock = clock
+        units = style.units
+        temps = style.temps
+        clock = style.clock
     }
 
     /// Places within about a kilometre share one forecast (its grid is coarser than that).
@@ -303,7 +320,10 @@ public struct Day: Sendable {
         Advice(kicker: kicker, head: "No forecast for this.", body: "The weather in \(name(p)) for this time could not be read.", tone: .unknown, planID: nil)
     }
 
-    private func tone(_ s: Condition.Severity) -> Advice.Tone { s >= .hazardous ? .bad : s == .caution ? .caution : .good }
+    private func tone(_ s: Condition.Severity) -> Advice.Tone {
+        if s >= .hazardous { return .bad }
+        return s == .caution ? .caution : .good
+    }
 
     private func plan(_ p: DayPlan, at t: Date) -> Advice {
         let place = p.place ?? timeline.home

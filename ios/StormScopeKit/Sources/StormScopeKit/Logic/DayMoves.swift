@@ -102,6 +102,12 @@ public enum Activity: String, Sendable, CaseIterable, Identifiable {
     case walk, eat, wash, stars
     public var id: String { rawValue }
 
+    /// What makes a time good for it.
+    var whyGood: String {
+        if self == .stars { return "The sky is dark and the forecast has little cloud" }
+        return needsYou ? "You are free and the forecast stays good" : "The forecast stays dry"
+    }
+
     public var title: String {
         switch self {
         case .walk: "A walk"
@@ -205,10 +211,12 @@ extension Day {
         if let b = best, let h = f?.hour(at: b.at) {
             let until = b.at.addingTimeInterval(Double(b.n) * step)
             let o = Outside(h)
-            let more = a == .stars ? "The sky is dark and the forecast has little cloud" : a.needsYou ? "You are free and the forecast stays good" : "The forecast stays dry"
-            var body = "\(o.detail(temps, units)) \(more) until \(clock(until))."
+            var body = "\(o.detail(temps, units)) \(a.whyGood) until \(clock(until))."
             if let w = alert(at: timeline.home, from: b.at, to: until) { body += " " + line(w, at: b.at) }
-            if case .known = alertState(timeline.home) {} else { body += " Official alerts were not checked." }
+            switch alertState(timeline.home) {
+            case .known: break
+            case .checking, .failed, .outsideUS: body += " Official alerts were not checked."
+            }
             return FoundTime(activity: a, start: b.at, goodUntil: until, cells: cells, head: clock(b.at) + ".", body: body)
         }
         return FoundTime(activity: a, start: nil, goodUntil: nil, cells: cells, head: "No good time.", body: Self.reason(a, reasons))

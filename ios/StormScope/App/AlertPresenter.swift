@@ -12,7 +12,7 @@ final class AlertPresenter: NSObject, UNUserNotificationCenterDelegate, Sendable
     }
 
     /// A tapped notification about a plan opens My day on that plan's day.
-    @MainActor static var openPlan: @MainActor (Date) -> Void = { _ in }
+    @MainActor static var openPlan: @MainActor (Date) -> Void = { _ in /* Set when the app starts. */ }
 
     func userNotificationCenter(_: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
         guard let t = r.notification.request.content.userInfo["plan"] as? Double else { return }

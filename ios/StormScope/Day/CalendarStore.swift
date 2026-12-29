@@ -15,7 +15,7 @@ final class CalendarStore {
     private(set) var wanted: Bool
     private(set) var status = EKEventStore.authorizationStatus(for: .event)
     private(set) var corrections: [String: PlanCorrection]
-    @ObservationIgnored var onChange: () -> Void = {}
+    @ObservationIgnored var onChange: () -> Void = { /* Set by the day's model. */ }
 
     @ObservationIgnored private let store = EKEventStore()
     /// Address → position; nil inside for one that was looked up and not found.
@@ -100,11 +100,16 @@ final class CalendarStore {
 
     private static func facts(_ e: EKEvent) -> CalendarEventFacts {
         let me = e.attendees?.first { $0.isCurrentUser }
-        return CalendarEventFacts(
-            id: id(e), title: e.title, start: e.startDate, end: e.endDate, isAllDay: e.isAllDay, isCancelled: e.status == .canceled,
-            isDeclined: me?.participantStatus == .declined, location: e.location,
-            position: e.structuredLocation?.geoLocation.map { LngLat(lng: $0.coordinate.longitude, lat: $0.coordinate.latitude) },
-            hasGuests: e.hasAttendees, isInvitation: e.organizer.map { !$0.isCurrentUser } ?? false, calendarIsWritable: e.calendar?.allowsContentModifications ?? false)
+        var f = CalendarEventFacts(id: id(e), title: e.title, start: e.startDate, end: e.endDate)
+        f.isAllDay = e.isAllDay
+        f.isCancelled = e.status == .canceled
+        f.isDeclined = me?.participantStatus == .declined
+        f.location = e.location
+        f.position = e.structuredLocation?.geoLocation.map { LngLat(lng: $0.coordinate.longitude, lat: $0.coordinate.latitude) }
+        f.hasGuests = e.hasAttendees
+        f.isInvitation = e.organizer.map { !$0.isCurrentUser } ?? false
+        f.calendarIsWritable = e.calendar?.allowsContentModifications ?? false
+        return f
     }
 
     /// The events between two times as plans. `looking` is the day on screen, whose addresses get looked up.

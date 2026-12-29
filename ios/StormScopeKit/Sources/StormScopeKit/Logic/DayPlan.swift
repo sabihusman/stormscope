@@ -20,22 +20,19 @@ public struct DayPlan: Codable, Sendable, Hashable, Identifiable {
     public var travel: Travel?
     /// Whether it happens outdoors, when they said so; otherwise it is guessed from the title.
     public var outdoors: Bool?
-    public var source: Source
+    public var source = Source.typed
     /// False for a calendar event the app may not or should not move (guests, someone else's, a read-only calendar).
-    public var movable: Bool
+    public var movable = true
 
     public init(id: String = UUID().uuidString, title: String, start: Date, end: Date, place: Place? = nil, unknownPlace: String? = nil,
-                travel: Travel? = nil, outdoors: Bool? = nil, source: Source = .typed, movable: Bool = true) {
+                outdoors: Bool? = nil) {
         self.id = id
         self.title = title
         self.start = start
         self.end = max(start, end)
         self.place = place
         self.unknownPlace = unknownPlace
-        self.travel = travel
         self.outdoors = outdoors
-        self.source = source
-        self.movable = movable
     }
 
     public var duration: TimeInterval { end.timeIntervalSince(start) }
@@ -139,6 +136,12 @@ public struct DayTimeline: Sendable, Hashable {
 
     static func same(_ a: Place, _ b: Place) -> Bool { Geo.haversine(a.lngLat, b.lngLat) < sameM }
 
+    /// Metres a second, for a straight-line distance.
+    private static func drivingSpeed(_ d: Double) -> Double {
+        if d < 10_000 { return 9 }
+        return d < 50_000 ? 16 : 25
+    }
+
     /// Walking at 4.7 km/h or driving, by a path a third longer than the straight line. A drive the router has answered
     /// for takes the router's time.
     static func travel(_ a: Place, _ b: Place, _ chosen: DayPlan.Travel?, _ drives: [RouteKey: TimeInterval]) -> (mode: DayPlan.Travel, s: TimeInterval, estimated: Bool) {
@@ -147,8 +150,7 @@ public struct DayTimeline: Sendable, Hashable {
         if mode == .walk { return (.walk, max(60, d * 1.33 / 1.3), true) }
         if let s = drives[RouteKey(a.lngLat, b.lngLat)] { return (.drive, s, false) }
         // Slower in town, faster over distance.
-        let speed = d < 10_000 ? 9.0 : d < 50_000 ? 16.0 : 25.0
-        return (.drive, 120 + d * 1.33 / speed, true)
+        return (.drive, 120 + d * 1.33 / drivingSpeed(d), true)
     }
 
     /// What is going on at a time.

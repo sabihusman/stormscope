@@ -6,32 +6,23 @@ public struct CalendarEventFacts: Sendable, Hashable {
     public var title: String?
     public var start: Date
     public var end: Date
-    public var isAllDay: Bool
-    public var isCancelled: Bool
+    public var isAllDay = false
+    public var isCancelled = false
     /// The person said no to the invitation.
-    public var isDeclined: Bool
+    public var isDeclined = false
     /// The location as written, and its position when the calendar has one.
     public var location: String?
     public var position: LngLat?
-    public var hasGuests: Bool
+    public var hasGuests = false
     /// Someone else made it.
-    public var isInvitation: Bool
-    public var calendarIsWritable: Bool
+    public var isInvitation = false
+    public var calendarIsWritable = true
 
-    public init(id: String, title: String?, start: Date, end: Date, isAllDay: Bool = false, isCancelled: Bool = false, isDeclined: Bool = false, location: String? = nil,
-                position: LngLat? = nil, hasGuests: Bool = false, isInvitation: Bool = false, calendarIsWritable: Bool = true) {
+    public init(id: String, title: String?, start: Date, end: Date) {
         self.id = id
         self.title = title
         self.start = start
         self.end = end
-        self.isAllDay = isAllDay
-        self.isCancelled = isCancelled
-        self.isDeclined = isDeclined
-        self.location = location
-        self.position = position
-        self.hasGuests = hasGuests
-        self.isInvitation = isInvitation
-        self.calendarIsWritable = calendarIsWritable
     }
 }
 
@@ -68,9 +59,12 @@ public enum CalendarRules {
         let written = e.location?.split(whereSeparator: \.isNewline).first.map { String($0).trimmingCharacters(in: .whitespaces) }
         let at = e.position ?? (isAddress(e.location) ? found : nil)
         let title = e.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return DayPlan(id: e.id, title: title.isEmpty ? "Event" : title, start: e.start, end: e.end,
-                       place: at.map { Place(name: written ?? "the event", lngLat: $0, source: .search) },
-                       unknownPlace: at == nil && isAddress(e.location) ? written : nil,
-                       travel: correction?.travel, outdoors: correction?.outdoors, source: .calendar, movable: canMove(e))
+        var p = DayPlan(id: e.id, title: title.isEmpty ? "Event" : title, start: e.start, end: e.end,
+                        place: at.map { Place(name: written ?? "the event", lngLat: $0, source: .search) },
+                        unknownPlace: at == nil && isAddress(e.location) ? written : nil, outdoors: correction?.outdoors)
+        p.travel = correction?.travel
+        p.source = .calendar
+        p.movable = canMove(e)
+        return p
     }
 }

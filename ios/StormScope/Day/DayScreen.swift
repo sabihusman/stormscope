@@ -76,10 +76,10 @@ struct DayScreen: View {
                 model.move(b)
                 t = nil
             }
-            Button("Leave it", role: .cancel) {}
+            Button("Leave it", role: .cancel) { /* Closing is all it does. */ }
         } message: { b in Text(moveMessage(b)) }
         .alert("Not moved", isPresented: Binding(get: { model.moveError != nil }, set: { if !$0 { model.moveError = nil } })) {
-            Button("OK", role: .cancel) {}
+            Button("OK", role: .cancel) { /* Closing is all it does. */ }
         } message: { Text(model.moveError ?? "") }
         .onChange(of: model.offset) {
             leave()
@@ -502,13 +502,23 @@ private struct SceneButton: ButtonStyle {
 private struct ChipStyle: ButtonStyle {
     let on: Bool
     let bad: Bool
+
+    private var fill: Color {
+        if bad { return DayColors.bad }
+        return on ? .primary : .clear
+    }
+
+    private var ink: Color {
+        if bad { return .white }
+        return on ? Color(.systemBackground) : .primary
+    }
+
     func makeBody(configuration: Configuration) -> some View {
-        let fill = bad ? DayColors.bad : on ? Color.primary : Color.clear
         configuration.label.font(.subheadline.bold())
-            .foregroundStyle(bad ? Color.white : on ? Color(.systemBackground) : Color.primary)
+            .foregroundStyle(ink)
             .padding(.horizontal, 12).frame(minHeight: 52)
             .background(RoundedRectangle(cornerRadius: 11).fill(fill))
-            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(bad && on ? Color.primary : bad ? DayColors.bad : Color.primary, lineWidth: bad && on ? 3 : 1.5))
+            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(bad && !on ? DayColors.bad : Color.primary, lineWidth: bad && on ? 3 : 1.5))
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(Rectangle())
     }
@@ -524,8 +534,13 @@ struct BigButton: ButtonStyle {
         case .red: DayColors.bad
         case .outline: .clear
         }
+        let ink: Color = switch kind {
+        case .ink: Color(.systemBackground)
+        case .red: .white
+        case .outline: .primary
+        }
         configuration.label.font(.headline).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.center)
-            .foregroundStyle(kind == .ink ? Color(.systemBackground) : kind == .red ? .white : .primary)
+            .foregroundStyle(ink)
             .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 50)
             .background(RoundedRectangle(cornerRadius: 13).fill(fill))
             .overlay { if kind == .outline { RoundedRectangle(cornerRadius: 13).strokeBorder(Color.primary, lineWidth: 1.5) } }
