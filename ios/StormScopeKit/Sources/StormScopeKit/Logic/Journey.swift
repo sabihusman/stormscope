@@ -9,10 +9,13 @@ public struct Condition: Sendable, Hashable {
         case clear, caution, hazardous, severe
         public static func < (a: Severity, b: Severity) -> Bool { a.rawValue < b.rawValue }
     }
-    /// clear | rain | heavy-rain | snow | heavy-snow | ice | fog | wind | storm
+    /// clear | rain | heavy-rain | snow | heavy-snow | ice | fog | wind | storm | unknown (no forecast)
     public var code: String
     public var label: String
     public var severity: Severity
+
+    /// The forecast has no value here. It counts as caution, so it is never folded away or shown as good weather.
+    public static let noForecast = Condition(code: "unknown", label: "No forecast", severity: .caution)
 }
 
 public struct JourneySample: Sendable, Hashable, Identifiable {
@@ -84,6 +87,7 @@ public enum Journey {
     }
 
     /// Weather code, precipitation, snow, temperature, gusts and visibility → a coarse condition.
+    /// Without an amount of rain there is no saying it is dry: that is "no forecast", never "Fair".
     public static func classify(code: Int?, precipMmH: Double?, snowCmH: Double?, tempC: Double?, gustKmh: Double?, visM: Double?) -> Condition {
         let p = precipMmH ?? 0
         let s = snowCmH ?? 0
@@ -100,6 +104,7 @@ public enum Journey {
         if let g = gustKmh, g >= 50 { return Condition(code: "wind", label: "Gusty", severity: .caution) }
         if p > 0.2 || code.map({ $0 >= 51 && $0 <= 65 }) == true { return Condition(code: "rain", label: "Rain", severity: .caution) }
         if let c = code, [45, 48].contains(c) { return Condition(code: "fog", label: "Fog", severity: .caution) }
+        if precipMmH == nil { return .noForecast }
         return Condition(code: "clear", label: "Fair", severity: .clear)
     }
 
@@ -115,13 +120,17 @@ public enum Journey {
         let cloudCover: [Double?]?
         let isDay: [Double?]?
 
-        /// The value valid at `t`: the interval containing it.
-        func at(_ key: KeyPath<Series, [Double?]?>, _ t: Date, step: Double) -> Double? {
+        /// The value at the start of the interval containing `t` (temperature, sky, visibility: values for a moment).
+        func at(_ key: KeyPath<Series, [Double?]?>, _ t: Date, step: Double, ahead: Int = 0) -> Double? {
             guard let arr = self[keyPath: key], let first = time.first else { return nil }
-            let i = Int(floor((t.timeIntervalSince1970 - first) / step))
+            let i = Int(floor((t.timeIntervalSince1970 - first) / step)) + ahead
             guard i >= 0, i < arr.count else { return nil }
             return arr[i]
         }
+
+        /// The value over the interval containing `t`: Open-Meteo gives rain, snow and gusts for the hour (or quarter
+        /// hour) before each time, so it is the one at the interval's end.
+        func during(_ key: KeyPath<Series, [Double?]?>, _ t: Date, step: Double) -> Double? { at(key, t, step: step, ahead: 1) }
     }
 
     struct Point: Decodable {
@@ -188,6 +197,28 @@ public enum Journey {
         }
     }
 
+    /// The hourly forecast along a route over a span of time, kept so that any departure in it can be read without
+    /// asking again.
+    public static func forecast(_ r: RouteResult, from: Date, to: Date, http: HTTP = .shared) async throws -> DriveForecast {
+        // Every 10 minutes of driving is enough for the hourly forecast.
+        let idx = sample(r, fine: 600, coarse: 900)
+        let pts = idx.map { LngLat(lng: r.coords[$0][0], lat: r.coords[$0][1]) }
+        let hour: (Date) -> String = { String($0.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).prefix(16)) }
+        let url = URL.make(OpenMeteo.forecastURL, [
+            ("latitude", pts.map { fixed($0.lat, 4) }.joined(separator: ",")),
+            ("longitude", pts.map { fixed($0.lng, 4) }.joined(separator: ",")),
+            ("hourly", "temperature_2m,precipitation,rain,snowfall,wind_gusts_10m,visibility,weather_code,cloud_cover,is_day"),
+            ("start_hour", hour(from.addingTimeInterval(-3600))),
+            ("end_hour", hour(to.addingTimeInterval(min(r.durationS, tripCapS) + 3600))),
+            ("timeformat", "unixtime"), ("timezone", "GMT"),
+        ])
+        let locs = try await OpenMeteoBudget.shared.run(weight: pts.count) {
+            try await http.json(Points.self, from: url, timeout: 60, snakeCase: true).list
+        }
+        guard locs.count == pts.count else { throw URLError(.cannotParseResponse) }
+        return DriveForecast(route: r, idx: idx, points: pts, locs: locs, fetchedAt: .now)
+    }
+
     /// One location answers as an object, several as an array.
     struct Points: Decodable {
         let list: [Point]
@@ -203,20 +234,21 @@ public enum Journey {
             let loc = locs[k]
             let eta = departure.addingTimeInterval(r.offsetS[vi])
             let mt = loc.minutely15?.time ?? []
-            let useMin = mt.count > 1 && eta.timeIntervalSince1970 >= mt[0] && eta.timeIntervalSince1970 < mt[mt.count - 1] + 900
+            // The 15-minute series only where it has a value; else the hourly one, which may still know.
+            let useMin = mt.count > 1 && loc.minutely15?.during(\.precipitation, eta, step: 900) != nil
             let s = useMin ? loc.minutely15! : loc.hourly
             let step: Double = useMin ? 900 : 3600
             // Precipitation in a 15-min step is mm per 15 min: × 4 for an hourly rate.
             let rate: Double = useMin ? 4 : 1
-            let precip = s.at(\.precipitation, eta, step: step).map { $0 * rate }
-            let snow = s.at(\.snowfall, eta, step: step).map { $0 * rate }
+            let precip = s.during(\.precipitation, eta, step: step).map { $0 * rate }
+            let snow = s.during(\.snowfall, eta, step: step).map { $0 * rate }
             let temp = s.at(\.temperature2m, eta, step: step)
-            let gust = s.at(\.windGusts10m, eta, step: step)
+            let gust = s.during(\.windGusts10m, eta, step: step)
             let vis = s.at(\.visibility, eta, step: step)
-            let code = s.at(\.weatherCode, eta, step: step).map { Int($0) }
+            let code = WMO.during(start: s.at(\.weatherCode, eta, step: step).map { Int($0) }, end: s.during(\.weatherCode, eta, step: step).map { Int($0) })
             samples.append(JourneySample(
                 idx: vi, lngLat: points[k], offsetS: r.offsetS[vi], eta: eta, distM: r.cumM[vi], tempC: temp, precipMm: precip,
-                rainMm: s.at(\.rain, eta, step: step).map { $0 * rate }, snowCm: snow, gustKmh: gust, visibilityM: vis,
+                rainMm: s.during(\.rain, eta, step: step).map { $0 * rate }, snowCm: snow, gustKmh: gust, visibilityM: vis,
                 cloudPct: loc.hourly.at(\.cloudCover, eta, step: 3600), weatherCode: code, minutely: useMin,
                 isDay: (loc.hourly.at(\.isDay, eta, step: 3600) ?? 1) != 0,
                 condition: classify(code: code, precipMmH: precip, snowCmH: snow, tempC: temp, gustKmh: gust, visM: vis)

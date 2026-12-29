@@ -85,11 +85,11 @@ struct SourcesPage: View {
                        freshness: newest.map { Freshness(fetchedAt: $0, source: "Open-Meteo (\(ready.count)/\(blocks.count) blocks)", sourceURL: OpenMeteo.sourceURL) },
                        error: blocks.compactMap(\.grid.error).first, cadence: "every 30 min while shown",
                        off: "loads with a forecast overlay or the flood screening"))
-        add("River gauges (Now and the map)", map.pointData.gauges, cadence: "every 15 min while shown")
+        add("River gauges (forecast page and map)", map.pointData.gauges, cadence: "every 15 min while shown")
         add("River gauges (Rivers page, NOAA + USGS)", map.pointData.full, off: "loads on the Rivers page")
         add("Station", app.station)
         add("NWS alerts", app.alerts, cadence: "every 3 min")
-        add("Forecast for the place (Now)", app.conditions, cadence: "on open and after 10 min away")
+        add("Forecast for the place", app.conditions, cadence: "on open and after 10 min away")
         add("Air monitors", map.pointData.monitors, cadence: "every 10 min while shown", off: "loads with the air-quality layers")
         if let h = app.trip.hazards.freshness {
             out.append(Row(name: "Trip hazards", state: app.trip.hazards.state, stale: false, freshness: h, error: app.trip.hazards.error, cadence: "every 2 min while Trip is open"))

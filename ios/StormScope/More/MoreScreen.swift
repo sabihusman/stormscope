@@ -59,7 +59,7 @@ struct MoreScreen: View {
                     Section {
                         Button("Forget my location and recent places", role: .destructive) { confirmForget = true }
                     } footer: {
-                        Text("Clears the place, the saved and recent places and recent trip destinations on this device. Units and other settings stay.")
+                        Text("Clears the place, the saved and recent places, recent trip destinations and the plans you typed on this device. Units and other settings stay.")
                     }
                 }
             }
@@ -83,7 +83,7 @@ struct MoreScreen: View {
             .confirmationDialog("Forget your location and recent places?", isPresented: $confirmForget, titleVisibility: .visible) {
                 Button("Forget", role: .destructive) { app.forgetPlaces() }
             } message: {
-                Text("The place, the saved and recent places and recent trip destinations on this device are cleared. Units and other settings stay. The phone's own location permission is not changed.")
+                Text("The place, the saved and recent places, recent trip destinations and the plans you typed on this device are cleared. Your calendar is not changed. Units and other settings stay. The phone's own location permission is not changed.")
             }
         }
     }

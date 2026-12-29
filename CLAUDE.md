@@ -39,7 +39,7 @@ npm run lint
 ios/
   project.yml          XcodeGen: generates StormScope.xcodeproj (run `xcodegen generate -q` after changing it or adding files)
   Config/              Signing.xcconfig (committed) and Local.xcconfig (git-ignored: the team id)
-  StormScope/          the app: App/, Screens/, Map/, Trip/, More/, Theme/, Shared/, Resources/
+  StormScope/          the app: App/, Day/ (My day, the first tab), Screens/, Map/, Trip/, More/, Theme/, Shared/, Resources/
   StormScopeWidget/    the WidgetKit extension
   StormScopeKit/       a Swift package: API clients, models and all the logic, with its tests
 ```
@@ -54,6 +54,8 @@ cd ios && xcodebuild -project StormScope.xcodeproj -scheme StormScope \
 - Bundle id `com.sabihusman.StormScope`; the widget is `.widget` under it and the App Group is `group.` in front of it. All three follow `APP_BUNDLE_ID` in `ios/Config/Signing.xcconfig`.
 - Settings, the place and cached forecasts are kept in `UserDefaults` and files in Caches; there is no database (see `DECISIONS.md`).
 - Alerts on the phone are local notifications from a background refresh and from widget refreshes. There is no push server yet.
+- My day: the rules and wording are in `StormScopeKit` (`DayPlan`, `DayAdvice`, `DayMoves`, `DayGlance`), tested offline. The scene is a Metal shader in `Day/SceneShader.swift`, a Swift string compiled by the app at run time, so a mistake in it shows only when the app runs: look at the scene after changing it.
+- Never change a calendar event without the person's confirmation, and never one with guests.
 - The map is MapLibre Native, pinned at 6.31.0.
 - Other sessions on the same Mac share the simulators: pick one that no other session is using.
 - **TestFlight:** version 1.0 (build 2) is the latest, uploaded on 2026-12-25 from `main` at 1ee0399 plus the build number (4af7126). Ask the owner before every upload. For the next one:

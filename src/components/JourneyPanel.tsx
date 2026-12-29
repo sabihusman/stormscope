@@ -17,7 +17,7 @@ import { CompareDialog, EditTripDialog } from './TripDialogs'
 
 /** A clear sky at night is a moon, not a sun (M2); every other condition keeps its icon. */
 const iconFor = (c: { code: string }, s: { isDay?: boolean }) => (c.code === 'clear' && s.isDay === false ? '🌙' : ICON[c.code])
-const ICON: Record<string, string> = { clear: '☀️', rain: '🌧', 'heavy-rain': '⛈', snow: '🌨', 'heavy-snow': '❄️', ice: '🧊', fog: '🌫', wind: '💨', storm: '⛈' }
+const ICON: Record<string, string> = { clear: '☀️', rain: '🌧', 'heavy-rain': '⛈', snow: '🌨', 'heavy-snow': '❄️', ice: '🧊', fog: '🌫', wind: '💨', storm: '⛈', unknown: '❔' }
 type AppUnits = ReturnType<typeof store.get>['units']
 /** "Wed 6:53 PM". */
 export const dayTime = (ms: number) => `${new Date(ms).toLocaleDateString([], { weekday: 'short' })} ${clock(ms)}`

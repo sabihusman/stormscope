@@ -54,7 +54,9 @@ import Testing
             (45, 0, 0, 15, 0, 800, "fog", "Low visibility", 2), (73, 0, 0.2, -3, 0, 9000, "snow", "Snow", 2),
             (61, 5, 0, 12, 0, 9000, "heavy-rain", "Heavy rain", 2), (3, 0, 0, 12, 55, 9000, "wind", "Gusty", 1),
             (61, 0.3, 0, 12, 0, 9000, "rain", "Rain", 1), (45, 0, 0, 12, 0, 5000, "fog", "Fog", 1),
-            (0, 0, 0, nil, nil, nil, "clear", "Fair", 0), (nil, nil, nil, nil, nil, nil, "clear", "Fair", 0),
+            (0, 0, 0, nil, nil, nil, "clear", "Fair", 0), 
+            // No forecast at all is not fair weather (it was, until 29 Dec 2026).
+            (nil, nil, nil, nil, nil, nil, "unknown", "No forecast", 1), (nil, 0, nil, 5, nil, nil, "clear", "Fair", 0),
         ]
         for c in cases {
             let r = Journey.classify(code: c.0, precipMmH: c.1, snowCmH: c.2, tempC: c.3, gustKmh: c.4, visM: c.5)

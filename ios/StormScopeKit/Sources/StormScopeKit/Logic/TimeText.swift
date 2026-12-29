@@ -61,9 +61,10 @@ public struct CheckedSource: Sendable {
 }
 
 /// "Everything on Now checked within the last 4 min" (+ "· gauges: last refresh failed"), or nil before any data.
-public func nowCheckedLine(_ sources: [CheckedSource], now: Date) -> String? {
+/// `on`: the page's name (the web calls it Now).
+public func nowCheckedLine(_ sources: [CheckedSource], on page: String = "on Now", now: Date) -> String? {
     let withData = sources.filter { $0.hasData && $0.fetchedAt != nil }
     guard let within = TimeText.within(withData.compactMap(\.fetchedAt).min(), now: now) else { return nil }
     let failing = withData.filter(\.failed).map(\.name)
-    return "Everything on Now checked \(within)" + (failing.isEmpty ? "" : " · \(failing.joined(separator: ", ")): last refresh failed")
+    return "Everything \(page) checked \(within)" + (failing.isEmpty ? "" : " · \(failing.joined(separator: ", ")): last refresh failed")
 }

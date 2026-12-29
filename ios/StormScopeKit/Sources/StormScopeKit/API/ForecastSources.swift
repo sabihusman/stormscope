@@ -24,17 +24,19 @@ extension OpenMeteo {
             ("latitude", spec.points.map { fixed($0.lat, 4) }.joined(separator: ",")),
             ("longitude", spec.points.map { fixed($0.lng, 4) }.joined(separator: ",")),
             ("hourly", "precipitation,cloud_cover,wind_speed_10m,wind_direction_10m"),
-            ("forecast_hours", "\(forecastHours)"), ("past_hours", "1"),
+            ("forecast_hours", "\(forecastHours + 1)"), ("past_hours", "1"),
             ("timeformat", "unixtime"), ("timezone", "GMT"), ("wind_speed_unit", "ms"), ("models", "best_match"),
         ])
         let locs = try await OpenMeteoBudget.shared.run(weight: spec.points.count) {
             try await http.json([GridLocation].self, from: url, timeout: 25, snakeCase: true)
         }
         guard locs.count == spec.points.count, let first = locs.first else { throw URLError(.cannotParseResponse) }
-        let fill = { (a: [Double?]) in a.map { $0 ?? 0 } }
+        let fill = { (a: [Double?]) in a.dropLast().map { $0 ?? 0 } }
+        // Rain is given for the hour before each time: one step on, it is the rain that falls in the hour from each time.
+        let ahead = { (a: [Double?]) in a.dropFirst().map { $0 ?? 0 } }
         return HourlyGrid(
-            spec: spec, times: first.hourly.time.map { Date(timeIntervalSince1970: $0) },
-            precipitation: locs.map { fill($0.hourly.precipitation) }, cloudCover: locs.map { fill($0.hourly.cloudCover) },
+            spec: spec, times: first.hourly.time.dropLast().map { Date(timeIntervalSince1970: $0) },
+            precipitation: locs.map { ahead($0.hourly.precipitation) }, cloudCover: locs.map { fill($0.hourly.cloudCover) },
             windSpeed: locs.map { fill($0.hourly.windSpeed10m) }, windDir: locs.map { fill($0.hourly.windDirection10m) },
             elevation: locs.map { $0.elevation ?? 0 }
         )

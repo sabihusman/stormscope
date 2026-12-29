@@ -16,13 +16,14 @@ struct StormScopeApp: App {
             RootView()
                 .environment(model)
                 .environment(map)
+                .onAppear { AlertPresenter.openPlan = { model.openPlan(at: $0) } }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { model.becameActive() }
                     if phase == .background { BackgroundAlerts.schedule() }
                 }
         }
         .backgroundTask(.appRefresh(BackgroundAlerts.identifier)) {
-            await BackgroundAlerts.run()
+            await BackgroundAlerts.run(model)
         }
     }
 }
@@ -50,6 +51,8 @@ struct RootView: View {
         let colors = eclipse.showsDark ? AppColors.dark : AppColors.light
         VStack(spacing: 0) {
             AppHeader(eclipse: eclipse, colors: colors)
+                // Larger than this, the place's name no longer fits beside its button.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 // Above the content, so the switch's warm glow at totality spills over the veiled screen instead of
                 // being cut off along the header's bottom edge.
                 .zIndex(1)
@@ -92,7 +95,7 @@ struct RootView: View {
     private var tabs: some View {
         @Bindable var model = model
         return TabView(selection: $model.tab) {
-            Tab("Now", systemImage: "cloud.sun", value: AppModel.Tab.now) { NowScreen().modifier(TabTheme(tab: .now, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
+            Tab("My day", systemImage: "calendar.day.timeline.left", value: AppModel.Tab.day) { DayScreen().modifier(TabTheme(tab: .day, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
             Tab("Map", systemImage: "map", value: AppModel.Tab.map) { MapScreen().modifier(TabTheme(tab: .map, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
             Tab("Trip", systemImage: "car", value: AppModel.Tab.trip) { TripScreen().modifier(TabTheme(tab: .trip, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
             Tab("More", systemImage: "ellipsis.circle", value: AppModel.Tab.more) { MoreScreen().modifier(TabTheme(tab: .more, visibleDark: visibleDark, offscreenDark: offscreenDark)) }

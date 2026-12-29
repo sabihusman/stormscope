@@ -77,6 +77,45 @@ import Testing
         #expect(TripStory.name(Condition(code: "ice", label: "Icy — RWIS confirmed (X)", severity: .severe), s) == "Icy road")
     }
 
+    /// A stretch without a forecast is never fair, never folded away, and never the better time to leave.
+    @Test func missingForecastIsSaid() {
+        let none = Condition.noForecast
+        #expect(TripStory.headline(Self.stretches([(none, 30)])) == "No forecast for this drive")
+        #expect(TripStory.headline(Self.stretches([(Self.fair, 24), (none, 12)])) == "Fair where there is a forecast; none for 55 min of the drive")
+        #expect(TripStory.headline(Self.stretches([(Self.snow, 12), (none, 12), (Self.fair, 13)])) == "Snow for the first 1 h; no forecast for 1 h of the drive")
+        #expect(Self.stretches([(Self.fair, 12), (none, 1), (Self.fair, 12)]).map(\.name) == ["Fair", "No forecast", "Fair"])
+        let snowy = Self.option(0, [(Self.snow, 24)])
+        let gap = Self.option(3, [(Self.fair, 20), (none, 4)])
+        let rainy = Self.option(6, [(Self.rain, 24)])
+        #expect(Departures.advice([snowy, gap, rainy], chosen: snowy.departure) { _ in "later" } == "Leaving later avoids the snow")
+        #expect(Departures.best([snowy, gap, rainy])?.departure == rainy.departure)
+        #expect(Departures.advice([snowy, gap], chosen: gap.departure) { _ in "" } == "Part of your drive has no forecast")
+        #expect(Departures.advice([Self.option(0, [(Self.fair, 24)]), gap], chosen: Self.t) { _ in "" } == "Your departure time looks fair")
+    }
+
+    /// Rain between 1 and 2 PM is the value at 2 PM: a car there at 1:30 is in it, and one there at 2:30 is not.
+    @Test func rainFallsInTheHourBeforeItsTime() {
+        let h = Self.t.timeIntervalSince1970
+        let hours = (0..<4).map { h + Double($0) * 3600 }
+        let series = Journey.Series(time: hours, temperature2m: [10, 11, 12, 13], precipitation: [0, 0, 5, 0], rain: nil, snowfall: nil, windGusts10m: nil,
+                                    visibility: nil, weatherCode: [3, 3, 63, 3], cloudCover: nil, isDay: nil)
+        func at(_ hoursAhead: Double) -> JourneySample {
+            let r = RouteResult(engine: .osrm, coords: [[-94, 41]], cumM: [0], offsetS: [0], distanceM: 0, durationS: 0, summary: "")
+            return Journey.evaluate(r, idx: [0], points: [LngLat(lng: -94, lat: 41)], locs: [.init(hourly: series, minutely15: nil)], departure: Self.t.addingTimeInterval(hoursAhead * 3600)).samples[0]
+        }
+        #expect(at(0.5).condition == Self.fair && at(1.5).condition.label == "Heavy rain" && at(2.5).condition == Self.fair)
+        #expect(at(1.5).tempC == 11)
+        #expect(at(3.5).condition == .noForecast)
+        // The 15-minute series is used where it has a value, and the hourly one where it does not.
+        let quarters = Journey.Series(time: (0..<5).map { h + Double($0) * 900 }, temperature2m: [10, 10, 10, 10, 11], precipitation: [0, 0, 2, nil, nil], rain: nil,
+                                      snowfall: nil, windGusts10m: nil, visibility: nil, weatherCode: [3, 3, 63, nil, nil], cloudCover: nil, isDay: nil)
+        let r = RouteResult(engine: .osrm, coords: [[-94, 41], [-93.9, 41], [-93.8, 41]], cumM: [0, 1, 2], offsetS: [0, 1000, 2000], distanceM: 2, durationS: 2000, summary: "")
+        let pts = r.coords.map { LngLat(lng: $0[0], lat: $0[1]) }
+        let q = Journey.evaluate(r, idx: [0, 1, 2], points: pts, locs: pts.map { _ in .init(hourly: series, minutely15: quarters) }, departure: Self.t).samples
+        #expect(q.map(\.minutely) == [true, true, false])
+        #expect(q[0].condition == Self.fair && q[1].precipMm == 8 && q[2].condition == Self.fair)
+    }
+
     // MARK: When to leave
 
     static func option(_ hoursAhead: Double, _ parts: [(Condition, Int)], hazards: HazardReport? = nil) -> DepartureOption {

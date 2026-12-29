@@ -119,7 +119,22 @@ public enum TripStory {
     /// The drive in one line, from its worst weather: "Snow for the last 1 h 30 min", "Fair all the way", "Ice for the
     /// first 1 h 30 min, very heavy rain for the last 1 h 35 min". Stretches of the worst weather that touch are one
     /// run, and the kinds of ice are one thing here ("Ice"): the list below still tells them apart.
+    /// A part with no forecast is always said, whatever the rest is like.
     public static func headline(_ s: [TripStretch]) -> String? {
+        let gaps = s.filter { $0.condition == .noForecast }
+        guard !gaps.isEmpty else { return knownHeadline(s) }
+        let known = s.filter { $0.condition != .noForecast }
+        guard !known.isEmpty else { return "No forecast for this drive" }
+        let missing = duration(gaps.reduce(0) { $0 + $1.duration })
+        if known.allSatisfy({ $0.severity == .clear }) { return "Fair where there is a forecast; none for \(missing) of the drive" }
+        return (knownHeadline(s.map { x in
+            var y = x
+            if x.condition == .noForecast { y.condition.severity = .clear }
+            return y
+        }) ?? "") + "; no forecast for \(missing) of the drive"
+    }
+
+    private static func knownHeadline(_ s: [TripStretch]) -> String? {
         guard let worst = s.map(\.severity).max(), let begin = s.first?.start, let end = s.last?.end else { return nil }
         if worst == .clear { return "Fair all the way" }
         let bad = s.indices.filter { s[$0].severity == worst }
@@ -211,6 +226,11 @@ public struct DepartureOption: Sendable, Hashable, Identifiable {
     /// Seconds inside the worst of the alerts.
     var alertS: Double = 0
 
+    /// False when some of the drive has no forecast.
+    public var hasWholeForecast: Bool {
+        !stretches.contains { $0.condition == .noForecast || $0.also.contains(Condition.noForecast.label) }
+    }
+
     /// The score again, after `stretches` changed.
     public func rescored() -> DepartureOption {
         var o = self
@@ -260,15 +280,18 @@ public enum Departures {
         return DepartureOption(departure: departure, arrival: arrival, stretches: st, alerts: hits.map(\.hazard), severity: .clear, worstS: 0, alertS: alertS).rescored()
     }
 
-    /// The mildest option, the earliest among equals (within a quarter of an hour of the worst weather).
+    /// The mildest option, the earliest among equals (within a quarter of an hour of the worst weather). Only a time with
+    /// a forecast for the whole drive can be the best.
     public static func best(_ o: [DepartureOption]) -> DepartureOption? {
-        o.min { a, b in
+        o.filter(\.hasWholeForecast).min { a, b in
             (rank(a).0, rank(a).1, a.departure) < (rank(b).0, rank(b).1, b.departure)
         }
     }
 
     /// How bad, then for how many quarter hours. A few minutes of rain or gusts is no reason to leave later.
     private static func rank(_ o: DepartureOption) -> (Int, Double) {
+        // Part of it is not known: neither fair nor comparable with the others.
+        if !o.hasWholeForecast { return (Condition.Severity.severe.rawValue + 1, 0) }
         if o.severity == .caution && o.worstS < 900 { return (0, 0) }
         return (o.severity.rawValue, (o.worstS / 900).rounded())
     }
@@ -277,8 +300,10 @@ public enum Departures {
 
     /// What the comparison says about the chosen departure: "Leaving Tue 1 PM avoids the snow".
     public static func advice(_ o: [DepartureOption], chosen: Date, clock: (Date) -> String) -> String? {
-        guard o.count > 1, let best = best(o), let mine = o.min(by: { abs($0.departure.timeIntervalSince(chosen)) < abs($1.departure.timeIntervalSince(chosen)) })
+        guard o.count > 1, let mine = o.min(by: { abs($0.departure.timeIntervalSince(chosen)) < abs($1.departure.timeIntervalSince(chosen)) })
         else { return nil }
+        guard mine.hasWholeForecast else { return "Part of your drive has no forecast" }
+        guard let best = best(o) else { return nil }
         if alike(best, mine) {
             if rank(mine).0 == 0 { return o.allSatisfy { rank($0).0 == 0 } ? "Fair at every one of these times" : "Your departure time looks fair" }
             return o.allSatisfy { alike($0, mine) } ? "About the same whenever you leave" : "None of these times is better than yours"

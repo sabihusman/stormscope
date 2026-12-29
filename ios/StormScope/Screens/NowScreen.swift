@@ -1,47 +1,46 @@
 import SwiftUI
 import StormScopeKit
 
-/// Home: "what's the weather here, now and in the next few hours" (port of src/components/NowScreen.tsx).
+/// The forecast page for the place, opened from My day: now, the next hours, 7 days and the official alerts
+/// (port of src/components/NowScreen.tsx).
 struct NowScreen: View {
     @Environment(AppModel.self) private var model
 
     private var hasActiveAlerts: Bool { !(model.alerts.data?.alerts.isEmpty ?? true) }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                // Lazy: only the cards on screen are built, so the light/dark swap at the eclipse's totality re-draws
-                // those alone (the rest are built in the new theme when scrolled to).
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    if model.place != nil {
-                        // Active alerts stay first; the calm status lines ("No active NWS alerts", "All clear")
-                        // sit below the forecast cards.
-                        if hasActiveAlerts {
-                            AlertsCard()
-                            SummaryLine()
-                        }
-                        ConditionsCard()
-                        HourlyCard()
-                        DailyCard()
-                        if !hasActiveAlerts {
-                            AlertsCard()
-                            SummaryLine()
-                        }
-                        NowTiles()
-                        if let line = model.checkedLine {
-                            Text(line).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .center)
-                        }
+        ScrollView {
+            // Lazy: only the cards on screen are built, so the light/dark swap at the eclipse's totality re-draws
+            // those alone (the rest are built in the new theme when scrolled to).
+            LazyVStack(alignment: .leading, spacing: 12) {
+                if model.place != nil {
+                    // Active alerts stay first; the calm status lines ("No active NWS alerts", "All clear")
+                    // sit below the forecast cards.
+                    if hasActiveAlerts {
+                        AlertsCard()
+                        SummaryLine()
+                    }
+                    ConditionsCard()
+                    HourlyCard()
+                    DailyCard()
+                    if !hasActiveAlerts {
+                        AlertsCard()
+                        SummaryLine()
+                    }
+                    NowTiles()
+                    if let line = model.checkedLine {
+                        Text(line).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .center)
                     }
                 }
-                .padding()
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
             }
-            .refreshable { await model.refresh() }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Now")
-            .toolbar(.hidden, for: .navigationBar)
+            .padding()
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
+        .refreshable { await model.refresh() }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle(model.place?.name.components(separatedBy: ",")[0] ?? "Forecast")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

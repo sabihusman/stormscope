@@ -36,7 +36,7 @@ struct SavedPlacesPage: View {
                 ForEach(app.savedPlaces, id: \.name) { p in
                     Button {
                         app.setPlace(p)
-                        app.tab = .now
+                        app.tab = .day
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(p.name).foregroundStyle(.primary)
