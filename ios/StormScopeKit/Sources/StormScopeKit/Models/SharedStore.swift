@@ -23,6 +23,9 @@ public struct SharedStore: @unchecked Sendable {
         static let notify = "shared.notify"
         static let notifyMore = "shared.notifyMore"
         static let notified = "shared.notified"
+        static let day = "shared.day"
+        static let notifyPlans = "shared.notifyPlans"
+        static let notifiedPlans = "shared.notifiedPlans"
     }
 
     private let defaults: UserDefaults
@@ -83,9 +86,25 @@ public struct SharedStore: @unchecked Sendable {
         nonmutating set { defaults.set(newValue, forKey: Key.notified) }
     }
 
+    /// The day's plans for the widget; nil until the app has worked them out.
+    public var day: DayGlance? {
+        get { read(DayGlance.self, Key.day) }
+        nonmutating set { write(newValue, Key.day) }
+    }
+    /// Notifications about plans the weather gets in the way of.
+    public var notifyPlans: Bool {
+        get { defaults.bool(forKey: Key.notifyPlans) }
+        nonmutating set { defaults.set(newValue, forKey: Key.notifyPlans) }
+    }
+    /// Notices already given, or already seen in the app.
+    public var notifiedPlans: [String] {
+        get { defaults.stringArray(forKey: Key.notifiedPlans) ?? [] }
+        nonmutating set { defaults.set(newValue, forKey: Key.notifiedPlans) }
+    }
+
     /// "Forget my location": the place and its data go; the notification choices stay off until turned on again.
     public func forget() {
-        for k in [Key.place, Key.forecast, Key.alerts, Key.notified] { defaults.removeObject(forKey: k) }
+        for k in [Key.place, Key.forecast, Key.alerts, Key.notified, Key.day, Key.notifiedPlans] { defaults.removeObject(forKey: k) }
     }
 
     private func read<T: Decodable>(_: T.Type, _ key: String) -> T? {

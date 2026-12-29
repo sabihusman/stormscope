@@ -219,6 +219,69 @@ import Testing
         #expect(Self.day([walk], Self.forecast { _, p in p.precipMm = nil; p.precipProb = nil }).better(for: walk) == nil)
     }
 
+    @Test func aGapIsSaidOnce() {
+        let ana = DayPlan(id: "a", title: "Ana", start: Self.h(11), end: Self.h(15), place: Self.city)
+        let base = Self.day([ana])
+        let leg = base.timeline.leg(to: ana)!
+        let o = Self.option(leg.depart, TripStoryTests.ice)
+        let d = Self.day([ana], drives: Dictionary(uniqueKeysWithValues: base.timeline.legs.map { ($0.id, .ready(DriveCheck(option: o, unchecked: ["storm outlooks"]))) }))
+        let body = d.overview(kicker: "", end: Self.h(22)).body
+        #expect(body.components(separatedBy: "storm outlooks").count == 2)
+    }
+
+    // MARK: Away from the app
+
+    @Test func theWidgetShowsTheNextPlan() {
+        let walk = DayPlan(id: "w", title: "Walk", start: Self.h(12), end: Self.h(13))
+        let ana = DayPlan(id: "a", title: "Ana", start: Self.h(16), end: Self.h(17), place: Self.city)
+        let wet = Self.forecast { i, p in if (10..<14).contains(i) { p.precipMm = 1; p.precipProb = 90; p.code = 61 } }
+        let l = Self.day([walk, ana], wet).glance()
+        #expect(l.map(\.title) == ["Walk", "Ana", "Nothing more planned"])
+        #expect(l.map(\.from) == [.distantPast, Self.h(12), Self.h(16)])
+        #expect(l[0].head == "Take an umbrella." && l[0].when == "12 PM" && l[0].note == "")
+        // A drive that was not checked is said, not passed over for the fair weather there.
+        #expect(l[1].head == "Checking this drive." && l[1].note.hasPrefix("Leave at "))
+        #expect(Self.day([]).glance().isEmpty)
+
+        let g = DayGlance(lines: l, checkedAt: Self.h(6), ends: Self.h(24))
+        #expect(g.line(at: Self.h(11))?.title == "Walk" && g.line(at: Self.h(12))?.title == "Ana")
+        #expect(l[0].why.hasPrefix("Light rain") && g.next(at: Self.h(11))?.title == "Ana" && g.next(at: Self.h(12)) == nil)
+        // Old advice is not shown as if it were new, and yesterday's plans are gone.
+        #expect(!g.isOld(at: Self.h(8)) && g.isOld(at: Self.h(9)) && g.line(at: Self.h(25)) == nil)
+        #expect(g.changes(from: Self.h(10)) == [Self.h(10), Self.h(12), Self.h(16), Self.h(24)])
+    }
+
+    @Test func notifiesOnceAndOnlyWhatMatters() {
+        let walk = DayPlan(id: "w", title: "Walk", start: Self.h(12), end: Self.h(13))
+        func notices(_ code: Int, _ mm: Double, hours: Range<Int> = 10..<14, now: Double = 8, seen: Set<String> = []) -> [PlanNotice] {
+            let f = Self.forecast { i, p in if hours.contains(i) { p.precipMm = mm; p.precipProb = 90; p.code = code } }
+            return PlanNotifier.toNotify(Self.day([walk], f, now: now), notified: seen)
+        }
+        let rain = notices(61, 1)
+        #expect(rain.count == 1 && rain[0].title == "Walk, 12 PM" && rain[0].body.hasSuffix("2 PM looks better."))
+        #expect(notices(61, 1, seen: [rain[0].id]).isEmpty)
+        // It turned into a thunderstorm: said once more, and then no more, even if it eases.
+        let storm = notices(95, 5, seen: [rain[0].id])
+        #expect(storm.count == 1)
+        #expect(notices(61, 1, seen: [storm[0].id]).isEmpty)
+        // Rain all day with nowhere to move it to is not news; nothing at night; nothing already begun.
+        #expect(notices(61, 1, hours: 0..<48).isEmpty)
+        #expect(notices(95, 5, now: 6).isEmpty && notices(95, 5, now: 12.5).isEmpty)
+        // A drive in ice both ways is said once; a way back that turns bad is said.
+        let ana = DayPlan(id: "a", title: "Ana", start: Self.h(11), end: Self.h(15), place: Self.city)
+        let legs = Self.day([ana]).timeline.legs
+        func drive(_ there: Condition) -> [PlanNotice] {
+            let s = legs.map { ($0.id, LegState.ready(DriveCheck(option: Self.option($0.depart, $0.isHome ? TripStoryTests.ice : there)))) }
+            return PlanNotifier.toNotify(Self.day([ana], drives: Dictionary(uniqueKeysWithValues: s), now: 7), notified: [])
+        }
+        #expect(drive(TripStoryTests.ice).map(\.title) == ["Ana, 11 AM"])
+        #expect(drive(TripStoryTests.fair).map(\.title) == ["The way back, 3 PM"])
+        // The evening before, it says which day.
+        let morning = DayPlan(id: "m", title: "Run", start: Self.h(8, day: 30), end: Self.h(9, day: 30))
+        let f = Self.forecast { i, p in if (30..<36).contains(i) { p.precipMm = 5; p.precipProb = 90; p.code = 95 } }
+        #expect(PlanNotifier.toNotify(Self.day([morning], f, now: 18), notified: []).first?.title == "Run, 8 AM tomorrow")
+    }
+
     @Test func onlyOffersWhatIsYoursToMove() {
         func offer(_ hours: Double, _ edit: (inout DayPlan) -> Void) -> Bool {
             var p = DayPlan(id: "p", title: "Dentist", start: Self.h(10), end: Self.h(11), place: Self.city)

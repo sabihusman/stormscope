@@ -19,6 +19,7 @@ struct AboutPage: View {
         ("Routing", "Valhalla (FOSSGIS) · OSRM", "https://www.openstreetmap.org/copyright", "routing data © OpenStreetMap contributors"),
         ("Place search", "Photon (komoot)", "https://photon.komoot.io/", "© OpenStreetMap contributors"),
         ("Postcodes and place names", "Nominatim", "https://nominatim.org/", "© OpenStreetMap contributors"),
+        ("Addresses and places for My day", "Apple Maps", "https://www.apple.com/maps/", nil),
         ("Map rendering", "MapLibre Native", "https://maplibre.org/", nil),
     ]
 

@@ -20,6 +20,14 @@ struct HelpPage: View {
     var body: some View {
         List {
             Section {
+                Text("My day follows your plans, typed or from your calendar, and shows the weather where each one is. Drag the picture or the bar below it to move through the day.")
+                Text("The bar's upper row is the weather: yellow is sun, grey is cloud, blue-grey is dark, teal is rain, red is snow, ice, storms or a bad drive, and light grey means there is no forecast. The lower row is your plans, red where the weather gets in the way; the thin lines are travel.")
+            } header: {
+                Text("My day")
+            } footer: {
+                Text("The picture follows the forecast for that hour and place. It is a drawing, not a camera. The app never calls a road or a plan safe, and says when something could not be checked.")
+            }
+            Section {
                 Text("Each dot is a NOAA river gauge. Its colour says how high the river is against that gauge's own flood marks.")
                 ForEach(Self.gaugeRows, id: \.1) { risk, name, text in
                     HStack(alignment: .top, spacing: 10) {
@@ -37,7 +45,7 @@ struct HelpPage: View {
             } header: {
                 Text("Wind streaks")
             } footer: {
-                Text("The streaks look the same at every zoom. They show direction and relative speed, not gusts: the wind for your place is in the line above the playback control, and on Now.")
+                Text("The streaks look the same at every zoom. They show direction and relative speed, not gusts: the wind for your place is in the line above the playback control, and on the forecast page (My day, then 7 days).")
             }
             Section {
                 Text("Each shaded disc is a 25 km circle around an EPA AirNow monitor with a reading less than 2 hours old, in the colour of that reading's US AQI category. Where discs overlap, the worse reading shows. No shading means no recent monitor there: the app never estimates between monitors.")

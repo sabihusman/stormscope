@@ -14,6 +14,7 @@ struct SettingsPage: View {
     var body: some View {
         @Bindable var app = app
         List {
+            MyDaySection()
             Section("Units") {
                 Picker("Units", selection: $app.units) {
                     Text("Imperial · mi in").tag(Units.imperial)
@@ -85,6 +86,34 @@ struct SettingsPage: View {
             storedTheme = ""
             eclipse.follow(dark: RootView.systemScheme == .dark)
         }
+    }
+}
+
+/// Settings › My day: the calendar, and notifications about plans.
+struct MyDaySection: View {
+    @Environment(AppModel.self) private var app
+    @State private var calendar = false
+
+    var body: some View {
+        Section {
+            Button { calendar = true } label: {
+                LabeledContent {
+                    Text(app.day.calendar.access == .on ? "On" : "Off")
+                } label: {
+                    Text("Use my calendar").foregroundStyle(.primary)
+                }
+            }
+            Toggle("Notify me when the weather gets in the way of a plan", isOn: Binding(get: { app.notifyPlans }, set: { on in Task { await app.setNotifyPlans(on) } }))
+                .disabled(app.notificationStatus == .denied)
+        } header: {
+            Text("My day")
+        } footer: {
+            Text("""
+            Plans in the next 18 hours, checked on this phone between 7 AM and 9 PM when iOS lets StormScope run in the background, so a notification can come late or not at all. \
+            Plans and event titles stay on this phone. The weather and routing services get positions, and an event's address is looked up with Apple.
+            """)
+        }
+        .sheet(isPresented: $calendar) { CalendarSheet().followsEclipse() }
     }
 }
 

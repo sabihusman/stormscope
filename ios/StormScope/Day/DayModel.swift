@@ -1,6 +1,9 @@
 import Foundation
 import Observation
 import StormScopeKit
+import UIKit
+import UserNotifications
+import WidgetKit
 
 /// "My day": the plans of the day shown, the weather where each one is, and the drives between them. The rules and the
 /// words are in StormScopeKit (DayPlan, DayAdvice, DayMoves); this asks the sources and keeps the answers.
@@ -50,6 +53,8 @@ final class DayModel {
     private var routes: [RouteKey: RouteResult] = [:]
     private var studies: [String: Study] = [:]
     private var task: Task<Void, Never>?
+    /// What the widget was last given.
+    @ObservationIgnored private var shared: DayGlance?
 
     private static let key = "stormscope.day.plans"
     private static let forecastHolds: TimeInterval = 1800
@@ -133,6 +138,7 @@ final class DayModel {
         calendar.forget()
         placeChanged()
         shown = nil
+        shared = nil
     }
 
     private func store() {
@@ -346,14 +352,70 @@ final class DayModel {
         // Until 10 PM, or an hour after the last thing; late in the evening, at least the next three hours.
         let end = max(first.addingTimeInterval(22 * 3600), last.addingTimeInterval(3600), start.addingTimeInterval(3 * 3600))
         let issues = day.issues
-        let kicker = offset == 0 ? "\(title(0)), \(clock(now))" : first.formatted(Date.FormatStyle(timeZone: zone).weekday(.wide).month().day())
+        let kicker = offset == 0 ? nowLine ?? "\(title(0)), \(clock(now))" : first.formatted(Date.FormatStyle(timeZone: zone).weekday(.wide).month().day())
         let overview = day.overview(kicker: kicker, end: end)
         let troubled = Set(issues.compactMap(\.planID))
-        var fixes: [String: BetterTime] = [:]
-        for p in tl.plans where troubled.contains(p.id) { if let b = day.better(for: p), b.isWorthOffering { fixes[p.id] = b } }
+        let fixes = day.offers
         let fix = overview.planID.flatMap { fixes[$0] } ?? tl.plans.lazy.compactMap { fixes[$0.id] }.first
         shown = Shown(day: day, start: start, end: end, overview: overview, fixes: fixes, fix: fix, troubled: troubled,
                       path: ScenePath(day), cells: Self.cells(day, start, end))
+        share(day)
+    }
+
+    /// "Now 33°, fog": the place's current reading, while it is current.
+    private var nowLine: String? {
+        guard let c = app.conditions.data?.current, let t = c.tempC, let at = app.conditions.freshness?.fetchedAt, Date.now.timeIntervalSince(at) < 3600 else { return nil }
+        return "Now \(app.temps.shortText(t)), \(WMO.describe(c.code, isDay: c.isDay).label.lowercased())"
+    }
+
+    // MARK: Away from the app
+
+    /// Keeps today for the widget, once everything in it has been read or has failed.
+    private func share(_ day: Day) {
+        guard offset == 0, day.checking.isEmpty, let read = oldestForecast else { return }
+        if app.tab == .day, UIApplication.shared.applicationState == .active {
+            // Seen on the screen: not announced afterwards as if new.
+            let seen = PlanNotifier.toNotify(day, notified: Set(app.shared.notifiedPlans))
+            if !seen.isEmpty { app.shared.notifiedPlans = AlertNotifier.remember(seen.map(\.id), in: app.shared.notifiedPlans) }
+        }
+        let g = DayGlance(lines: day.glance(), checkedAt: read, ends: dayStart(1))
+        guard g != shared else { return }
+        shared = g
+        app.shared.day = g
+        WidgetCenter.shared.reloadTimelines(ofKind: "StormScopeDay")
+    }
+
+    /// Reads the day again while the app is closed: for the widget, and to say when the weather gets in the way of a
+    /// plan. From 5 PM it also looks at tomorrow. It has its own model, so the day on screen is left alone.
+    static func checkInBackground(_ app: AppModel) async {
+        let m = DayModel()
+        m.app = app
+        guard app.place != nil, !(m.typed.isEmpty && m.calendar.access != .on) else { return }
+        await app.refresh()
+        for o in m.cal.component(.hour, from: .now) >= 17 ? [0, 1] : [0] {
+            guard !Task.isCancelled else { return }
+            m.offset = o
+            m.rebuild()
+            await m.load()
+            await m.notify()
+        }
+    }
+
+    private func notify() async {
+        guard let day = shown?.day, day.checking.isEmpty, app.shared.notifyPlans else { return }
+        let center = UNUserNotificationCenter.current()
+        let s = await center.notificationSettings().authorizationStatus
+        guard s == .authorized || s == .provisional else { return }
+        for n in PlanNotifier.toNotify(day, notified: Set(app.shared.notifiedPlans)).prefix(2) {
+            let c = UNMutableNotificationContent()
+            c.title = n.title
+            c.body = n.body
+            c.sound = .default
+            c.threadIdentifier = "stormscope.plans"
+            c.userInfo = ["plan": n.start.timeIntervalSince1970]
+            guard (try? await center.add(UNNotificationRequest(identifier: n.id, content: c, trigger: nil))) != nil else { continue }
+            app.shared.notifiedPlans = AlertNotifier.remember([n.id], in: app.shared.notifiedPlans)
+        }
     }
 
     /// The first later day with a good time for something, when the day shown has none.
@@ -400,9 +462,13 @@ final class DayModel {
         }
     }
 
+    private var oldestForecast: Date? {
+        ([app.conditions.freshness?.fetchedAt] + forecasts.values.map { $0.freshness?.fetchedAt } + studies.values.map { $0.forecast?.fetchedAt }).compactMap { $0 }.min()
+    }
+
     /// "Open-Meteo · 4 min ago, NWS alerts · 1 min ago": the oldest reading of each source behind the day.
     func sourceLine(now: Date) -> String {
-        let f = ([app.conditions.freshness?.fetchedAt] + forecasts.values.map { $0.freshness?.fetchedAt } + studies.values.map { $0.forecast?.fetchedAt }).compactMap { $0 }.min()
+        let f = oldestForecast
         let a = ([app.alerts.freshness?.fetchedAt] + alerts.values.map { $0.freshness?.fetchedAt }).compactMap { $0 }.min()
         var out: [String] = []
         if let f { out.append("Forecast: Open-Meteo, \(TimeText.ago(f, now: now))") }

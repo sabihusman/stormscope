@@ -4,7 +4,10 @@ import WidgetKit
 
 @main
 struct StormScopeWidgets: WidgetBundle {
-    var body: some Widget { NowWidget() }
+    var body: some Widget {
+        DayWidget()
+        NowWidget()
+    }
 }
 
 /// The "Now" widget: the place's current conditions, today's high and low, the next hours and any active NWS alert,

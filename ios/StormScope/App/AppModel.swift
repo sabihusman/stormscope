@@ -7,7 +7,7 @@ import WidgetKit
 /// App state and data loading: the iOS counterpart of src/state/store.ts + DataController.tsx (Now-screen slice).
 @MainActor @Observable
 final class AppModel {
-    enum Tab: Hashable { case day, now, map, trip, more }
+    enum Tab: Hashable { case day, map, trip, more }
 
     var tab: Tab = .day
     var place: Place? { didSet { placeChanged(from: oldValue) } }
@@ -36,10 +36,12 @@ final class AppModel {
     var notifyAlerts: Bool { didSet { shared.notify = notifyAlerts } }
     /// Also the watches and the flood and winter warnings.
     var notifyMore: Bool { didSet { shared.notifyMore = notifyMore } }
+    /// Notifications about plans the weather gets in the way of.
+    var notifyPlans: Bool { didSet { shared.notifyPlans = notifyPlans } }
     /// iOS's answer for notifications (denied: the switch can only point to Settings).
     var notificationStatus: UNAuthorizationStatus = .notDetermined
     var recentPlaces: [Place]
-    /// What the user closed on Now (alerts, the alert status card, the summary line); see NowDismissals.
+    /// What the user closed on the forecast page (alerts, the alert status card, the summary line); see NowDismissals.
     var dismissals: NowDismissals { didSet { write(dismissals, Keys.dismissals) } }
     /// Places kept on purpose (More › Saved places), at most `maxSaved`; one tap switches to one.
     private(set) var savedPlaces: [Place]
@@ -100,6 +102,7 @@ final class AppModel {
         dismissals = Self.read(NowDismissals.self, Keys.dismissals) ?? NowDismissals()
         notifyAlerts = SharedStore.shared.notify
         notifyMore = SharedStore.shared.notifyMore
+        notifyPlans = SharedStore.shared.notifyPlans
         rememberPlace = UserDefaults.standard.object(forKey: Keys.remember) as? Bool ?? true
         // Before the place: setting it asks for the day.
         day.app = self
@@ -130,23 +133,41 @@ final class AppModel {
     func refreshNotificationStatus() async {
         notificationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         // Turned off in the phone's Settings: the app's switch says so too.
-        if notificationStatus == .denied { notifyAlerts = false }
+        if notificationStatus == .denied { notifyAlerts = false; notifyPlans = false }
     }
 
     /// Turn alert notifications on (asking iOS the first time) or off.
     func setNotifyAlerts(_ on: Bool) async {
         guard on else { notifyAlerts = false; return }
-        let center = UNUserNotificationCenter.current()
-        if await center.notificationSettings().authorizationStatus == .notDetermined {
-            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
-        }
-        await refreshNotificationStatus()
-        notifyAlerts = notificationStatus == .authorized || notificationStatus == .provisional
+        notifyAlerts = await mayNotify()
         if notifyAlerts {
             // Alerts already in effect when notifications are turned on are not announced afterwards as if new.
             if let a = alerts.data?.alerts { shared.notified = AlertNotifier.remember(a.map(\.id), in: shared.notified) }
             BackgroundAlerts.schedule()
         }
+    }
+
+    /// My day, on the day of a plan.
+    func openPlan(at t: Date) {
+        tab = .day
+        if let o = day.cal.dateComponents([.day], from: day.dayStart(0), to: day.cal.startOfDay(for: t)).day { day.show(o) }
+    }
+
+    /// Turn notifications about plans on (asking iOS the first time) or off.
+    func setNotifyPlans(_ on: Bool) async {
+        guard on else { notifyPlans = false; return }
+        notifyPlans = await mayNotify()
+        if notifyPlans { BackgroundAlerts.schedule() }
+    }
+
+    /// iOS's permission for notifications, asked for the first time it is needed.
+    private func mayNotify() async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        if await center.notificationSettings().authorizationStatus == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
+        await refreshNotificationStatus()
+        return notificationStatus == .authorized || notificationStatus == .provisional
     }
 
     /// Keep or stop keeping a place (by name, as on the web).
@@ -219,7 +240,7 @@ final class AppModel {
         let name = await Geocode.reverse(ll) ?? String(format: "%.3f, %.3f", ll.lat, ll.lng)
         setPlace(Place(name: name, lngLat: ll, source: .map))
         pickingOnMap = false
-        tab = .now
+        tab = .day
     }
 
     /// "Forget my location and recent places": the place, the saved and recent places, recent trip destinations and
@@ -395,7 +416,7 @@ final class AppModel {
     }
 
     var checkedLine: String? {
-        nowCheckedLine([CheckedSource("forecast", conditions), CheckedSource("alerts", alerts)], now: now)
+        nowCheckedLine([CheckedSource("forecast", conditions), CheckedSource("alerts", alerts)], on: "here", now: now)
     }
 
     // MARK: - Persistence

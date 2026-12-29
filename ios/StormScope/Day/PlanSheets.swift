@@ -181,7 +181,7 @@ struct PlanDetails: View {
                         LabeledContent("Where", value: p.place?.name ?? p.unknownPlace ?? "\(day.timeline.home.name) (your place)")
                         if let u = p.unknownPlace { Text("There is no map position for \(u), so the weather shown is for your place.").font(.footnote).foregroundStyle(.secondary) }
                         if let leg {
-                            LabeledContent("Leave at", value: "\(m.clock(leg.depart)) · \(PlanEditor.length(max(1, Int(leg.duration / 60)))) \(leg.mode == .drive ? "drive" : "walk")")
+                            LabeledContent("Leave at", value: "\(m.clock(leg.depart)) · \(PlanEditor.length(max(1, Int((leg.duration / 60).rounded())))) \(leg.mode == .drive ? "drive" : "walk")")
                             if leg.estimated { Text("The travel time is an estimate from the distance.").font(.footnote).foregroundStyle(.secondary) }
                             if leg.tight { Text("You would have to leave before your last plan is over.").font(.footnote).foregroundStyle(DayColors.bad) }
                         }

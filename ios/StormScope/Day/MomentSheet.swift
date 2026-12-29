@@ -29,7 +29,7 @@ struct MomentSheet: View {
                     Section {
                         Button { openMap(m.place) } label: { Label("Radar near \(m.place.name.components(separatedBy: ",")[0])", systemImage: "map") }
                         if Day.key(m.place.lngLat) == Day.key(day.timeline.home.lngLat) {
-                            NavigationLink { PlaceWeather() } label: { Label("Hourly, 7 days and alerts", systemImage: "cloud.sun") }
+                            NavigationLink { NowScreen() } label: { Label("Hourly, 7 days and alerts", systemImage: "cloud.sun") }
                         }
                     } footer: {
                         Text("\(app.day.sourceLine(now: app.now)). Hours after now are a forecast.")
@@ -88,7 +88,12 @@ struct MomentSheet: View {
     }
 }
 
-/// The weather page for the place: what Now used to show.
+/// The weather page for the place, opened from the day.
 struct PlaceWeather: View {
-    var body: some View { NowScreen() }
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            NowScreen().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
 }

@@ -463,11 +463,13 @@ public struct Day: Sendable {
 
     /// The day in one line: the worst thing in it, or what the forecast shows when there is nothing.
     public func overview(kicker: String, end: Date) -> Advice {
-        let gapText = [gaps.isEmpty ? "" : "Not checked: \(gaps.joined(separator: ", ")).", checking.isEmpty ? "" : "Still checking \(checking.count > 2 ? "\(checking.count) more things" : list(checking))."].filter { !$0.isEmpty }.joined(separator: " ")
+        let issue = issues.first
+        // What the drive's own line already says was not checked is not said twice.
+        let rest = gaps.filter { g in issue?.body.contains(g) != true }
+        let gapText = [rest.isEmpty ? "" : "Not checked: \(rest.joined(separator: ", ")).", checking.isEmpty ? "" : "Still checking \(checking.count > 2 ? "\(checking.count) more things" : list(checking))."].filter { !$0.isEmpty }.joined(separator: " ")
         let unread = !gaps.isEmpty || !checking.isEmpty
         let start = from
         let local = alert(at: timeline.home, from: start, to: max(end, start))
-        let issue = issues.first
         if let w = local, w.severity >= (issue?.severity ?? .caution), w.severity >= .hazardous || issue == nil {
             let more = (issue.map { " \($0.head) \($0.body)" } ?? "") + (gapText.isEmpty ? "" : " " + gapText)
             return Advice(kicker: kicker, head: (w.covers(now, now.addingTimeInterval(1)) && from == now ? w.action : nil).map { $0 + "." } ?? line(w, at: from),

@@ -31,6 +31,7 @@
 		6D64FF763D1FCCFEBAFC4F5E /* StormScopeWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D6F2D594082743D80A92C23C /* StormScopeWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		6DDB02DF48E1495FA8FCE57F /* WeatherIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C14A3EC9230CD3D672455FD /* WeatherIcon.swift */; };
 		6FC128A2554CF96BCD901785 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EB8A12033FBAE3D61A5CBB13 /* SwiftUI.framework */; };
+		71AF2A781269FEC1BABD70C2 /* DayWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37086EC11BE5565A5AE93F7 /* DayWidget.swift */; };
 		7654D1ABA47FE95245AA385D /* PlacePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C6749221FCE949E662B7C9 /* PlacePicker.swift */; };
 		7DC7D1F8C28F4C3E431CFD89 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161E75420ECB5A57248E2D10 /* AppModel.swift */; };
 		87CEE8BD947E6129169528A7 /* SceneState.swift in Sources */ = {isa = PBXBuildFile; fileRef = E580239FEB56A4EB1F749F63 /* SceneState.swift */; };
@@ -134,6 +135,7 @@
 		DC5CBC67EFB8A234B3E165BB /* NowScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowScreen.swift; sourceTree = "<group>"; };
 		DF2C656936D12D457854CCFF /* CalendarStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarStore.swift; sourceTree = "<group>"; };
 		DF9F40E261DCC20685A6BF0A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		E37086EC11BE5565A5AE93F7 /* DayWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayWidget.swift; sourceTree = "<group>"; };
 		E580239FEB56A4EB1F749F63 /* SceneState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneState.swift; sourceTree = "<group>"; };
 		EB8A12033FBAE3D61A5CBB13 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		EBB4F5D0968EADF21E292882 /* StationPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StationPage.swift; sourceTree = "<group>"; };
@@ -193,6 +195,7 @@
 		43252AC369B177602E52B172 /* StormScopeWidget */ = {
 			isa = PBXGroup;
 			children = (
+				E37086EC11BE5565A5AE93F7 /* DayWidget.swift */,
 				2B5B8CD27010E793DD4AC342 /* Info.plist */,
 				DF9F40E261DCC20685A6BF0A /* PrivacyInfo.xcprivacy */,
 				645215EB4719DBCD3A3397A3 /* StormScopeWidget.entitlements */,
@@ -458,6 +461,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				71AF2A781269FEC1BABD70C2 /* DayWidget.swift in Sources */,
 				BA29B071C4281AB90D0567B1 /* StormScopeWidget.swift in Sources */,
 				6DDB02DF48E1495FA8FCE57F /* WeatherIcon.swift in Sources */,
 			);

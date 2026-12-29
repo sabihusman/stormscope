@@ -89,6 +89,8 @@ struct DayScreen: View {
                 if let d = found(s, a).start { look(d, s) }
             }
         }
+        // A link in a sheet that opens the map or another tab.
+        .onChange(of: app.tab) { sheet = nil }
         .onChange(of: app.now) { keepInDay() }
         .sensoryFeedback(.selection, trigger: t.flatMap { model.shown?.day.timeline.moment($0).plan?.id })
     }
@@ -147,8 +149,11 @@ struct DayScreen: View {
                 Text(a.body).font(.body.weight(.semibold)).lineLimit(6).minimumScaleFactor(0.8)
             }
             if !finding {
-                Button { sheet = .moment(at(s)) } label: { Label("Details", systemImage: "chevron.right").labelStyle(TrailingIcon()) }
-                    .buttonStyle(SceneButton())
+                HStack(spacing: 8) {
+                    Button { sheet = .moment(at(s)) } label: { Label("Details", systemImage: "chevron.right").labelStyle(TrailingIcon()) }
+                    if t == nil { Button { sheet = .weather } label: { Label("7 days", systemImage: "chevron.right").labelStyle(TrailingIcon()) }.accessibilityLabel("Forecast for 7 days") }
+                }
+                .buttonStyle(SceneButton())
             }
         }
         .foregroundStyle(.white)
@@ -380,6 +385,7 @@ struct DayScreen: View {
                     Text(a.head).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     Text(a.body)
                     Button("Details") { sheet = .moment(at(s)) }.buttonStyle(.bordered)
+                    Button("Forecast for 7 days") { sheet = .weather }.buttonStyle(.bordered)
                     Picker("Day", selection: Binding(get: { model.offset }, set: { model.show($0) })) { ForEach(0..<7, id: \.self) { Text(model.title($0)).tag($0) } }
                 }
                 .padding(.horizontal)

@@ -16,13 +16,14 @@ struct StormScopeApp: App {
             RootView()
                 .environment(model)
                 .environment(map)
+                .onAppear { AlertPresenter.openPlan = { model.openPlan(at: $0) } }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { model.becameActive() }
                     if phase == .background { BackgroundAlerts.schedule() }
                 }
         }
         .backgroundTask(.appRefresh(BackgroundAlerts.identifier)) {
-            await BackgroundAlerts.run()
+            await BackgroundAlerts.run(model)
         }
     }
 }
@@ -93,7 +94,6 @@ struct RootView: View {
         @Bindable var model = model
         return TabView(selection: $model.tab) {
             Tab("My day", systemImage: "calendar.day.timeline.left", value: AppModel.Tab.day) { DayScreen().modifier(TabTheme(tab: .day, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
-            Tab("Now", systemImage: "cloud.sun", value: AppModel.Tab.now) { NowScreen().modifier(TabTheme(tab: .now, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
             Tab("Map", systemImage: "map", value: AppModel.Tab.map) { MapScreen().modifier(TabTheme(tab: .map, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
             Tab("Trip", systemImage: "car", value: AppModel.Tab.trip) { TripScreen().modifier(TabTheme(tab: .trip, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
             Tab("More", systemImage: "ellipsis.circle", value: AppModel.Tab.more) { MoreScreen().modifier(TabTheme(tab: .more, visibleDark: visibleDark, offscreenDark: offscreenDark)) }
