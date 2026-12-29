@@ -58,7 +58,8 @@ struct PlanEditor: View {
     private var lengths: [Int] { Set([15, 30, 45, 60, 90, 120, 180, 240, 360, 480, 600, minutes]).sorted() }
 
     static func length(_ m: Int) -> String {
-        m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
+        if m < 60 { return "\(m) min" }
+        return m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
     }
 
     private func load() {
@@ -80,8 +81,10 @@ struct PlanEditor: View {
     }
 
     private func save() {
-        app.day.save(DayPlan(id: editing?.id ?? UUID().uuidString, title: title.trimmingCharacters(in: .whitespaces), start: start, end: start.addingTimeInterval(Double(minutes) * 60),
-                             place: place, travel: place == nil ? nil : travel, outdoors: outdoors))
+        var p = DayPlan(id: editing?.id ?? UUID().uuidString, title: title.trimmingCharacters(in: .whitespaces), start: start, end: start.addingTimeInterval(Double(minutes) * 60),
+                        place: place, outdoors: outdoors)
+        p.travel = place == nil ? nil : travel
+        app.day.save(p)
         app.day.forgetUndo()
         // Show the day the plan is on.
         let c = app.day.cal
@@ -237,7 +240,7 @@ struct PlanDetails: View {
                 Button("Move to \(app.day.clock(b.start))") { confirming = true }
                     .confirmationDialog(b.plan.source == .calendar ? "This changes the event in your calendar, on this day only." : "Move it to \(app.day.clock(b.start))?", isPresented: $confirming, titleVisibility: .visible) {
                         Button("Move to \(app.day.clock(b.start))") { app.day.move(b); dismiss() }
-                        Button("Leave it", role: .cancel) {}
+                        Button("Leave it", role: .cancel) { /* Closing is all it does. */ }
                     }
             }
         } header: {
@@ -272,7 +275,7 @@ private struct EventEditor: UIViewControllerRepresentable {
         c.editViewDelegate = context.coordinator
         return c
     }
-    func updateUIViewController(_: EKEventEditViewController, context _: Context) {}
+    func updateUIViewController(_: EKEventEditViewController, context _: Context) { /* The editor keeps itself up to date. */ }
 
     final class Coordinator: NSObject, @preconcurrency EKEventEditViewDelegate {
         let done: () -> Void

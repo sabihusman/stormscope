@@ -122,7 +122,7 @@ public enum PlanNotifier {
         var seen = Set<String>()
         return d.issues.compactMap { i in
             guard i.at > d.now, i.at.timeIntervalSince(d.now) <= ahead else { return nil }
-            let plan = i.planID.flatMap { id in d.timeline.plans.first { $0.id == id } }
+            let plan = d.timeline.plans.first { $0.id == i.planID }
             let offer = plan.flatMap { offers[$0.id] }
             guard i.severity >= .hazardous || offer != nil else { return nil }
             // The way back in the same weather as the way there is one thing to know, not two.

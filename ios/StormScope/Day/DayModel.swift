@@ -330,7 +330,7 @@ final class DayModel {
         a[homeKey] = Self.state(app.alerts, now)
         let first = dayStart(offset)
         let from = offset == 0 ? now : first.addingTimeInterval(5 * 3600)
-        var day = Day(timeline: tl, forecasts: f, alerts: a, drives: [:], now: now, from: from, units: app.units, temps: app.temps, clock: clock)
+        var day = Day(timeline: tl, forecasts: f, alerts: a, drives: [:], now: now, from: from, style: Day.Style(units: app.units, temps: app.temps, clock: clock))
         for (i, l) in tl.legs.filter({ $0.mode == .drive }).enumerated() {
             let s = studies[studyKey(l)]
             if let fc = s?.forecast {
@@ -425,7 +425,7 @@ final class DayModel {
         for o in (offset + 1)...6 {
             let start = dayStart(o)
             let day = Day(timeline: DayTimeline(home: home, plans: plans(on: o), drives: routes.mapValues(\.durationS)), forecasts: [key: app.conditions.data!],
-                          alerts: [key: Self.state(app.alerts, .now)], drives: [:], now: .now, from: start.addingTimeInterval(5 * 3600), units: app.units, temps: app.temps, clock: clock)
+                          alerts: [key: Self.state(app.alerts, .now)], drives: [:], now: .now, from: start.addingTimeInterval(5 * 3600), style: Day.Style(units: app.units, temps: app.temps, clock: clock))
             let f = day.find(a, from: start.addingTimeInterval(6 * 3600), to: start.addingTimeInterval(22 * 3600))
             if f.start != nil { return (o, f) }
         }

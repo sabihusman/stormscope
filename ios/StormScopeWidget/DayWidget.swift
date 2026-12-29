@@ -71,12 +71,14 @@ struct DayWidgetView: View {
         }
     }
 
+    private var headFont: Font { (family == .systemMedium ? Font.title2 : .headline).weight(.heavy) }
+
     private func card(_ l: DayGlance.Line, checked: Date?, old: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(l.when.isEmpty ? l.title : "\(l.when), \(l.title)").font(.subheadline.weight(.semibold)).lineLimit(2)
             if !l.when.isEmpty {
                 Text(old ? "Open StormScope to check the weather again." : l.head)
-                    .font(old ? .footnote : family == .systemMedium ? .title2.weight(.heavy) : .headline.weight(.heavy))
+                    .font(old ? .footnote : headFont)
                     .foregroundStyle(l.bad && !old ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                     .lineLimit(3).minimumScaleFactor(0.75)
             }

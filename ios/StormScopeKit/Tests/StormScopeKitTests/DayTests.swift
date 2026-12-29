@@ -23,7 +23,7 @@ import Testing
         HourPoint(time: t, tempC: temp, apparentC: temp, code: code, precipMm: mm, precipProb: prob, windMs: 2, gustMs: gust, windDirDeg: 0, cloudPct: cloud, isDay: true)
     }
 
-    static func forecast(_ edit: (Int, inout HourPoint) -> Void = { _, _ in }) -> PlaceForecast {
+    static func forecast(_ edit: (Int, inout HourPoint) -> Void = { _, _ in /* As it is. */ }) -> PlaceForecast {
         let hours = (0..<48).map { i -> HourPoint in
             var p = hour(h(Double(i)))
             edit(i, &p)
@@ -38,7 +38,7 @@ import Testing
         let places = [home] + plans.compactMap(\.place)
         let keys = Set(places.map { Day.key($0.lngLat) })
         return Day(timeline: tl, forecasts: f.map { x in Dictionary(uniqueKeysWithValues: keys.map { ($0, x) }) } ?? [:],
-                   alerts: Dictionary(uniqueKeysWithValues: keys.map { ($0, alerts) }), drives: drives, now: h(now), units: .imperial, temps: TempStyle(.fahrenheit), clock: clock)
+                   alerts: Dictionary(uniqueKeysWithValues: keys.map { ($0, alerts) }), drives: drives, now: h(now), style: Day.Style(units: .imperial, temps: TempStyle(.fahrenheit), clock: clock))
     }
 
     // MARK: Sun
@@ -300,7 +300,7 @@ import Testing
         #expect(!offer(2) { $0.source = .calendar })
         #expect(offer(2) { $0.source = .calendar; $0.title = "Walk" })
         #expect(offer(2) { $0.source = .calendar; $0.place = nil })
-        #expect(offer(2) { _ in } && !offer(6) { _ in })
+        #expect(offer(2) { $0.source = .typed } && !offer(6) { $0.source = .typed })
     }
 
     @Test func findsATime() {
@@ -325,7 +325,7 @@ import Testing
 }
 
 @Suite struct CalendarRulesTests {
-    static func event(_ edit: (inout CalendarEventFacts) -> Void = { _ in }) -> CalendarEventFacts {
+    static func event(_ edit: (inout CalendarEventFacts) -> Void = { _ in /* As it is. */ }) -> CalendarEventFacts {
         var e = CalendarEventFacts(id: "1", title: "Lunch", start: DayTests.h(12), end: DayTests.h(13))
         edit(&e)
         return e

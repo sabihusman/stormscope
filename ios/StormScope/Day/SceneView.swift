@@ -128,17 +128,22 @@ private final class SceneRenderer: NSObject, MTKViewDelegate {
 
     // What is drawn now.
     private var now: SceneState
-    private var snow = 0.0, fog = 0.0, road = 0.0
+    private var snow = 0.0
+    private var fog = 0.0
+    private var road = 0.0
     private var mode: SceneState.Mode
     private var shows = 1.0
-    private var speed = 0.0, pitch = 0.0, phase = 0.0
+    private var speed = 0.0
+    private var pitch = 0.0
+    private var phase = 0.0
     /// How far the ground has gone by since the scene opened, beyond the day's own path.
     private var travelled = 0.0
     /// How far the place just left has been carried behind.
     private var trail = 0.0
     private var last: CFTimeInterval?
     private var clock = 0.0
-    private var flash = 0.0, nextFlash = 5.0
+    private var flash = 0.0
+    private var nextFlash = 5.0
     private var settledFor = 0.0
 
     init(_ s: SceneState) {
@@ -224,7 +229,7 @@ private final class SceneRenderer: NSObject, MTKViewDelegate {
         // The nose lifts pulling away and dips when slowing.
         Self.ease(&pitch, max(-0.022, min(0.022, -(speed - held) / max(dt, 0.001) * 0.02)), dt, 0.18)
         let going = mine + max(-900, min(900, dragged))
-        phase += going * dt * (mode == .drive ? 1 / 12.4 : mode == .run ? 2 * .pi / 150 : 2 * .pi / 76)
+        phase += going * dt * turnPerPoint
         phase = phase.truncatingRemainder(dividingBy: 2 * .pi * 10)
 
         // Far lightning: a soft glow in the clouds, seconds apart.
@@ -246,6 +251,20 @@ private final class SceneRenderer: NSObject, MTKViewDelegate {
         }
     }
 
+    /// How far a wheel or a stride turns for each point of ground.
+    private var turnPerPoint: Double {
+        switch mode {
+        case .drive: 1 / 12.4
+        case .run: 2 * .pi / 150
+        case .rest, .sit, .walk, .dog: 2 * .pi / 76
+        }
+    }
+
+    private var frameRate: Int {
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { return 24 }
+        return settledFor < 1.2 || pace60 ? 60 : 30
+    }
+
     private var modeNumber: Float {
         switch mode {
         case .rest: 0
@@ -257,7 +276,7 @@ private final class SceneRenderer: NSObject, MTKViewDelegate {
         }
     }
 
-    func mtkView(_: MTKView, drawableSizeWillChange _: CGSize) {}
+    func mtkView(_: MTKView, drawableSizeWillChange _: CGSize) { /* draw(in:) sets the size itself. */ }
 
     func draw(in view: MTKView) {
         guard let pipeline, view.bounds.width > 1, view.bounds.height > 1 else { return }
@@ -270,7 +289,7 @@ private final class SceneRenderer: NSObject, MTKViewDelegate {
         last = t
         if still { jump() } else { step(dt, width: view.bounds.width) }
         // Smooth under the finger, slower when only the weather moves.
-        let rate = ProcessInfo.processInfo.isLowPowerModeEnabled ? 24 : settledFor < 1.2 || pace60 ? 60 : 30
+        let rate = frameRate
         if view.preferredFramesPerSecond != rate { view.preferredFramesPerSecond = rate }
 
         guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable, let buffer = ScenePipeline.queue?.makeCommandBuffer(),
