@@ -49,6 +49,24 @@ public struct DayGlance: Codable, Sendable, Hashable {
         guard let l = line(at: t), let i = lines.firstIndex(of: l), i + 1 < lines.count, !lines[i + 1].when.isEmpty else { return nil }
         return lines[i + 1]
     }
+    /// The plans alone, for while their weather is still being read: they say nothing of it, nor when to leave.
+    public init(unread lines: [Line], ends: Date) {
+        self.init(lines: lines.map { Line(from: $0.from, when: $0.when, title: $0.title, head: "", why: "", note: "", bad: false) }, checkedAt: .distantPast, ends: ends)
+    }
+
+    /// Whether a forecast is behind it.
+    public var isRead: Bool { checkedAt > .distantPast }
+
+    /// Whether the plans still to come at `t` are the ones `other` has.
+    public func samePlans(as other: DayGlance, at t: Date) -> Bool {
+        ends == other.ends && plans(from: t) == other.plans(from: t)
+    }
+
+    private func plans(from t: Date) -> [[String]] {
+        guard let l = line(at: t), let i = lines.firstIndex(of: l) else { return [] }
+        return lines[i...].map { [$0.when, $0.title] }
+    }
+
     public func isOld(at t: Date) -> Bool { t.timeIntervalSince(checkedAt) >= Self.holds }
 
     /// The times at which what the widget shows changes, from `t` on.

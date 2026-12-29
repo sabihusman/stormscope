@@ -240,6 +240,26 @@ import Testing
 
     // MARK: Away from the app
 
+    /// A plan added just before leaving the app reaches the widget before its weather is read, and says nothing of it.
+    @Test func theWidgetLearnsOfAPlanBeforeItsWeather() throws {
+        let walk = DayPlan(id: "w", title: "Walk", start: Self.h(12), end: Self.h(13))
+        let ana = DayPlan(id: "a", title: "Ana", start: Self.h(16), end: Self.h(17), place: Self.city)
+        let read = DayGlance(lines: Self.day([walk]).glance(), checkedAt: Self.h(6), ends: Self.h(24))
+        let more = DayGlance(unread: Self.day([walk, ana]).glance(), ends: Self.h(24))
+        #expect(!read.samePlans(as: more, at: Self.h(6)))
+        #expect(more.lines.map(\.title) == ["Walk", "Ana", "Nothing more planned"])
+        #expect(more.lines.allSatisfy { $0.head.isEmpty && $0.why.isEmpty && $0.note.isEmpty && !$0.bad })
+        #expect(!more.isRead && more.isOld(at: Self.h(6)) && read.isRead)
+        // The same plans keep the advice already there, also once one of them is over.
+        #expect(read.samePlans(as: DayGlance(unread: Self.day([walk]).glance(), ends: Self.h(24)), at: Self.h(6)))
+        let both = DayGlance(lines: Self.day([walk, ana]).glance(), checkedAt: Self.h(6), ends: Self.h(24))
+        #expect(both.samePlans(as: DayGlance(unread: Self.day([walk, ana], now: 14).glance(), ends: Self.h(24)), at: Self.h(14)))
+        // Yesterday's are never today's, and a removed last plan is a change.
+        #expect(!read.samePlans(as: DayGlance(unread: read.lines, ends: Self.h(48)), at: Self.h(6)))
+        #expect(!read.samePlans(as: DayGlance(unread: [], ends: Self.h(24)), at: Self.h(6)))
+        #expect(try JSONDecoder().decode(DayGlance.self, from: JSONEncoder().encode(more)) == more)
+    }
+
     @Test func theWidgetShowsTheNextPlan() {
         let walk = DayPlan(id: "w", title: "Walk", start: Self.h(12), end: Self.h(13))
         let ana = DayPlan(id: "a", title: "Ana", start: Self.h(16), end: Self.h(17), place: Self.city)
@@ -321,6 +341,36 @@ import Testing
         // A cold day still has room for a walk; fog does not.
         #expect(Self.day([work], Self.forecast { _, p in p.tempC = -2; p.apparentC = -5 }).find(.walk, from: Self.h(6), to: Self.h(22)).start != nil)
         #expect(Self.day([work], Self.forecast { _, p in p.code = 45 }).find(.walk, from: Self.h(6), to: Self.h(22)).body.hasPrefix("Fog is forecast"))
+    }
+}
+
+@Suite struct SkyToneTests {
+    static func tone(known: Bool = true, storm: Bool = false, snow: Bool = false, rain: Bool = false, fog: Bool = false, light: Bool = true, cloud: Double = 0.2) -> SkyTone {
+        SkyTone(known: known, storm: storm, snowOrIce: snow, rain: rain, fog: fog, light: light, cloud: cloud)
+    }
+
+    @Test func theWorstOutsideGivesTheColour() {
+        #expect(Self.tone() == .sun && Self.tone(cloud: 0.9) == .cloud && Self.tone(light: false) == .night)
+        #expect(Self.tone(rain: true, fog: true, light: false) == .rain && Self.tone(fog: true, light: false) == .fog)
+        #expect(Self.tone(storm: true, snow: true, rain: true) == .storm && Self.tone(snow: true, rain: true) == .snow)
+        // A forecast that was not read is never a sunny button.
+        #expect(Self.tone(known: false) == .unknown)
+    }
+
+    /// The words on every colour can be read: a contrast of at least 4.5 to 1.
+    @Test func theWordsCanBeRead() {
+        func light(_ c: UInt) -> Double {
+            let p = [16, 8, 0].map { s -> Double in
+                let v = Double((c >> UInt(s)) & 0xFF) / 255
+                return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
+        }
+        for t in SkyTone.allCases {
+            let (a, b) = (light(t.fill), light(t.ink))
+            #expect((max(a, b) + 0.05) / (min(a, b) + 0.05) >= 4.5, "\(t)")
+        }
+        #expect(Set(SkyTone.allCases.map(\.fill)).count == SkyTone.allCases.count)
     }
 }
 

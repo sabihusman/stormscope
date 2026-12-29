@@ -57,7 +57,7 @@ struct DayWidgetView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             default:
-                card(l, checked: g.checkedAt, old: old)
+                card(l, checked: g.isRead ? g.checkedAt : nil, old: old)
             }
         } else {
             nothing
@@ -77,7 +77,7 @@ struct DayWidgetView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(l.when.isEmpty ? l.title : "\(l.when), \(l.title)").font(.subheadline.weight(.semibold)).lineLimit(2)
             if !l.when.isEmpty {
-                Text(old ? "Open StormScope to check the weather again." : l.head)
+                Text(old ? "Open StormScope to check the weather." : l.head)
                     .font(old ? .footnote : headFont)
                     .foregroundStyle(l.bad && !old ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                     .lineLimit(3).minimumScaleFactor(0.75)
